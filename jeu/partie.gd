@@ -219,6 +219,7 @@ func _notification(quoi: int) -> void:
 # ---------------------------------------------------------------- sélection
 
 func selectionner(ids: Array) -> void:
+	ids = ids.filter(func(i): return sim.ents.has(i))
 	monde.selection = ids
 	hud.rafraichir()
 

@@ -243,6 +243,7 @@ func _derouler() -> void:
 			var la := e.sim._places(Vector2i(f.cx + 11, f.cy - 9), 14)
 			miens.append(e.sim._creer_unite(t, 0, ici[i]).id)
 			siens.append(e.sim._creer_unite(t, 1, la[i]).id)
+		f.pv = f.pv_max  # le décor doit tenir jusqu'à la fin de l'essai
 		e.sim.commander({"j": 1, "t": "assaut", "ids": siens, "x": f.x + 3000, "y": f.y - 3000})
 		e.ordre({"t": "assaut", "ids": miens, "x": f.x + 7000, "y": f.y - 6000})
 		avancer(28)

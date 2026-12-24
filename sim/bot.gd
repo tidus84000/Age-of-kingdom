@@ -145,7 +145,7 @@ func _economie(s: Simulation) -> void:
 	if s.nombre(j, "tour") < r["tours"] + age / 3 and guerriers >= 5:
 		if _batir(s, "tour", foyer, 5):
 			return
-	if age >= 2 and guerriers >= 8 and vill >= 14 and r["cadence"] < 40 and s.nombre(j, "chateau") < (1 if age < 5 or r["cadence"] > 20 else 2):
+	if age >= 2 and guerriers >= 8 and vill >= 14 and r["cadence"] < 40 and s.nombre(j, "chateau") < 1 and stock[2] >= 650 and s.joueurs[j]["evolution"] == 0:
 		if _batir(s, "chateau", foyer, 6):
 			return
 	var danger := _menace(s, foyer) != null
