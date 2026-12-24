@@ -4,11 +4,13 @@ extends Control
 
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
+signal mission(id: int)
 
 const NIVEAUX := ["", "Débutant", "Facile", "Normal", "Difficile", "Expert"]
 const TAILLES := ["petite", "moyenne", "grande", "immense"]
+const RELIEFS := ["Grand lac", "Baies", "Terres", "Au hasard"]
 
-var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "allie": 0}
+var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0}
 var _page: Control
 var _nom_page := ""
 var _fond: Texture2D = load("res://assets/menu.webp")
@@ -22,21 +24,26 @@ func _ready() -> void:
 			choix[k] = c.get_value("choix", k, choix[k])
 	if not Donnees.civilisations.has(choix["civ"]):
 		choix["civ"] = "europe"
+	Campagne.charger()
 	resized.connect(queue_redraw)
 	accueil()
 
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_WM_GO_BACK_REQUEST:
-		if _nom_page == "Preparation":
+		if _nom_page != "Accueil":
 			accueil()
 		else:
 			get_tree().quit()
+
+func _process(dt: float) -> void:
+	Son.musique("menu")
+	Son.doser(dt, -1)
 
 func _draw() -> void:
 	var t := _fond.get_size()
 	var k := maxf(size.x / t.x, size.y / t.y)
 	draw_texture_rect(_fond, Rect2((size - t * k) / 2, t * k), false)
-	if _nom_page == "Preparation":
+	if _nom_page != "Accueil":
 		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.03, 0.62))
 	else:
 		var n := Color(0.05, 0.04, 0.03, 0.72)
@@ -61,13 +68,14 @@ func _nouvelle_page(nom: String) -> MarginContainer:
 	return m
 
 func accueil() -> void:
+	Son.se_taire()
 	var m := _nouvelle_page("Accueil")
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_theme_constant_override("separation", 12)
+	v.add_theme_constant_override("separation", 10)
 	m.add_child(v)
-	var t := Style.etiquette("Age of\nKingdom", 92, Style.CREME, Style.titre)
+	var t := Style.etiquette("Age of\nKingdom", 84, Style.CREME, Style.titre)
 	t.add_theme_constant_override("line_spacing", -22)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	t.add_theme_constant_override("shadow_offset_y", 4)
@@ -76,9 +84,93 @@ func accueil() -> void:
 	var suite := FileAccess.file_exists("user://partie.sav")
 	if suite:
 		v.add_child(Style.bouton("Continuer la partie", func(): continuer.emit(), Vector2(430, 80), true))
-	v.add_child(Style.bouton("Nouvelle partie", preparation, Vector2(430, 80), not suite))
+	var faites := Campagne.etoiles.filter(func(x): return x > 0).size()
+	v.add_child(Style.bouton("Campagne" if faites == 0 else "Campagne  (%d/10)" % faites, func(): campagne(Campagne.prochaine()), Vector2(430, 80), not suite))
+	v.add_child(Style.bouton("Partie libre", preparation, Vector2(430, 72)))
 	v.add_child(Style.bouton("Grande bataille : 5 ennemis", func():
-		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "age": choix["age"], "allie": 0}), Vector2(430, 80)))
+		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0}), Vector2(430, 72)))
+
+func campagne(choisie: int) -> void:
+	var m := _nouvelle_page("Campagne")
+	var missions: Array = Donnees.campagne["missions"]
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	m.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(h)
+	# Les dix missions, une par âge
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	h.add_child(g)
+	for i in missions.size():
+		var x: Dictionary = missions[i]
+		var ouverte := Campagne.ouverte(i)
+		var b := Style.bouton("", func(): campagne(i), Vector2(318, 0))
+		b.size_flags_vertical = SIZE_EXPAND_FILL
+		b.disabled = not ouverte
+		if i == choisie:
+			_marquer(b)
+		var bh := HBoxContainer.new()
+		bh.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+		bh.add_theme_constant_override("separation", 10)
+		bh.mouse_filter = MOUSE_FILTER_IGNORE
+		bh.modulate.a = 1.0 if ouverte else 0.4
+		bh.add_child(Style.portrait("foyer", 92, Color(Donnees.civilisations[Campagne.civ]["couleur"]), x["age"]))
+		var bv := VBoxContainer.new()
+		bv.alignment = BoxContainer.ALIGNMENT_CENTER
+		bv.add_theme_constant_override("separation", -1)
+		bv.mouse_filter = MOUSE_FILTER_IGNORE
+		bv.add_child(Style.etiquette("%d. %s" % [i + 1, x["nom"]], 18, Style.CREME))
+		bv.add_child(Style.etiquette(Donnees.ages[x["age"]]["nom"], 15, Style.GRIS))
+		var e: int = Campagne.etoiles[i]
+		bv.add_child(Style.etiquette("★".repeat(e) + "☆".repeat(3 - e) if ouverte else "Verrouillée", 19 if ouverte else 15, Style.OCRE if ouverte else Style.GRIS))
+		bh.add_child(bv)
+		b.add_child(bh)
+		g.add_child(b)
+	# Récit et objectifs
+	var d: Dictionary = missions[choisie]
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = SIZE_EXPAND_FILL
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.OCRE, 2, 10, 20))
+	h.add_child(p)
+	var f := VBoxContainer.new()
+	f.add_theme_constant_override("separation", 8)
+	p.add_child(f)
+	f.add_child(_texte(d["nom"], 32, Style.OCRE))
+	f.get_child(0).add_theme_font_override("font", Style.titre)
+	f.add_child(_texte(d["recit"], 20, Style.CREME))
+	f.add_child(_texte("Objectifs", 17, Style.GRIS))
+	for o in d["objectifs"]:
+		f.add_child(_texte("•  " + o["texte"], 19, Style.CREME))
+	f.add_child(_texte("☆  " + d["bonus"]["texte"], 19, Style.OCRE))
+	f.add_child(_texte("☆  Finir en moins de %d min" % ceili(d["temps_or"] / 60.0), 19, Style.OCRE))
+	var vide := Control.new()
+	vide.size_flags_vertical = SIZE_EXPAND_FILL
+	f.add_child(vide)
+	f.add_child(Style.bouton("Écouter le récit", func(): Son.reciter(choisie), Vector2(0, 58)))
+	# Bas : peuple, difficulté, lancement
+	var a := HBoxContainer.new()
+	a.add_theme_constant_override("separation", 10)
+	v.add_child(a)
+	a.add_child(Style.bouton("Retour", accueil, Vector2(140, 72)))
+	var civs: Array = Donnees.civilisations.keys()
+	a.add_child(Style.bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"], func():
+		Campagne.civ = civs[(civs.find(Campagne.civ) + 1) % civs.size()]
+		Campagne.enregistrer()
+		campagne(choisie), Vector2(260, 72)))
+	a.add_child(Style.bouton("Difficulté : " + ["tranquille", "normale", "ardue"][Campagne.difficulte], func():
+		Campagne.difficulte = (Campagne.difficulte + 1) % 3
+		Campagne.enregistrer()
+		campagne(choisie), Vector2(270, 72)))
+	var go := Style.bouton("Commencer", func(): mission.emit(choisie), Vector2(200, 72), true)
+	go.add_theme_font_size_override("font_size", 28)
+	go.add_theme_font_override("font", Style.titre)
+	go.size_flags_horizontal = SIZE_EXPAND_FILL
+	a.add_child(go)
 
 func preparation() -> void:
 	var m := _nouvelle_page("Preparation")
@@ -148,6 +240,7 @@ func preparation() -> void:
 	_reglage(l, "Ennemis", "ennemis", 1, 5, str)
 	_reglage(l, "Niveau", "niveau", 1, 5, func(x): return NIVEAUX[x])
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
+	_reglage(l, "Relief", "relief", 0, 3, func(x): return RELIEFS[x])
 	_reglage(l, "Âge de départ", "age", 0, 9, func(x): return Donnees.ages[x]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize())
 	_reglage(l, "Avec un allié", "allie", 0, 1, func(x): return ["Non", "Oui"][x])
 	# Lancement
@@ -203,4 +296,4 @@ func _partir(o: Dictionary) -> void:
 		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
 	# La carte s'agrandit d'elle-même s'il y a trop de monde pour elle
 	var taille: int = maxi(o["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
-	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"]})
+	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "relief": ["lac", "baies", "terres", ["lac", "baies", "terres"].pick_random()][o.get("relief", 0)]})

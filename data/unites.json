@@ -59,7 +59,8 @@
   "bonus": {
    "tir": 160,
    "siege": 150,
-   "batiment": 160
+   "batiment": 160,
+   "belier": 330
   },
   "formes": [
    {
@@ -186,7 +187,8 @@
   "bonus": {
    "melee": 140,
    "monte": 240,
-   "mammouth": 220
+   "mammouth": 220,
+   "belier": 130
   },
   "formes": [
    {
@@ -313,7 +315,9 @@
   "distance": true,
   "bonus": {
    "lance": 160,
-   "batiment": 40
+   "batiment": 40,
+   "navire": 60,
+   "bombarde": 60
   },
   "formes": [
    {
@@ -432,7 +436,8 @@
    "tir": 160,
    "siege": 220,
    "melee": 110,
-   "batiment": 70
+   "batiment": 70,
+   "belier": 200
   },
   "formes": [
    {
@@ -573,7 +578,8 @@
   "vision": 8,
   "distance": true,
   "bonus": {
-   "batiment": 420
+   "batiment": 420,
+   "navire": 150
   },
   "formes": [
    {
@@ -700,6 +706,297 @@
    }
   ],
   "armure": 0
+ },
+ "belier": {
+  "role": "Enfonce murs, portes et bâtiments. Presque insensible aux flèches, perdu au corps à corps.",
+  "militaire": true,
+  "gros": true,
+  "temps": 220,
+  "pv": 170,
+  "attaque": 11,
+  "portee": 1100,
+  "cadence": 16,
+  "vitesse": 105,
+  "vision": 6,
+  "armure": 60,
+  "bonus": {
+   "batiment": 420,
+   "melee": 25,
+   "lance": 25,
+   "tir": 25,
+   "monte": 25,
+   "villageois": 40,
+   "soin": 40,
+   "heros": 25
+  },
+  "formes": [
+   {
+    "age": 1,
+    "nom": "Bélier",
+    "cout": {
+     "bois": 130,
+     "metal": 20
+    },
+    "son": "masse"
+   },
+   {
+    "age": 3,
+    "nom": "Bélier couvert",
+    "cout": {
+     "bois": 140,
+     "metal": 40
+    },
+    "son": "masse"
+   },
+   {
+    "age": 5,
+    "nom": "Bélier à vapeur",
+    "cout": {
+     "bois": 60,
+     "metal": 100,
+     "energie": 15
+    },
+    "son": "masse"
+   },
+   {
+    "age": 6,
+    "nom": "Bulldozer blindé",
+    "cout": {
+     "metal": 120,
+     "energie": 35
+    },
+    "son": "canon"
+   },
+   {
+    "age": 9,
+    "nom": "Foreuse à plasma",
+    "cout": {
+     "metal": 130,
+     "energie": 60
+    },
+    "son": "laser"
+   }
+  ]
+ },
+ "peche": {
+  "role": "Pêche toute seule et rapporte la nourriture au port",
+  "temps": 150,
+  "pv": 60,
+  "attaque": 0,
+  "portee": 900,
+  "cadence": 15,
+  "vitesse": 150,
+  "vision": 6,
+  "charge": 20,
+  "armure": 0,
+  "gros": true,
+  "bonus": {},
+  "formes": [
+   {
+    "age": 0,
+    "nom": "Radeau de pêche",
+    "cout": {
+     "bois": 60
+    },
+    "son": "masse"
+   },
+   {
+    "age": 3,
+    "nom": "Barque de pêche",
+    "cout": {
+     "bois": 65
+    },
+    "son": "masse"
+   },
+   {
+    "age": 5,
+    "nom": "Chalutier",
+    "cout": {
+     "bois": 50,
+     "metal": 20
+    },
+    "son": "masse"
+   },
+   {
+    "age": 8,
+    "nom": "Chalutier automatique",
+    "cout": {
+     "metal": 60
+    },
+    "son": "masse"
+   }
+  ]
+ },
+ "navire": {
+  "role": "Tient la mer et harcèle tout ce qui longe la rive",
+  "militaire": true,
+  "gros": true,
+  "temps": 210,
+  "pv": 165,
+  "attaque": 11,
+  "portee": 5200,
+  "cadence": 14,
+  "vitesse": 170,
+  "vision": 8,
+  "distance": true,
+  "armure": 15,
+  "bonus": {
+   "batiment": 60,
+   "peche": 150
+  },
+  "formes": [
+   {
+    "age": 1,
+    "nom": "Galère",
+    "cout": {
+     "bois": 100,
+     "metal": 15
+    },
+    "son": "arc"
+   },
+   {
+    "age": 3,
+    "nom": "Cogue",
+    "cout": {
+     "bois": 110,
+     "metal": 25
+    },
+    "son": "arc"
+   },
+   {
+    "age": 4,
+    "nom": "Galion",
+    "cout": {
+     "bois": 120,
+     "metal": 40,
+     "or": 20
+    },
+    "son": "canon"
+   },
+   {
+    "age": 5,
+    "nom": "Frégate à vapeur",
+    "cout": {
+     "bois": 70,
+     "metal": 70,
+     "or": 25
+    },
+    "son": "canon"
+   },
+   {
+    "age": 6,
+    "nom": "Destroyer",
+    "cout": {
+     "metal": 120,
+     "or": 25,
+     "energie": 25
+    },
+    "son": "canon"
+   },
+   {
+    "age": 8,
+    "nom": "Navire furtif",
+    "cout": {
+     "metal": 130,
+     "or": 35,
+     "energie": 35
+    },
+    "son": "roquette"
+   },
+   {
+    "age": 9,
+    "nom": "Glisseur à plasma",
+    "cout": {
+     "metal": 140,
+     "or": 40,
+     "energie": 50
+    },
+    "son": "laser"
+   }
+  ]
+ },
+ "bombarde": {
+  "role": "Pilonne les bâtiments depuis le large. À escorter.",
+  "militaire": true,
+  "gros": true,
+  "temps": 300,
+  "pv": 150,
+  "attaque": 20,
+  "portee": 8500,
+  "cadence": 36,
+  "vitesse": 120,
+  "vision": 9,
+  "distance": true,
+  "armure": 10,
+  "bonus": {
+   "batiment": 400,
+   "navire": 60
+  },
+  "formes": [
+   {
+    "age": 3,
+    "nom": "Nef à trébuchet",
+    "cout": {
+     "bois": 190,
+     "metal": 40,
+     "or": 30
+    },
+    "son": "catapulte"
+   },
+   {
+    "age": 4,
+    "nom": "Galiote à mortiers",
+    "cout": {
+     "bois": 150,
+     "metal": 90,
+     "or": 45
+    },
+    "son": "canon"
+   },
+   {
+    "age": 6,
+    "nom": "Cuirassé",
+    "cout": {
+     "metal": 190,
+     "or": 60,
+     "energie": 45
+    },
+    "son": "canon"
+   },
+   {
+    "age": 8,
+    "nom": "Croiseur électromagnétique",
+    "cout": {
+     "metal": 200,
+     "or": 80,
+     "energie": 70
+    },
+    "son": "laser"
+   }
+  ]
+ },
+ "heros": {
+  "role": "Elle doit survivre !",
+  "militaire": true,
+  "temps": 200,
+  "pv": 190,
+  "attaque": 11,
+  "portee": 900,
+  "cadence": 11,
+  "vitesse": 150,
+  "vision": 8,
+  "armure": 25,
+  "bonus": {},
+  "formes": [
+   {
+    "age": 0,
+    "nom": "Éclaireuse",
+    "cout": {
+     "nourriture": 999
+    },
+    "son": "lame"
+   }
+  ]
  },
  "mammouth": {
   "role": "Se défend si on l'attaque. Donne beaucoup de viande.",

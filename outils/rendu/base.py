@@ -49,11 +49,11 @@ def neuf():
     w = bpy.data.worlds.new("ciel"); sc.world = w
     w.use_nodes = True
     fond = w.node_tree.nodes.get("Background") or w.node_tree.nodes.new("ShaderNodeBackground")
-    fond.inputs[0].default_value = (0.62, 0.74, 0.95, 1)
-    fond.inputs[1].default_value = 0.75
+    fond.inputs[0].default_value = (0.50, 0.68, 1.0, 1)
+    fond.inputs[1].default_value = 0.72
     if not any(n.type == "OUTPUT_WORLD" for n in w.node_tree.nodes):
         o = w.node_tree.nodes.new("ShaderNodeOutputWorld"); w.node_tree.links.new(fond.outputs[0], o.inputs[0])
-    so = bpy.data.lights.new("soleil", "SUN"); so.energy = 4.2; so.angle = 0.05; so.color = (1, 0.93, 0.80)
+    so = bpy.data.lights.new("soleil", "SUN"); so.energy = 5.4; so.angle = 0.04; so.color = (1, 0.86, 0.64)
     o = bpy.data.objects.new("soleil", so); sc.collection.objects.link(o)
     # Soleil venant du haut-gauche de l'écran
     d = Vector((0.85, 0.22, -1.25)).normalized()
@@ -84,6 +84,14 @@ def cadrer(w, h, ax, ay, scene=None):
     cam.rotation_euler = f.to_track_quat("-Z", "Y").to_euler()
 
 
+def etalonner(c, sat=1.24):
+    """Couleurs de fin d'après-midi : contrastes doux, hautes lumières dorées, ombres bleutées."""
+    g = c.mean(-1, keepdims=True)
+    c = np.clip(g + (c - g) * sat, 0, 1)
+    c = c * .72 + (c * c * (3 - 2 * c)) * .28
+    return np.clip(c + (g - .45) * np.array((.055, .018, -.05)) + (1 - g) ** 2 * np.array((-.012, .0, .018)), 0, 1)
+
+
 def rendre():
     """-> (image RVBA sRVB 0..1, masque d'équipe 0..1)"""
     sc = bpy.context.scene
@@ -104,8 +112,7 @@ def rendre():
     rgb = rgb * (1 + rgb / 6.0) / (1 + rgb * 0.55)
     rgb = np.clip(rgb, 0, 1)
     srgb = np.where(rgb <= .0031308, rgb * 12.92, 1.055 * rgb ** (1 / 2.4) - .055)
-    g = srgb.mean(-1, keepdims=True)
-    srgb = np.clip(g + (srgb - g) * 1.12, 0, 1)
+    srgb = etalonner(srgb)
     return np.concatenate([srgb, a[..., None]], -1), np.clip(m, 0, 1)
 
 

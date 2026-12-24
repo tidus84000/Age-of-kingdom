@@ -58,6 +58,11 @@
    "nom": "Nappe de pétrole",
    "donne": "energie",
    "quantite": 900
+  },
+  "poisson": {
+   "nom": "Banc de poissons",
+   "donne": "nourriture",
+   "quantite": 650
   }
  },
  "vitesse": {
@@ -68,6 +73,7 @@
   "minerai": 62,
   "filon": 58,
   "petrole": 64,
-  "champ": 60
+  "champ": 60,
+  "poisson": 105
  }
 }

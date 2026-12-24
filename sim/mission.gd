@@ -1,0 +1,222 @@
+class_name Mission
+extends RefCounted
+## Moteur des missions de campagne. Les missions sont décrites dans data/campagne.json ;
+## l'état vit dans `Simulation.mission`, il est donc sauvegardé avec la partie.
+
+const RENFORT := [70, 95, 130]  # taille des vagues ennemies selon la difficulté, en %
+
+static func fiche(s: Simulation) -> Dictionary:
+	return Donnees.campagne["missions"][s.mission["id"]]
+
+static func options(id: int, civ: String, difficulte: int) -> Array:
+	## -> [camps, options] à passer à Simulation.nouvelle
+	var m: Dictionary = Donnees.campagne["missions"][id]
+	var autres: Array = Donnees.civilisations.keys().filter(func(x): return x != civ)
+	var camps := []
+	for j in m["camps"].size():
+		var c: Dictionary = m["camps"][j].duplicate(true)
+		c["civ"] = civ if j == 0 else autres[(id + j) % autres.size()]
+		c["niveau"] = c.get("niveau", 0 if j == 0 else -1)
+		if c["niveau"] > 0:
+			c["niveau"] = clampi(c["niveau"] + difficulte - 1, 1, 5)
+		camps.append(c)
+	return [camps, {"taille": m["taille"], "age": m["age"], "mission": id, "difficulte": difficulte, "relief": m.get("relief", "terres")}]
+
+static func preparer(s: Simulation, id: int, difficulte: int) -> void:
+	var m: Dictionary = Donnees.campagne["missions"][id]
+	s.mission = {"id": id, "difficulte": difficulte, "age_max": m.get("age_max", 9), "faits": [], "bonus": false, "tues": {},
+		"vagues": [], "dits": [], "perdu": "", "lieu": Vector2i(-1, -1)}
+	for o in m["objectifs"]:
+		s.mission["faits"].append(false)
+	for v in m.get("vagues", []):
+		s.mission["vagues"].append(int(v["t"]) * 10)
+	for v in m.get("textes", []):
+		s.mission["dits"].append(false)
+	for j in m["camps"].size():
+		var c: Dictionary = m["camps"][j]
+		if c.has("stock"):
+			s.joueurs[j]["stock"] = c["stock"].duplicate()
+		var centre: Vector2i = s.departs[j] + Vector2i(1, 1)
+		for x in c.get("batiments", []):
+			for i in x[1]:
+				_poser(s, j, x[0], centre, 5 if x[0] != "tour" else 7)
+		if c.get("rempart", 0) > 0:
+			_rempart(s, j, centre, c["rempart"])
+		_garnison(s, j, centre, c.get("unites", {}), j != 0)
+		for g in c.get("groupes", []):
+			_garnison(s, j, Vector2i(g["ou"][0], g["ou"][1]) * s.n / 100, g["unites"], true)
+	_viser(s)
+
+static func lieu_de(s: Simulation, o: Dictionary) -> Vector2i:
+	## Case à atteindre : le foyer d'un allié ("camp") ou un point de la carte en % ("ou").
+	if o.has("camp"):
+		return s.departs[o["camp"]] + Vector2i(1, 1)
+	return Vector2i(o["ou"][0], o["ou"][1]) * s.n / 100
+
+static func _viser(s: Simulation) -> void:
+	## La destination affichée est celle du premier trajet qui reste à faire.
+	s.mission["lieu"] = Vector2i(-1, -1)
+	var l: Array = fiche(s)["objectifs"]
+	for i in l.size():
+		if l[i]["type"] == "atteindre" and not s.mission["faits"][i]:
+			s.mission["lieu"] = lieu_de(s, l[i])
+			return
+
+static func _garnison(s: Simulation, j: int, centre: Vector2i, qui: Dictionary, dosable: bool) -> Array:
+	var ids := []
+	var types := []
+	for t in qui:
+		var nb: int = qui[t]
+		if dosable and s.ennemis(0, j):
+			nb = maxi(1, nb * RENFORT[s.mission["difficulte"]] / 100)
+		for i in nb:
+			types.append(t)
+	var places := s._places(centre.clamp(Vector2i.ONE, Vector2i.ONE * (s.n - 2)), types.size())
+	var a_flot: Array = s._places(centre, types.size(), s._mer) if s.port_possible() else []
+	for i in types.size():
+		ids.append(s._creer_unite(types[i], j, a_flot[i] if types[i] in Simulation.MARINE else places[i]).id)
+	return ids
+
+static func _poser(s: Simulation, j: int, type: String, centre: Vector2i, rmin: int) -> void:
+	var t: int = Donnees.batiments[type]["taille"]
+	for r in range(rmin, 16 if type != "port" else s.n / 2):
+		var options := []
+		for x in range(-r, r + 1):
+			for y in ([-r, r] if absi(x) != r else range(-r, r + 1)):
+				options.append(Vector2i(centre.x + x - t / 2, centre.y + y - t / 2))
+		var debut := s.rng.randi_range(0, options.size() - 1)
+		for i in options.size():
+			var p: Vector2i = options[(debut + i) % options.size()]
+			if s.peut_placer(type, p.x, p.y, 1):
+				s._creer_batiment(type, j, p.x, p.y, true)
+				return
+
+static func _rempart(s: Simulation, j: int, centre: Vector2i, r: int) -> void:
+	## Enceinte carrée ; arbres, roches et eau font office de mur là où il y en a.
+	var c := centre.clamp(Vector2i.ONE * (r + 1), Vector2i.ONE * (s.n - r - 2))
+	for cote in 4:
+		var ouverte := false
+		for k in range(0, 2 * r + 1):
+			# On part du milieu du côté, pour y placer la porte
+			var d := (k + 1) / 2 * (1 if k % 2 == 0 else -1)
+			var p: Vector2i = c + [Vector2i(d, -r), Vector2i(r, d), Vector2i(d, r), Vector2i(-r, d)][cote]
+			if not s.peut_placer("mur", p.x, p.y):
+				continue
+			s._creer_batiment("mur" if ouverte or k > r else "porte", j, p.x, p.y, true)
+			ouverte = true
+
+# ---------------------------------------------------------------- déroulement
+
+static func compter(s: Simulation, e: Entite) -> void:
+	var cle := e.type if e.joueur < 0 else "%s_%d" % [e.type, e.joueur]
+	s.mission["tues"][cle] = s.mission["tues"].get(cle, 0) + 1
+
+static func verifier(s: Simulation) -> void:
+	var m := fiche(s)
+	var e := s.mission
+	# Vagues d'assaut
+	for i in e["vagues"].size():
+		if e["vagues"][i] >= 0 and s.tour >= e["vagues"][i]:
+			var v: Dictionary = m["vagues"][i]
+			e["vagues"][i] = s.tour + int(v["chaque"]) * 10 if v.has("chaque") else -1
+			_lancer_vague(s, v)
+	# Dialogues
+	var textes: Array = m.get("textes", [])
+	for i in textes.size():
+		if not e["dits"][i]:
+			var x: Dictionary = textes[i]
+			if (x.has("t") and s.tour >= int(x["t"]) * 10) or (x.has("apres") and e["faits"][x["apres"]]):
+				e["dits"][i] = true
+				s.evenements.append({"t": "texte", "qui": x["qui"], "texte": x["texte"]})
+	# Objectifs
+	var tous := true
+	for i in m["objectifs"].size():
+		var o: Dictionary = m["objectifs"][i]
+		var a := avancement(s, o)
+		var ok: bool = a[0] >= a[1]
+		# Un objectif de réserve ou de durée peut se reperdre, pas les autres
+		if not ok and e["faits"][i] and o["type"] != "stock":
+			ok = true
+		if ok and not e["faits"][i]:
+			s.evenements.append({"t": "objectif", "i": i})
+		var neuf: bool = ok and not e["faits"][i]
+		e["faits"][i] = ok
+		if neuf and o["type"] == "atteindre":
+			_viser(s)
+		tous = tous and ok
+	if m.has("bonus") and not e["bonus"]:
+		var ab := avancement(s, m["bonus"])
+		if not m["bonus"].get("fin", false) or tous:
+			e["bonus"] = ab[0] >= ab[1]
+	# Défaites
+	if e["perdu"] == "":
+		if m["camps"][0].get("base", "normale") != "aucune":
+			if s.nombre(0, "foyer") == 0:
+				e["perdu"] = "Ton foyer est tombé."
+		elif s.unites[0].is_empty():
+			e["perdu"] = "Il ne reste plus personne."
+		for x in m.get("echecs", []):
+			if x["type"] == "perte" and s.nombre(0, x["quoi"]) == 0:
+				e["perdu"] = x["texte"]
+			elif x["type"] == "temps" and s.tour > int(x["n"]) * 10 and not tous:
+				e["perdu"] = x["texte"]
+	_eliminer(s)
+	if e["perdu"] != "":
+		s.gagnant = -1
+	elif tous and s.gagnant == -2:
+		s.gagnant = 0
+
+static func _eliminer(s: Simulation) -> void:
+	## Un bot sans foyer est vaincu ; les autres camps le sont quand il ne leur reste rien.
+	for j in range(1, s.joueurs.size()):
+		if s.joueurs[j]["elimine"]:
+			continue
+		var fini: bool = s.nombre(j, "foyer") == 0 if s.joueurs[j]["niveau"] > 0 else s.unites[j].is_empty() and s.batiments[j].is_empty() and s.tour > 100
+		if fini and not (s.joueurs[j]["niveau"] < 0 and s.mission["vagues"].any(func(v): return v >= 0)):
+			s.joueurs[j]["elimine"] = true
+			for l in [s.unites[j], s.batiments[j]]:
+				for u in l:
+					u.pv = 0
+			s._morts = true
+			s.evenements.append({"t": "elimine", "j": j})
+
+static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
+	var j: int = v["de"]
+	var ou: Vector2i = Vector2i(v["ou"][0], v["ou"][1]) * s.n / 100 if v.has("ou") else s.departs[j] + Vector2i(1, 1)
+	if s.unites[j].size() > 60:
+		return
+	var ids := _garnison(s, j, ou, v["unites"], true)
+	var but: Vector2i = s.departs[0] + Vector2i(1, 1)
+	s._deplacer_groupe(j, ids, but * 1000 + Vector2i(500, 500), Entite.ASSAUT)
+	s.evenements.append({"t": "vague", "j": j, "x": ou.x * 1000, "y": ou.y * 1000})
+
+static func avancement(s: Simulation, o: Dictionary) -> Array:
+	## [où on en est, ce qu'il faut]
+	var n: int = o.get("n", 1)
+	match o["type"]:
+		"stock": return [mini(n, s.joueurs[0]["stock"][Donnees.ressources["ordre"].find(o["quoi"])]), n]
+		"nombre": return [mini(n, s.nombre(0, o["quoi"], true)), n]
+		"guerriers": return [mini(n, s.unites[0].filter(func(u): return s.est_militaire(u)).size()), n]
+		"tuer": return [mini(n, s.mission["tues"].get(o["quoi"], 0)), n]
+		"age": return [1 if s.joueurs[0]["age"] >= n else 0, 1]
+		"survivre": return [mini(n, s.tour / 10), n]
+		"detruire": return [1 if s.tour > 20 and s.nombre(o["joueur"], o["quoi"]) == 0 else 0, 1]
+		"vaincre":
+			var reste := range(1, s.joueurs.size()).filter(func(j): return s.ennemis(0, j) and not s.joueurs[j]["elimine"]).size()
+			var total := range(1, s.joueurs.size()).filter(func(j): return s.ennemis(0, j)).size()
+			n = o.get("n", total)
+			return [mini(n, total - reste), n]
+		"allie": return [1 if not s.joueurs[o["joueur"]]["elimine"] else 0, 1]
+		"fusee": return [1 if s.gagnant == 0 else 0, 1]
+		"atteindre":
+			var l := lieu_de(s, o)
+			if l != s.mission["lieu"]:
+				return [0, 1]  # chaque étape en son temps
+			for u in s.unites[0]:
+				if u.type == o["quoi"] and maxi(absi(u.x / 1000 - l.x), absi(u.y / 1000 - l.y)) <= 4:
+					return [1, 1]
+			return [0, 1]
+	return [0, 1]
+
+static func etoiles(s: Simulation) -> int:
+	return 1 + (1 if s.mission["bonus"] else 0) + (1 if s.tour <= int(fiche(s)["temps_or"]) * 10 else 0)

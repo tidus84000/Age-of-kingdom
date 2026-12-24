@@ -15,7 +15,7 @@
    ],
    [
     3,
-    "Château"
+    "Donjon seigneurial"
    ],
    [
     4,
@@ -199,7 +199,8 @@
   "vision": 6,
   "forme": [
    "monte",
-   "siege"
+   "siege",
+   "belier"
   ],
   "armure": 0
  },
@@ -252,6 +253,208 @@
   "armure": 0,
   "abri": 5
  },
+ "mur": {
+  "noms": [
+   [
+    0,
+    "Palissade"
+   ],
+   [
+    2,
+    "Muraille"
+   ],
+   [
+    5,
+    "Mur de brique"
+   ],
+   [
+    6,
+    "Mur de béton"
+   ],
+   [
+    8,
+    "Clôture électrique"
+   ],
+   [
+    9,
+    "Barrière d'énergie"
+   ]
+  ],
+  "role": "Bloque les ennemis : il leur faut ouvrir une brèche. Trace-le au doigt.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 5
+    }
+   ],
+   [
+    2,
+    {
+     "pierre": 5
+    }
+   ],
+   [
+    8,
+    {
+     "metal": 5
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 5
+  },
+  "temps": 45,
+  "pv": 520,
+  "taille": 1,
+  "vision": 2,
+  "armure": 20,
+  "ligne": true
+ },
+ "porte": {
+  "noms": [
+   [
+    0,
+    "Porte"
+   ]
+  ],
+  "role": "Laisse passer ton camp, jamais l'ennemi. Pose-la sur un mur ou seule.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 30
+    }
+   ],
+   [
+    2,
+    {
+     "bois": 20,
+     "pierre": 20
+    }
+   ],
+   [
+    8,
+    {
+     "metal": 30
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 30
+  },
+  "temps": 90,
+  "pv": 700,
+  "taille": 1,
+  "vision": 3,
+  "armure": 20
+ },
+ "chateau": {
+  "age": 2,
+  "noms": [
+   [
+    2,
+    "Forteresse"
+   ],
+   [
+    3,
+    "Château fort"
+   ],
+   [
+    4,
+    "Citadelle"
+   ],
+   [
+    5,
+    "Fort"
+   ],
+   [
+    6,
+    "Complexe de bunkers"
+   ],
+   [
+    7,
+    "Base fortifiée"
+   ],
+   [
+    8,
+    "Bastion connecté"
+   ],
+   [
+    9,
+    "Citadelle orbitale"
+   ]
+  ],
+  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois, forme fantassins et béliers. Trois au plus.",
+  "cout_ages": [
+   [
+    2,
+    {
+     "bois": 150,
+     "pierre": 350
+    }
+   ],
+   [
+    6,
+    {
+     "pierre": 300,
+     "metal": 250
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 150,
+   "pierre": 350
+  },
+  "temps": 900,
+  "pv": 2400,
+  "taille": 4,
+  "vision": 10,
+  "attaque": 14,
+  "portee": 7000,
+  "cadence": 7,
+  "armure": 20,
+  "abri": 20,
+  "limite": 3,
+  "forme": [
+   "melee",
+   "belier"
+  ]
+ },
+ "port": {
+  "noms": [
+   [
+    0,
+    "Ponton"
+   ],
+   [
+    2,
+    "Port"
+   ],
+   [
+    5,
+    "Docks"
+   ],
+   [
+    8,
+    "Base navale"
+   ]
+  ],
+  "role": "Se pose sur l'eau, contre la rive. Forme les bateaux et répare ceux qui sont à quai.",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 260,
+  "pv": 700,
+  "taille": 3,
+  "vision": 8,
+  "armure": 10,
+  "forme": [
+   "peche",
+   "navire",
+   "bombarde"
+  ]
+ },
  "fusee": {
   "age": 9,
   "noms": [
@@ -272,7 +475,7 @@
   "pv": 2200,
   "taille": 4,
   "vision": 7,
-  "unique": true,
-  "armure": 0
+  "armure": 0,
+  "limite": 1
  }
 }

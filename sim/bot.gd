@@ -29,6 +29,8 @@ func reflechir(s: Simulation) -> void:
 	_observer(s)
 	_economie(s)
 	_armee(s)
+	if s.port_possible():
+		_marine(s)
 
 func _observer(s: Simulation) -> void:
 	## Retient les bâtiments vus et la composition des armées adverses visibles.
@@ -50,10 +52,10 @@ func _observer(s: Simulation) -> void:
 	var total := 0
 	for e in s.adversaires(j):
 		for b in s.batiments[e]:
-			if not memoire["vus"].has(b.id) and vois.call(b.x, b.y):
+			if not b.type in Simulation.MURS and not memoire["vus"].has(b.id) and vois.call(b.x, b.y):
 				memoire["vus"][b.id] = true
 		for u in s.unites[e]:
-			if s.est_militaire(u) and vois.call(u.x, u.y):
+			if n.has(u.type) and vois.call(u.x, u.y):
 				n[u.type] += 1
 				total += 1
 	if total >= 2:
@@ -91,7 +93,8 @@ func _economie(s: Simulation) -> void:
 	if foyer == null:
 		return
 	var stock: Array = s.joueurs[j]["stock"]
-	var guerriers := s.population(j) - vill
+	var marins := s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde")
+	var guerriers := s.population(j) - vill - marins
 	var age: int = s.joueurs[j]["age"]
 
 	_priorites(s, vill, stock, age)
@@ -142,6 +145,9 @@ func _economie(s: Simulation) -> void:
 	if s.nombre(j, "tour") < r["tours"] + age / 3 and guerriers >= 5:
 		if _batir(s, "tour", foyer, 5):
 			return
+	if age >= 2 and guerriers >= 8 and vill >= 14 and r["cadence"] < 40 and s.nombre(j, "chateau") < (1 if age < 5 or r["cadence"] > 20 else 2):
+		if _batir(s, "chateau", foyer, 6):
+			return
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
 	if age < 9 and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
@@ -165,7 +171,10 @@ func _economie(s: Simulation) -> void:
 func _choisir(s: Simulation, atelier: String) -> String:
 	var age: int = s.joueurs[j]["age"]
 	if atelier == "atelier":
-		return "siege" if age >= 2 and s.nombre(j, "siege") < 1 + s.unites[j].size() / 14 else "monte"
+		var engins := s.nombre(j, "siege") + s.nombre(j, "belier")
+		if age >= 2 and engins < 1 + s.unites[j].size() / 14:
+			return "belier" if s.nombre(j, "belier") * 2 < s.nombre(j, "siege") else "siege"
+		return "monte"
 	if age >= 3 and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
 		return "soin"
 	var n: Dictionary = memoire["ennemis"]
@@ -251,7 +260,7 @@ func _armee(s: Simulation) -> void:
 	var chasseurs := []
 	var somme := Vector2i.ZERO
 	for u in s.unites[j]:
-		if s.est_militaire(u):
+		if s.est_militaire(u) and not u.type in Simulation.MARINE:
 			tous.append(u.id)
 			somme += Vector2i(u.x, u.y)
 			var proie: Entite = s.ents.get(u.cible)
@@ -338,13 +347,62 @@ func _armee(s: Simulation) -> void:
 	if r["chasse"] > 0 and libres.size() >= r["chasse"]:
 		var proie: Entite = null
 		var md := 17000
-		for m in s.unites[2]:
+		for m in s.unites[-1]:
 			var d := s.distance(m, foyer)
 			if d < md:
 				md = d
 				proie = m
 		if proie:
 			_ordre(s, {"t": "attaquer", "ids": libres, "cible": proie.id})
+
+func _marine(s: Simulation) -> void:
+	## Un port, quelques pêcheurs, puis une flotte qui remonte vers le camp adverse.
+	var vill := s.nombre(j, "villageois")
+	var port: Entite = null
+	var foyer: Entite = null
+	for b in s.batiments[j]:
+		if b.type == "port":
+			port = b
+		elif b.type == "foyer":
+			foyer = b
+	if foyer == null or s.joueurs[j]["evolution"] > 0 and port == null:
+		return
+	if port == null:
+		if vill >= mini(12, r["villageois"]) and r["cadence"] < 60 and s.peut_payer(j, s.cout(j, "port")) and s.nombre(j, "camp") > 0:
+			var c := Vector2i(foyer.cx, foyer.cy)
+			for d in range(5, s.n / 2):
+				for x in range(-d, d + 1):
+					for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+						if s.peut_placer("port", c.x + x, c.y + y):
+							_ordre(s, {"t": "construire", "type": "port", "x": c.x + x, "y": c.y + y})
+							return
+		return
+	if not port.fini:
+		return
+	var flotte := []
+	var libres := []
+	for u in s.unites[j]:
+		if u.type in ["navire", "bombarde"]:
+			flotte.append(u.id)
+			if u.etat == Entite.REPOS and u.cible == 0:
+				libres.append(u.id)
+	if port.file.is_empty():
+		var pecheurs: int = 0
+		for g in s.gisements:
+			if g.type == "poisson":
+				pecheurs += 1
+		pecheurs = mini(mini(4, r["villageois"] / 5), pecheurs)
+		if s.nombre(j, "peche") < pecheurs:
+			_ordre(s, {"t": "former", "type": "peche", "batiment": port.id})
+		elif s.debloque(j, "navire") and flotte.size() < r["armee"] / 7 and s.joueurs[j]["evolution"] == 0 and s.unites[j].size() > 20:
+			_ordre(s, {"t": "former", "type": "bombarde" if s.debloque(j, "bombarde") and flotte.size() % 3 == 2 else "navire", "batiment": port.id})
+	var c: int = memoire["cible"]
+	if libres.size() >= 3 and c >= 0 and s.tour >= r["debut"]:
+		var d: Vector2i = s.departs[c] * 1000
+		for b in s.batiments[c]:
+			if b.type == "port":
+				d = Vector2i(b.x, b.y)
+		_ordre(s, {"t": "assaut", "ids": libres, "x": d.x, "y": d.y})
 
 func _menace(s: Simulation, foyer: Entite) -> Entite:
 	for e in s.adversaires(j):

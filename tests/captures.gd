@@ -90,9 +90,11 @@ func riche(e: Partie) -> void:
 func _derouler() -> void:
 	DirAccess.remove_absolute("user://partie.sav")
 	DirAccess.remove_absolute("user://choix.cfg")
+	DirAccess.remove_absolute("user://campagne.cfg")
+	DirAccess.remove_absolute("user://reglages.cfg")
 	p.menu()
 	await image("01_accueil")
-	await bouton("Nouvelle partie")
+	await bouton("Partie libre")
 	await bouton("Japon")
 	await image("02_preparation")
 	await bouton("Jouer")
@@ -274,8 +276,145 @@ func _derouler() -> void:
 	await attendre(1.6)
 	await image("25_fin")
 	verifier("fin de partie", e.finie)
-	# Grande bataille
+	# Remparts : tracé au doigt, porte percée dedans
 	await bouton("Retour au menu")
+	await bouton("Partie libre")
+	await bouton("Jouer")
+	e = p.ecran
+	riche(e)
+	e.zoom = 1.2
+	await bouton("Construire")
+	await bouton("Palissade")
+	verifier("mode tracé de mur", e.tracer_mur)
+	var d0: Vector2i = e.sim.departs[0]
+	var ecran := func(c: Vector2i) -> Vector2: return Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500) * e.zoom + e.monde.position
+	var glisse := e.centre
+	await doigt(ecran.call(d0 + Vector2i(6, -3)), ecran.call(d0 + Vector2i(6, 5)))
+	verifier("ligne tracée (%d pans) sans bouger la carte" % e.monde.trace.size(), e.monde.trace.size() >= 5 and e.centre == glisse)
+	await image("26_mur")
+	e.valider_mur()
+	await attendre(0.3)
+	verifier("murs en chantier", e.sim.nombre(0, "mur") >= 5)
+	await bouton("Terminé")
+	verifier("fin du tracé", not e.tracer_mur)
+	avancer(1300)
+	riche(e)
+	e.commencer_placement("porte")
+	var sur := e.sim.mur_en(0, e.monde.fantome["x"], e.monde.fantome["y"])
+	verifier("la porte se propose sur un mur", sur != null and e.monde.fantome["ok"])
+	await image("27_porte")
+	e.valider_placement()
+	avancer(400)
+	await attendre(0.3)
+	verifier("porte bâtie", e.sim.nombre(0, "porte", true) == 1)
+	await image("28_porte_finie")
+	# Étapes d'un chantier, de la terre au toit
+	riche(e)
+	var ou: Vector2i = e._chercher_place("camp", e.sim.departs[0] + Vector2i(4, 4), 1)
+	var ce: Entite = e.sim._creer_batiment("camp", 0, ou.x, ou.y, false)
+	var ou2: Vector2i = e._chercher_place("hutte", ou + Vector2i(5, 0), 1)
+	var he: Entite = e.sim._creer_batiment("hutte", 0, ou2.x, ou2.y, false)
+	e.centre = Monde.vers_ecran(ce.x, ce.y)
+	e.zoom = 1.5
+	for k in 7:
+		for x in [ce, he]:
+			x.avance = e.sim.carac(x)["temps"] * [5, 18, 32, 45, 60, 78, 90][k]
+		await attendre(0.25)
+		await image("5%d_chantier" % k)
+	# Incendie et ruines
+	for b in e.sim.batiments[0]:
+		if b.type == "foyer":
+			b.pv = b.pv_max / 4
+	await attendre(0.6)
+	await image("29_incendie")
+	e.quitter.emit()
+	# Port, pêche, flotte et château sur la carte au grand lac
+	p.nouvelle([{"civ": "japon", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 3, "relief": "lac"})
+	await attendre(0.3)
+	e = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	await attendre(0.2)
+	e.commencer_placement("port")
+	verifier("le port se propose sur la rive", e.monde.fantome["ok"])
+	await image("35_port")
+	e.valider_placement()
+	avancer(700)
+	verifier("port bâti", e.sim.nombre(0, "port", true) == 1)
+	e.centre = Monde.vers_ecran(e.sim.departs[0].x * 1000, e.sim.departs[0].y * 1000)
+	e._cadrer()
+	riche(e)
+	e.commencer_placement("chateau")
+	e.valider_placement()
+	avancer(900)
+	riche(e)
+	for i in 3:
+		var h: Vector2i = e._chercher_place("hutte", e.sim.departs[0], 1)
+		e.sim._creer_batiment("hutte", 0, h.x, h.y, true)
+	for t in ["peche", "navire", "peche", "navire", "bombarde"]:
+		e.ordre({"t": "former", "type": t})
+	e.hud.onglet = "former"
+	await attendre(0.3)
+	await image("36_former")
+	avancer(1500)
+	verifier("flotte à l'eau", e.sim.nombre(0, "navire") == 2 and e.sim.nombre(0, "peche") == 2)
+	verifier("château bâti", e.sim.nombre(0, "chateau", true) == 1)
+	var po: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+	e.centre = Monde.vers_ecran(po.x, po.y)
+	e.selectionner([po.id])
+	e.sim._creer_unite("belier", 0, e.sim._places(Vector2i(po.cx, po.cy), 1)[0])
+	await attendre(0.5)
+	await image("37_marine")
+	e.selectionner([])
+	var cha: Entite = e.sim.batiments[0].filter(func(b): return b.type == "chateau")[0]
+	e.centre = Monde.vers_ecran(cha.x, cha.y)
+	for a in [5, 6, 8, 9]:
+		e.sim.joueurs[0]["age"] = a
+		e.sim.stats[0] = Donnees.calculer("japon", [], a)
+		e.zoom = 0.75
+		e.centre = Monde.vers_ecran((cha.x + po.x) / 2, (cha.y + po.y) / 2)
+		await attendre(0.3)
+		await image("38_marine_%d" % a)
+	e.quitter.emit()
+	# Campagne
+	await bouton("Campagne")
+	await image("30_campagne")
+	await bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"])
+	await bouton("Écouter le récit")
+	await bouton("Commencer")
+	e = p.ecran
+	verifier("mission 1 lancée", e is Partie and e.sim.mission["id"] == 0)
+	avancer(40)
+	await attendre(1.3)
+	await image("31_mission")
+	e.sim.mission["faits"] = [true, true, true, true]
+	e.sim.mission["bonus"] = true
+	e.sim.gagnant = 0
+	await attendre(1.6)
+	await image("32_victoire")
+	verifier("trois étoiles gardées", Campagne.etoiles[0] == 3)
+	await bouton("Mission suivante")
+	await image("33_suite")
+	verifier("mission 2 ouverte, 3 verrouillée", Campagne.ouverte(1) and not Campagne.ouverte(2))
+	await bouton("Commencer")
+	e = p.ecran
+	verifier("mission 2 lancée", e is Partie and e.sim.mission["id"] == 1)
+	e.ordre({"t": "abandonner"})
+	await attendre(2.5)
+	verifier("défaite expliquée", e.finie and e.sim.mission["perdu"] != "")
+	await image("34_defaite")
+	await bouton("Rejouer la mission")
+	verifier("mission rejouée", p.ecran is Partie and p.ecran.sim.gagnant == -2 and p.ecran.sim.mission["id"] == 1)
+	for i in range(3, 10):
+		p.mission(i)
+		e = p.ecran
+		e.monde.tout_reveler() if i == 3 else null
+		avancer(700 if i == 3 else 60)
+		await attendre(0.6)
+		await image("4%d_mission" % i)
+	verifier("les missions s'affichent", true)
+	p.menu()
+	# Grande bataille
 	await bouton("Grande bataille : 5 ennemis")
 	e = p.ecran
 	verifier("six peuples sur la carte immense", e is Partie and e.sim.joueurs.size() == 6 and e.sim.n == 104)

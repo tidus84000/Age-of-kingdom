@@ -330,6 +330,7 @@ def soldats():
     D["tir_7"] = H(pant=tissu("#4d5a3c"), haut=tissu("#4d5a3c"), tabard=mat("#5b6a3c", .95, .5, 30, .6), poil=brun, teint=3, arme=geste_fusil(arme_feu("sniper")), manche=tissu("#4d5a3c"), bottes=1, coiffe=chapeau(mat("#5b6a3c", .95, .4, 30, .5), .1, .045), sac=e, epaules=e)
     D["tir_8"] = {**D["melee_8"], "arme": geste_fusil(arme_feu("sniper")), "teint": 4, "epaules": ex, "cuirasse": e}
     D["tir_9"] = {**D["melee_9"], "arme": geste_fusil(arme_feu("plasma")), "cuirasse": blanc, "epaules": e, "cape": None}
+    D["heros_0"] = H(pant=tissu("#4a3a2c"), haut=e, tabard=None, cape=e, cuirasse=cuir("#6a4627"), epaules=b, poil=mat("#a8482a", .9, .3, 30, .3), teint=3, arme=geste_melee(epee(a, .3)), manche=lin, bottes=1, chaus=cuir("#3a261a"), coiffe=lambda t: (boule(-.06, 0, -.04, .05, mat("#a8482a", .9, .3, 30, .3), .7, .9, 1.9, 2, .2, parent=t), tour_de([(.068, .035), (.07, .05), (.066, .06)], b, n=18, parent=t)))
     # soigneurs : bâton lumineux, puis sacoche et croix verte
     vert = mat("#4fbf5a", .5); lu = mat("#8dff9a", lueur=7)
     def baton(b_, a_, n): tige(a_, n, .3, .012, cuir("#7d5a38"), b_, .24); boule(*(np.array(a_) + n * .33), .035, lu, parent=b_)

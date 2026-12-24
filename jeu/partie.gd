@@ -3,6 +3,8 @@ extends Node
 ## Une partie en cours : fait avancer la simulation et traduit les gestes en commandes.
 
 signal quitter
+signal mission_suivante(id: int)
+signal rejouer_mission(id: int)
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
 const ZOOM_MIN := 0.42
@@ -25,6 +27,7 @@ var _reste := 0.0
 var _doigts := {}
 var _depart := Vector2.ZERO
 var _temps_appui := 0.0
+var tracer_mur := false
 var _mode := ""  # "", glisse, lasso, fantome, pince
 var _dernier_tap := {"t": -1.0, "id": 0}
 var _alerte := -1000
@@ -41,6 +44,8 @@ func _ready() -> void:
 	for b in sim.batiments[moi]:
 		if f == null or b.type == "foyer":
 			f = b
+	if f == null and not sim.unites[moi].is_empty():
+		f = sim.unites[moi][0]
 	if f:
 		centre = Monde.vers_ecran(f.x, f.y)
 	if etat_vue.has("explore"):
@@ -84,6 +89,9 @@ func _process(dt: float) -> void:
 			if not hud.cadre:
 				Input.vibrate_handheld(25)
 			monde.lasso = Rect2(vers_monde(_depart), Vector2(1, 1))
+	var age: int = sim.joueurs[moi]["age"]
+	Son.musique("" if finie else "age_%d" % age)
+	Son.doser(dt, (0 if age < 4 else (1 if age < 7 else 2)) if sim.tour - monde.dernier_choc < 70 and not finie else -1)
 	if _doigts.is_empty() and elan.length() > 8:
 		centre -= elan * dt / zoom
 		elan *= pow(0.02, dt)
@@ -139,6 +147,16 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					var r: String = Donnees.ressources["noms"][ev["vers"]].to_lower()
 					hud.message("Aucun villageois disponible" if ev["plein"] else "Aucun gisement accessible (%s) : construis un dépôt plus près" % r, Style.ROUGE)
+			"texte":
+				hud.dialogue(ev["qui"], ev["texte"])
+			"objectif":
+				Son.jouer("fini", -2)
+				hud.message("Objectif accompli : " + Mission.fiche(sim)["objectifs"][ev["i"]]["texte"], Style.VERT)
+			"vague":
+				Son.jouer("cor_alerte", -3, 5000)
+				hud.message("Une troupe ennemie se met en marche !", Style.ROUGE)
+				hud.alerte = Vector2(ev["x"], ev["y"])
+				hud.alerte_t = 8.0
 			"elimine":
 				hud.message("Peuple vaincu : %s" % nom(ev["j"]), Style.OCRE)
 			"fusee":
@@ -164,6 +182,9 @@ func _terminer() -> void:
 	monde.tout_reveler()
 	DirAccess.remove_absolute("user://partie.sav")
 	Son.jouer("victoire" if victoire() else "defaite")
+	Son.doser(0.0, -1)
+	if victoire() and not sim.mission.is_empty():
+		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
 	hud.fin(victoire())
 
 func sauvegarder() -> void:
@@ -184,7 +205,9 @@ func _notification(quoi: int) -> void:
 		if is_inside_tree() and not finie:
 			hud.menu_pause(true)
 	elif quoi == NOTIFICATION_WM_GO_BACK_REQUEST and not finie:
-		if not monde.fantome.is_empty():
+		if tracer_mur:
+			finir_mur()
+		elif not monde.fantome.is_empty():
 			annuler_placement()
 		elif not monde.selection.is_empty():
 			selectionner([])
@@ -276,7 +299,10 @@ func _tap(p: Vector2) -> void:
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
 			_crier(miennes, true)
-		elif e and e.genre == Entite.GISEMENT and miennes.any(func(i): return sim.ents[i].type == "villageois"):
+		elif e and e.type == "poisson" and miennes.any(func(i): return sim.ents[i].type == "peche"):
+			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
+			monde.marquer(monde.pos(e), Style.OCRE)
+		elif e and e.genre == Entite.GISEMENT and e.type != "poisson" and miennes.any(func(i): return sim.ents[i].type == "villageois"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
 			var res: String = Donnees.ressources["gisements"][e.type]["donne"]
@@ -291,7 +317,7 @@ func _tap(p: Vector2) -> void:
 			_crier(miennes, _ennemi_vers(but))
 		Son.jouer("clic")
 		return
-	if sel.size() == 1 and sim.ents[sel[0]].joueur == moi and sim.ents[sel[0]].type in ["camp", "atelier"] and e == null and hud.ralliement:
+	if sel.size() == 1 and sim.ents[sel[0]].joueur == moi and sim.ents[sel[0]].type in ["camp", "atelier", "chateau", "port"] and e == null and hud.ralliement:
 		ordre({"t": "ralliement", "batiment": sel[0], "x": int(but.x), "y": int(but.y)})
 		hud.ralliement = false
 		monde.marquer(m, Color.WHITE)
@@ -391,21 +417,42 @@ func _aider(ids: Array, b: Entite) -> bool:
 
 func commencer_placement(type: String) -> void:
 	selectionner([])
+	if type == "mur":
+		tracer_mur = true
+		monde.trace = []
+		hud.message("Trace la ligne du doigt. Deux doigts pour déplacer la carte.")
+		hud.rafraichir()
+		return
 	monde.fantome = {"type": type, "taille": Donnees.batiments[type]["taille"], "x": 0, "y": 0, "ok": false}
 	# On propose d'emblée un endroit valable près du centre de l'écran
 	var c := Vector2i((Monde.vers_carte(centre) / 1000.0).floor())
-	var mieux := _chercher_place(type, c, 1)
+	var mieux := Vector2i(-1, -1)
+	if type == "porte":
+		# D'office sur le mur le plus proche du centre de l'écran
+		var md := 1 << 40
+		for b in sim.batiments[moi]:
+			var v := Vector2i(b.cx, b.cy) - c
+			if b.type == "mur" and v.length_squared() < md:
+				md = v.length_squared()
+				mieux = Vector2i(b.cx, b.cy)
+	if mieux.x < 0:
+		mieux = _chercher_place(type, c, 1)
 	if mieux.x < 0:
 		mieux = _chercher_place(type, c, 0)
 	if mieux.x < 0:
 		mieux = c
+		if type == "port":
+			hud.message("Explore jusqu'à une grande étendue d'eau pour y poser un port", Style.OCRE)
+	elif type == "port":
+		centre = Monde.vers_ecran(mieux.x * 1000 + 1500, mieux.y * 1000 + 1500)
 	monde.fantome["x"] = mieux.x
 	monde.fantome["y"] = mieux.y
 	monde.fantome["ok"] = _libre(type, mieux.x, mieux.y)
+	_orienter_porte()
 	hud.rafraichir()
 
 func _chercher_place(type: String, c: Vector2i, marge: int) -> Vector2i:
-	for r in range(0, 18):
+	for r in range(0, 18 if type != "port" else sim.n):
 		for x in range(-r, r + 1):
 			for y in ([-r, r] if absi(x) != r else range(-r, r + 1)):
 				if _libre(type, c.x + x, c.y + y) and sim.peut_placer(type, c.x + x, c.y + y, marge):
@@ -418,7 +465,54 @@ func _libre(type: String, x: int, y: int) -> bool:
 		for k in t:
 			if not monde.a_explore(Vector2i(x + i, y + k)):
 				return false
-	return sim.peut_placer(type, x, y)
+	return sim.peut_placer(type, x, y, 0, moi)
+
+func _orienter_porte() -> void:
+	var f: Dictionary = monde.fantome
+	if f["type"] == "porte":
+		var p := Vector2i(f["x"], f["y"])
+		var voisin := func(d: Vector2i) -> bool: return sim.batiments[moi].any(func(b): return b.type in Simulation.MURS and Vector2i(b.cx, b.cy) == p + d)
+		f["sens"] = "y" if (voisin.call(Vector2i(0, 1)) or voisin.call(Vector2i(0, -1))) and not (voisin.call(Vector2i(1, 0)) or voisin.call(Vector2i(-1, 0))) else "x"
+
+func _tracer_mur(de: Vector2, vers: Vector2) -> void:
+	## Deux segments droits, le plus long d'abord.
+	var a := Vector2i((Monde.vers_carte(vers_monde(de)) / 1000.0).floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (sim.n - 1))
+	var b := Vector2i((Monde.vers_carte(vers_monde(vers)) / 1000.0).floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (sim.n - 1))
+	var cases := [a]
+	var p := a
+	var axes := [Vector2i(1, 0), Vector2i(0, 1)] if absi(b.x - a.x) >= absi(b.y - a.y) else [Vector2i(0, 1), Vector2i(1, 0)]
+	for ax in axes:
+		var d: int = (b - p).x if ax.x else (b - p).y
+		for i in absi(d):
+			p += ax * signi(d)
+			cases.append(p)
+	# Arbres et rochers complètent la ligne : inutile d'y bâtir
+	cases = cases.filter(func(c): return _libre("mur", c.x, c.y))
+	monde.trace = cases.slice(0, 60)
+	monde.trace_ok = _murs_payables()
+
+func _murs_payables() -> int:
+	var k := 999
+	var c := sim.cout(moi, "mur")
+	for i in 6:
+		var u: int = c.get(Donnees.ressources["ordre"][i], 0)
+		if u > 0:
+			k = mini(k, sim.joueurs[moi]["stock"][i] / u)
+	return mini(k, monde.trace.size())
+
+func valider_mur() -> void:
+	if monde.trace.is_empty():
+		return
+	ordre({"t": "murer", "cases": monde.trace.slice(0, monde.trace_ok)})
+	Son.jouer("pose")
+	monde.trace = []
+	hud.rafraichir()
+
+func finir_mur() -> void:
+	tracer_mur = false
+	monde.trace = []
+	hud.onglet = ""
+	hud.rafraichir()
 
 func _placer_fantome(m: Vector2) -> void:
 	var f: Dictionary = monde.fantome
@@ -428,6 +522,7 @@ func _placer_fantome(m: Vector2) -> void:
 		f["x"] = c.x
 		f["y"] = c.y
 		f["ok"] = _libre(f["type"], c.x, c.y)
+		_orienter_porte()
 		hud.rafraichir()
 
 func valider_placement() -> void:
@@ -463,12 +558,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 				_depart = ev.position
 				_temps_appui = 0.0
 				_mode = ""
-				if not monde.fantome.is_empty() and _sur_fantome(ev.position):
+				if tracer_mur:
+					_mode = "mur"
+					_tracer_mur(ev.position, ev.position)
+				elif not monde.fantome.is_empty() and _sur_fantome(ev.position):
 					_mode = "fantome"
 					_prise = _centre_fantome() - vers_monde(ev.position)
 			else:
 				_mode = "pince"
 				monde.lasso = Rect2()
+				monde.trace = []
 		elif _doigts.has(ev.index):
 			_doigts.erase(ev.index)
 			if _doigts.is_empty():
@@ -476,6 +575,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 					_tap(ev.position)
 				elif _mode == "lasso":
 					_finir_lasso()
+				elif _mode == "mur":
+					hud.rafraichir()
 				_mode = ""
 	elif ev is InputEventScreenDrag and _doigts.has(ev.index):
 		_glisser(ev)
@@ -513,6 +614,8 @@ func _glisser(ev: InputEventScreenDrag) -> void:
 			elan = ev.velocity.limit_length(2600)
 		"lasso":
 			monde.lasso.size = vers_monde(ev.position) - monde.lasso.position
+		"mur":
+			_tracer_mur(_depart, ev.position)
 		"fantome":
 			_placer_fantome(vers_monde(ev.position) + _prise)
 

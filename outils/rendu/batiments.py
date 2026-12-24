@@ -17,7 +17,7 @@ STYLES = [
 ]
 
 
-def mur(a, k=1.0):
+def mur(a, k=1.0):  # matière des façades
     s = STYLES[a]
     if a == 8: return mat(s["mur"], .18, .1, 3, .05, .55, motif="fenetres")
     if a == 9: return mat(s["mur"], .35, .04, 5, .08, .15, motif="panneau")
@@ -32,8 +32,78 @@ def fer(): return mat("#565b60", .45, .2, 10, .15, .8)
 
 # ------------------------------------------------------------------ éléments
 
+AGE = 0
+
+
+def palmier(x, y, h=.8, z=0):
+    tr = mat("#7a5a3a", .95, .3, 22, .5); p = [(x + .10 * h * (k / 5) ** 2, y - .03 * k / 5, z + h * k / 5) for k in range(6)]
+    for u, v in zip(p, p[1:]): cylindre(u, v, .034, tr, .027, 9)
+    l, c = [], p[-1]
+    for i in range(11):
+        a = 2 * math.pi * i / 11 + random.uniform(-.2, .2); L = h * random.uniform(.5, .62); pr = c
+        for k in range(1, 8):
+            t = k / 7; q = (c[0] + L * t * math.cos(a), c[1] + L * t * math.sin(a), c[2] + L * (.34 * t - .72 * t * t))
+            for _ in range(7):
+                s = random.random(); m = tuple(u + (v - u) * s for u, v in zip(pr, q))
+                for d in (-1, 1): l.append((m, (m[0] - d * math.sin(a) * .11 * (1.15 - t) + math.cos(a) * .05, m[1] + d * math.cos(a) * .11 * (1.15 - t) + math.sin(a) * .05, m[2] - .045), .022))
+            pr = q
+    brins(l, mat("#6f8a2c", .7, .4, 9, 0))
+
+
+def massif(x, y, w, d):
+    """Parterre bordé de pierre, avec buissons et fleurs."""
+    boite(x, y, 0, w + .05, d + .05, .05, mat("#d2bd94", .85, .15, 8, .2), .01); boite(x, y, .03, w, d, .035, mat("#4d3a26", 1), 0); l = []
+    for _ in range(int(900 * w * d) + 40):
+        u, v = x + random.uniform(-.48, .48) * w, y + random.uniform(-.48, .48) * d; l.append(((u, v, .06), (u + random.gauss(0, .03), v + random.gauss(0, .03), random.uniform(.10, .19)), .035))
+    brins(l, mat("#5d8a2c", .8, .4, 9, 0))
+    for _ in range(int(160 * w * d) + 6): boule(x + random.uniform(-.45, .45) * w, y + random.uniform(-.45, .45) * d, random.uniform(.13, .19), .018, mat(random.choice(["#e8503a", "#f2c23c", "#f5efe2"]), .6), n=1)
+
+
+def brasero(x, y, h=.3):
+    tour_de([(.05, 0), (.02, .03), (.02, h * .7), (.07, h), (.055, h)], mat("#b58436", .35, .15, 8, .1, .8), x, y, 0, 14); boule(x, y, h + .04, .05, mat("#ff9a2e", lueur=9), 1, 1, 1.6, 2, .5, 3)
+
+
+def statue(x, y, a):
+    """La porteuse de Flamme, emblème du jeu."""
+    m = mat("#e6dfd0", .6, .1, 9, .15) if a < 6 else mat("#c99a3e", .3, .12, 8, .05, .9)
+    boite(x, y, 0, .32, .32, .2, mat("#b9ab90", .85, .15, 7, .3), .015); tour_de([(.10, 0), (.085, .12), (.055, .26), (.075, .36), (.03, .43)], m, x, y, .2, 16); boule(x, y, .69, .05, m, n=3)
+    cylindre((x + .05, y - .05, .58), (x + .10, y - .10, .84), .02, m); boule(x + .10, y - .10, .89, .042, mat("#ffb13a", lueur=8), 1, 1, 1.7, 2, .5, 2)
+
+
+def decor(t, a, rng=None):
+    """Végétation et petits ornements dans les coins libres."""
+    r = t / 2 - .16
+    if t < 2: return
+    if a < 2:
+        for _ in range(5): boule(random.choice((-1, 1)) * r, random.uniform(-r, r) * .8, .02, random.uniform(.03, .06), mat("#9b958a", .95, .25, 6, .5), 1, 1, .7, 1, .4, _)
+        palmier(-r, -r * .9, .75)
+        return
+    palmier(-r - .02, r * .92, .7 if t == 2 else .95)
+    if a < 8: palmier(r, -r - .02, .8 if t == 2 else 1.05)
+    if t == 2: massif(r * .95, r * .98, .32, .22)
+    if t == 3:
+        massif(-r * .35, r + .02, .62, .2); massif(r + .02, r * .45, .2, .6)
+
+
+def pave(t):
+    """Place en pierre taillée, usée sur les bords."""
+    random.seed(int(t * 10)); r = t / 2 + .02; n = int(t / .19); p = 2 * r / n; vs, fs = [], []
+    for i in range(n):
+        dec = p * .5 if i % 2 else 0
+        for j in range(n + 1):
+            x0, y0 = -r + i * p, -r + j * p - dec; x1, y1 = x0 + p, min(r, y0 + p); y0 = max(-r, y0)
+            if y1 - y0 < .03: continue
+            bord = min(i, n - 1 - i, j, n - j) < 1
+            if bord and random.random() < .33: continue
+            e, h = .007, random.uniform(.008, .020); q = len(vs)
+            vs += [V(x0 + e, y0 + e, h), V(x1 - e, y0 + e, h), V(x1 - e, y1 - e, h), V(x0 + e, y1 - e, h), V(x0 + e, y0 + e), V(x1 - e, y0 + e), V(x1 - e, y1 - e), V(x0 + e, y1 - e)]
+            fs += [(q, q + 1, q + 2, q + 3), (q, q + 1, q + 5, q + 4), (q + 1, q + 2, q + 6, q + 5), (q + 2, q + 3, q + 7, q + 6), (q + 3, q, q + 4, q + 7)]
+    objet(vs, fs, mat({2: "#c4ae84", 3: "#a59b88", 4: "#cfb285", 5: "#a08d78", 6: "#96907f", 7: "#b7b3a8", 8: "#7b8793", 9: "#d5dade"}[AGE], .9, .28, 4.3, .3))
+
+
 def terre(t):
-    """Sol tassé autour du bâtiment, fondu dans l'herbe."""
+    """Sol tassé autour du bâtiment, fondu dans l'herbe ; pavé à partir de l'âge du fer."""
+    if AGE >= 2 and t >= 2: pave(t)
     r = t / 2
     pts, n = [], 40
     vs = [V(0, 0, .004)] + [V(*(lambda q: (q * math.cos(2 * math.pi * i / n), q * math.sin(2 * math.pi * i / n)))(r * random.uniform(.92, 1.08) * 1.08), .003) for i in range(n)]
@@ -267,6 +337,12 @@ def masse(a, x, y, w, d, h, toit=None, axe=0, hr=None, portes="y", fen=True, z=0
                 if not (portes and "x" in portes and e == 0 and abs(u - y) < .16): fenetre(a, x + w / 2, u, zz, "x")
     if portes and "y" in portes: porte(a, x, y + d / 2, z, "y", h=min(.3, h * .72))
     if portes and "x" in portes: porte(a, x + w / 2, y, z, "x", h=min(.3, h * .72))
+    if a in (1, 2, 4, 5):   # corniche et chaînes d'angle
+        orne = mat({1: "#c9803a", 2: "#d9a848", 4: "#f3e4c2", 5: "#d8c39a"}[a], .45, .12, 9, .1, .6 if a < 3 else 0)
+        boite(x, y, z + h - .055, w + .035, d + .035, .04, orne, .006)
+        for sx, sy in ((1, 1), (1, -1), (-1, 1)): boite(x + sx * w / 2, y + sy * d / 2, z, .07, .07, h - .05, mat(s["acc"] if a != 1 else "#d2a676", .85, .15, 8, .25), .01)
+        if a == 1 and w > .6:   # frise émaillée aux couleurs du peuple
+            boite(x, y + d / 2 + .012, z + h - .15, w * .96, .01, .07, equipe(.62, .35), 0); boite(x + w / 2 + .012, y, z + h - .15, .01, d * .96, .07, equipe(.55, .35), 0)
     zt = z + h
     t = toit or ("terrasse" if a in (1, 6, 7, 8, 9) else "tuiles")
     if t == "tuiles":
@@ -392,6 +468,79 @@ def foyer(a):
         tour_de([(.2, 0), (.1, .5), (.05, 1.2), (.005, 1.7)], blanc, 0, 0, .95, 20); tour_de([(.3, 0), (.34, .03), (.3, .06)], lu, 0, 0, 1.6, 30)
         for t in (.3, 1.27, 2.6, 5.2):
             x, y = 1.05 * math.cos(t), 1.05 * math.sin(t); tour_de([(.22, 0), (.22, .3)], blanc, x, y, .15, 20); sphere_dome(x, y, .45, .22, equipe(.8, .35), .8, 20)
+
+
+def porte_flamme(a):
+    if a >= 1: statue(1.36, 1.36, a)
+
+
+def ruine(t):
+    """Décombres noircis laissés par un bâtiment détruit."""
+    random.seed(t * 3); terre(t); r = t / 2 - .1; no = mat("#2a231d", 1, .4, 5, .6); pi = mat("#7d7263", .95, .35, 6, .5); bo = mat("#33251b", .95, .4, 12, .5)
+    for i in range(16 * t):
+        x, y = random.gauss(0, r * .45), random.gauss(0, r * .45); s = random.uniform(.05, .15); boite(x, y, 0, s * 1.5, s, s * random.uniform(.5, 1.3), random.choice((no, pi, pi)), .012, random.uniform(0, 3))
+    for i in range(5 * t):
+        x, y, q = random.gauss(0, r * .5), random.gauss(0, r * .5), random.uniform(0, 6.28); cylindre((x, y, .04), (x + .45 * math.cos(q), y + .45 * math.sin(q), random.uniform(.1, .42)), .028, bo, n=7)
+    for i in range(3 * t): boule(random.gauss(0, r * .4), random.gauss(0, r * .4), .05, .04, mat("#ff6a1e", lueur=5), 1, 1, .6, 1, .5, i)
+    for x, y in ((-r, -r * .4), (-r * .3, -r)): boite(x, y, 0, .3, .1, .35, pi, .02)
+
+
+# --- remparts : tronçon le long de x, le long de y, et tourelle d'angle ou d'extrémité
+
+def _pan(a, x, y, w, d, axe):
+    L = (lambda u, v: (x + u, y + v)) if axe == "x" else (lambda u, v: (x + v, y + u))
+    D = (lambda u, v: (u, v)) if axe == "x" else (lambda u, v: (v, u))
+    if a <= 1:
+        for i in range(8):
+            u = -.5 + (i + .5) / 8; h = random.uniform(.50, .58); p = L(u, 0); cylindre((*p, 0), (*p, h), .064, bois(a), n=9); cylindre((*p, h), (*p, h + .13), .064, mat("#c39a63", .85, .2, 20, .2), .004, n=9)
+        for z in (.16, .40): p, q = L(-.5, .07), L(.5, .07); cylindre((*p, z), (*q, z), .022, bois(a), n=6)
+    elif a <= 5:
+        boite(x, y, 0, *D(1.0, .30), .52, mur(a), .004); boite(x, y, .50, *D(1.0, .38), .05, mat(STYLES[a]["acc"], .85, .15, 8, .25), .004)
+        for i in range(4):
+            for v in (-.155, .155): p = L(-.375 + i * .25, v); boite(*p, .55, *D(.15, .07), .12, mur(a), .008)
+    elif a <= 7:
+        boite(x, y, 0, *D(1.0, .24), .58, mat("#a5a193", .9, .15, 5, .3, motif="panneau"), .012); boite(x, y, 0, *D(1.0, .40), .1, mat("#8d897c", .9), .02)
+        for v in (-.06, .06):
+            for i in range(9): u = -.5 + i / 9; p, q = L(u, v), L(u + 1 / 9, v + .02 * (-1) ** i); cylindre((*p, .68), (*q, .70), .008, fer(), n=4)
+        for u in (-.25, .25): p = L(u, 0); cylindre((*p, .56), (*p, .74), .014, fer(), n=5)
+    else:
+        c = STYLES[a]["acc"]; boite(x, y, 0, *D(1.0, .28), .14, mat("#59646e" if a == 8 else "#dfe3e8", .4, .06, 5, .05, .4), .015)
+        for z in ((.24, .36, .48, .60) if a == 8 else (.20, .28, .36, .44, .52, .60, .68)): p, q = L(-.5, 0), L(.5, 0); cylindre((*p, z), (*q, z), .012 if a == 8 else .02, mat(c, lueur=6), n=5)
+
+
+def _bastion(a, x, y, h=.80, r=.30):
+    if a <= 1:
+        for i in range(11): t = 2 * math.pi * i / 11; p = (x + r * .8 * math.cos(t), y + r * .8 * math.sin(t)); cylindre((*p, 0), (*p, h), .075, bois(a), n=9); cylindre((*p, h), (*p, h + .12), .075, mat("#c39a63", .85), .004, n=9)
+    elif a <= 5:
+        if a in (3, 4): tour_de([(r * 1.12, 0), (r, .1), (r, h), (r * 1.18, h + .05), (r * 1.18, h + .1)], mur(a), x, y, 0, 24); [boite(x + r * 1.05 * math.cos(t), y + r * 1.05 * math.sin(t), h + .09, .1, .09, .1, mur(a), .008, t) for t in [2 * math.pi * i / 8 for i in range(8)]]
+        else: boite(x, y, 0, r * 2, r * 2, h, mur(a), .008); boite(x, y, h, r * 2.2, r * 2.2, .06, mat(STYLES[a]["acc"], .85), .006); creneaux(x, y, h + .06, r * 2.2, r * 2.2, mur(a))
+        tour_de([(r * 1.02, 0), (r * 1.02, .07)], equipe(.66), x, y, h * .72, 24) if a in (3, 4) else etendard(x, y + r, h * .35, "y", .2, .32)
+    elif a <= 7: boite(x, y, 0, r * 1.9, r * 1.9, h, mat("#a5a193", .9, .15, 5, .3, motif="panneau"), .03); boite(x, y, h, r * 2.1, r * 2.1, .08, equipe(.6), .02)
+    else: tour_de([(r * .9, 0), (r * .7, .1), (r * .45, .2), (r * .4, h), (r * .6, h + .08)], mat("#59646e" if a == 8 else "#dfe3e8", .4, .06, 5, .05, .4), x, y, 0, 22); boule(x, y, h + .14, .09, mat(STYLES[a]["acc"], lueur=6), n=3); tour_de([(r * .62, 0), (r * .62, .05)], equipe(.8, .4), x, y, h * .6, 22)
+
+
+def mur_x(a): _pan(a, 0, 0, 1, .3, "x")
+def mur_y(a): _pan(a, 0, 0, 1, .3, "y")
+def mur_t(a): _bastion(a, 0, 0)
+
+
+def _porte(a, axe):
+    L = (lambda u, v: (u, v)) if axe == "x" else (lambda u, v: (v, u)); D = (lambda u, v: (u, v)); D = D if axe == "x" else (lambda u, v: (v, u))
+    for u in (-.40, .40):
+        p = L(u, 0)
+        if a <= 1: cylindre((*p, 0), (*p, .95), .09, bois(a), n=10); cylindre((*p, .95), (*p, 1.08), .09, mat("#c39a63", .85), .004, n=10)
+        elif a <= 7: boite(*p, 0, .24, .40, .92, mur(a) if a <= 5 else mat("#a5a193", .9, .15, 5, .3), .01) if axe == "x" else boite(*p, 0, .40, .24, .92, mur(a) if a <= 5 else mat("#a5a193", .9, .15, 5, .3), .01); boite(*p, .92, .30, .46, .06, mat(STYLES[a]["acc"], .8), .008) if axe == "x" else boite(*p, .92, .46, .30, .06, mat(STYLES[a]["acc"], .8), .008)
+        else: boite(*p, 0, .18, .18, 1.0, mat("#59646e" if a == 8 else "#dfe3e8", .4, .06, 5, .05, .4), .03); boule(*p, 1.05, .07, mat(STYLES[a]["acc"], lueur=6), n=3)
+    if a <= 1: p, q = L(-.5, 0), L(.5, 0); cylindre((*p, .86), (*q, .86), .06, bois(a)); boite(0, 0, .66, *D(.5, .05), .2, equipe(.66), .005)
+    elif a <= 7: boite(0, 0, .70, *D(.62, .36), .24, mur(a) if a <= 5 else mat("#a5a193", .9), .01); boite(0, 0, .94, *D(.62, .40), .05, equipe(.66), .008)
+    else: boite(0, 0, .90, *D(.72, .12), .1, equipe(.8, .4), .02)
+    if a <= 5: boite(0, 0, 0, *D(.56, .07), .66, mat("#6a4628", .85, .25, 9, .2, motif="planche"), .005); [boite(0, 0, z, *D(.56, .09), .035, fer(), .004) for z in (.16, .44)]
+    elif a <= 7: boite(0, 0, .0, *D(.56, .05), .66, mat("#50555a", .5, .15, 8, .1, .7, motif="tole"), .004); [boite(*L(-.2 + k * .2, 0), .28, *D(.09, .06), .1, mat("#e0a82e", .6), 0) for k in range(3)]
+    else: [cylindre((*L(-.32, 0), z), (*L(.32, 0), z), .016, equipe(1.0), n=6) for z in (.16, .32, .48, .64)]
+
+
+def porte_x(a): _porte(a, "x")
+def porte_y(a): _porte(a, "y")
 
 
 def depot(a):
@@ -625,35 +774,203 @@ def fusee(a):
     boite(1.3, -1.2, .1, .5, .7, .45, mur(9)); parabole(1.3, -1.25, .55, .25); tour_de([(.25, 0), (.25, .55)], b, -1.2, 1.1, .1, 22); sphere_dome(-1.2, 1.1, .65, .25, b, .8, 22)
 
 
+def _tour_angle(a, x, y, h, r):
+    """Tour de rempart, dans le style de l'époque."""
+    if a == 2:
+        boite(x, y, 0, r * 2, r * 2, h, mur(2)); boite(x, y, h, r * 2.25, r * 2.25, .08, mat("#ddd5c2")); creneaux(x, y, h + .08, r * 2.25, r * 2.25, mur(2)); etendard(x, y + r + .02, h * .45, "y", .2, .4); etendard(x + r + .02, y, h * .45, "x", .2, .4)
+    elif a in (3, 4):
+        tour_de([(r * 1.15, 0), (r, .14), (r, h), (r * 1.2, h + .06), (r * 1.2, h + .26)], mur(a), x, y, 0, 24)
+        c = "#4b5a6b" if a == 3 else "#b4532f"
+        tour_de([(r * 1.4, 0), (r * .8, .38), (.02, .85)], mat(c, .75, .32, 13, .3), x, y, h + .22, 24); boule(x, y, h + 1.1, .035, nu("#caa24a", metal=.8)); tour_de([(r * 1.215, 0), (r * 1.215, .09)], equipe(.7), x, y, h + .12, 24)
+        fenetre(a, x, y + r, h * .6, "y", .06, .18); fenetre(a, x + r, y, h * .6, "x", .06, .18)
+    elif a <= 7:
+        tour_de([(r * 1.35, 0), (r * 1.1, h * .8), (r * 1.2, h * .84), (r * 1.2, h)], mur(a), x, y, 0, 8, lisse=False); tour_de([(r * .8, 0), (r * .75, .2), (r * .4, .28)], equipe(.6, .5, .3), x, y, h, 22)
+        for s in ((-.06, .06) if a > 5 else (0,)): cylindre((x + .12 + s, y + .12 - s, h + .14), (x + .62 + s, y + .62 - s, h + .24), .045, fer(), .036)
+    else:
+        tour_de([(r * 1.2, 0), (r, .12), (r * .6, .4), (r * .5, h * 1.2), (r * .95, h * 1.35), (r, h * 1.42)], mat("#dfe3e8" if a == 9 else "#5b6670", .35, .06, 5, .05, .3), x, y, 0, 26); tour_de([(r * 1.02, 0), (r * 1.02, .09)], equipe(.8, .4), x, y, h * 1.4, 26)
+        boule(x, y, h * 1.42 + .28, .17, mat(STYLES[a]["acc"], lueur=5), n=3)
+
+
+def chateau(a):
+    """Forteresse : enceinte carrée, quatre tours et un donjon."""
+    terre(4); R = 1.42; h = .85 if a in (2, 3, 4) else .55; m = mur(a)
+    boite(0, 0, 0, 3.0, 3.0, .07, mat("#cdbb95" if a < 6 else "#9a9d9b", .9, .14, 5, .25, motif="panneau"), .01)
+    for x, y, w, d in ((R, 0, .3, 2.7), (0, R, 2.7, .3), (-R, 0, .3, 2.7), (0, -R, 2.7, .3)):
+        boite(x, y, 0, w, d, h, m)
+        if a <= 4: boite(x, y, h, w + .06, d, .05, mat("#ddd0b0")); creneaux(x, y, h + .05, w + .06, d, m)
+        elif a >= 8: boite(x, y, h, w * .4, d, .05, mat(STYLES[a]["acc"], lueur=5), 0)
+        else: sacs(x - w * .3, y - d * .4, x + w * .3, y + d * .4, 1) if a == 6 else boite(x, y, h, w * 1.15, d, .06, mat("#d8cdb8" if a == 5 else "#5c6064"))
+    # donjon
+    if a == 2: masse(2, -.2, -.2, 1.4, 1.4, 1.15, "tuiles", portes="y", hr=.5)
+    elif a == 3: masse(3, -.2, -.2, 1.25, 1.25, 1.75, "creneaux", portes="y"); tour_de([(.34, 0), (.34, .75), (.4, .8), (.4, .95)], mur(3), -.45, -.45, 1.75, 22); tour_de([(.46, 0), (.02, .75)], mat("#4b5a6b", .7, .3, 12, .3), -.45, -.45, 2.68, 22)
+    elif a == 4: masse(4, -.2, -.2, 1.5, 1.2, 1.3, axe=1, hr=.45); boite(-.2, -.2, 1.3, .55, .55, .8, mur(4)); tour_de([(.45, 0), (.02, .6)], mat("#b4532f", .85, .35, 14, .3), -.2, -.2, 2.1, 4)
+    elif a == 5: masse(5, -.2, -.2, 1.6, 1.3, 1.05, axe=1, hr=.45); cheminee(-.6, -.4, 1.1, .8, 5)
+    elif a == 6: masse(6, -.2, -.2, 1.6, 1.5, .8, portes="xy"); boite(-.35, -.35, .85, .9, .8, .45, mur(6)); palmier_antenne(-.5, -.5, 1.3, .9)
+    elif a == 7: masse(7, -.2, -.2, 1.6, 1.4, .85, portes="xy"); parabole(-.1, -.1, .9, .5); palmier_antenne(-.7, -.6, .9, 1.1)
+    elif a == 8: masse(8, -.2, -.2, 1.0, 1.0, 1.9); masse(8, .3, .3, .8, .8, 1.0, portes="xy")
+    else: sphere_dome(-.1, -.1, .07, .95, mat("#e9ecef", .3, .04, 5, .05, .1, motif="panneau"), .95, 40); tour_de([(.2, 0), (.1, .5), (.04, 1.1), (.005, 1.5)], mat("#e9ecef", .3), -.1, -.1, .9, 20); tour_de([(.3, 0), (.34, .03), (.3, .06)], mat("#4fd2ff", lueur=5), -.1, -.1, 1.5, 30)
+    H, r = (1.35, .32) if a in (2, 3, 4) else (.95, .32)
+    for x, y in ((-R, -R), (R, -R), (-R, R), (R, R)): _tour_angle(a, x, y, H, r)
+    # châtelet d'entrée, face au joueur
+    if a <= 5:
+        for s in (-1, 1): boite(s * .36, R + .08, 0, .26, .42, h + .35, m); creneaux(s * .36, R + .08, h + .35, .28, .44, m)
+        boite(0, R + .06, h * .75, .5, .34, .42, m); porte(a, 0, R + .16, 0, "y", .3, .42); etendard(0, R + .25, h * .9, "y", .26, .3)
+        for s in (-1, 1): brasero(s * .36, R + .42, .3)
+    else: boite(0, R, 0, .7, .36, h + .25, m); boite(0, R + .185, 0, .46, .02, h, mat("#23282d", .5)); boite(0, R + .19, h + .05, .6, .02, .14, equipe(.75))
+    etendard(R + .17, -.55, .2, "x", .26, .5); etendard(R + .17, .55, .2, "x", .26, .5); drapeau(-.2, -.2, .7, .5, {2: 1.6, 3: 1.8, 4: 2.6, 5: 1.4, 6: 1.3, 7: 1.0, 8: 1.95, 9: 2.2}[a])
+
+
+def port(a):
+    """Quai sur pilotis, entouré d'eau : il n'a pas besoin d'être orienté."""
+    pl = mat("#a07848", .85, .28, 9, .25, motif="planche"); pi = mat("#6b4a2e", .9, .3, 14, .4)
+    if a < 5:
+        for x in np.linspace(-1.28, 1.28, 5):
+            for y in np.linspace(-1.28, 1.28, 5):
+                if abs(x) > 1.2 or abs(y) > 1.2: cylindre((x, y, 0), (x, y, .34), .05, pi)
+        for k in range(17): boite(-1.3 + k * .1625, 0, .14, .15, 2.7, .045, pl, .006)
+        H = .185
+    else:
+        boite(0, 0, 0, 2.75, 2.75, .2, mat("#b9ab93" if a == 5 else "#59636c", .85, .15, 6, .3, .3 if a > 5 else 0, motif="bloc" if a == 5 else "panneau"), .02); H = .2
+        for x, y in ((1.3, -.8), (1.3, .0), (1.3, .8), (-.8, 1.3), (0, 1.3), (.8, 1.3)): cylindre((x, y, H), (x, y, H + .12), .05, fer() if a == 5 else mat("#46d6ff", lueur=5))
+    if a == 0:
+        chaume(-.55, -.55, H + .45, .72, .7, 0, 4, .9); [cylindre((-.55 + .52 * math.cos(t), -.55 + .52 * math.sin(t), H), (-.55 + .52 * math.cos(t), -.55 + .52 * math.sin(t), H + .5), .035, bois(0)) for t in np.linspace(0, 5.6, 9)]
+        for k in range(3): cylindre((.5 + k * .3, -1.1, H), (.5 + k * .3, -1.1, H + .55), .02, bois(0))
+        cylindre((.45, -1.1, H + .5), (1.15, -1.1, H + .5), .016, bois(0)); [boule(.55 + k * .12, -1.1, H + .42, .045, mat("#9fb4bd", .4, .2, 9, .1, .3), .5, .3, 1.6) for k in range(5)]
+    else: masse(a, -.5, -.5, 1.25, 1.2, .75 if a < 8 else .9, z=H, portes="xy", axe=1)
+    if a == 3: tour_de([(.24, 0), (.2, 1.3), (.27, 1.35), (.27, 1.45)], mur(3), .75, -.8, H, 20); boule(.75, -.8, H + 1.58, .1, mat("#ffb347", lueur=8)); tour_de([(.3, 0), (.02, .35)], mat("#4b5a6b", .7, .3), .75, -.8, H + 1.7, 20)
+    if a in (3, 5):
+        f = bois(3) if a == 3 else fer(); cylindre((.55, .75, H), (.55, .75, H + 1.05), .045, f); cylindre((.55, .75, H + 1.0), (1.35, 1.35, H + 1.25), .035, f); cylindre((.55, .75, H + .5), (1.0, 1.08, H + 1.12), .025, f); cylindre((1.33, 1.33, H + 1.24), (1.33, 1.33, H + .5), .008, nu("#2b2b2b")); caisse(1.33, 1.33, H + .3, .2)
+    if a == 5: cheminee(-.8, -.7, H + .75, .7, 5)
+    if a == 8:
+        for x, y in ((.8, -.8), (-.8, .9)): tour_de([(.16, 0), (.08, .2), (.06, 1.2), (.14, 1.3)], mat("#dfe3e8", .35, .06, 5, .05, .3), x, y, H, 20); boule(x, y, H + 1.42, .1, mat("#46d6ff", lueur=6))
+        boite(0, 1.33, .06, 2.5, .03, .05, mat("#46d6ff", lueur=5), 0); boite(1.33, 0, .06, .03, 2.5, .05, mat("#46d6ff", lueur=5), 0)
+    for x, y in ((.2, .9), (-.1, 1.05), (.95, .1)): (tonneau(x, y, H) if a < 8 else caisse(x, y, H, .18, equipe(.6, .5)))
+    for x, y in ((-.9, .7), (-.68, .85), (-.85, .95)): caisse(x, y, H, .2)
+    drapeau(1.2, -.35, 1.0, .4, H)
+    for s in (-1, 1): etendard(-.5 + s * .4, .12, H + .25, "y", .16, .36)
+
+
+def _bord(r):  # les quatre coins, en tournant
+    return [(-r, -r), (r, -r), (r, r), (-r, r)]
+
+
 def chantier(t):
-    random.seed(t); terre(t)
-    r = t / 2 - .12
-    m = nu("#8a6540")
-    for x, y in ((-r, -r), (r, -r), (r, r), (-r, r)): cylindre((x, y, 0), (x, y, .35 + t * .12), .03, m)
-    for u, v in (((-r, -r), (r, -r)), ((-r, -r), (-r, r))): cylindre((*u, .3 + t * .1), (*v, .3 + t * .1), .022, m)
-    boite(0, 0, 0, 2 * r * .9, 2 * r * .9, .06, mat("#8c8478", .95, .2, 7, .4, motif="bloc"))
-    if t > 1: rondins(r * .3, r * .5, 3, .5, .045, .06); [boule(-r * .4 + random.uniform(-.15, .15), r * .4 + random.uniform(-.15, .15), .12, .09, mat("#8d8c88", .95, .25, 6, .5), bosse=.5, graine=i) for i in range(6)]
-    if t > 1: caisse(-r * .3, -r * .3, .06, .22)
+    """1. Terrassement : sol décapé, tranchées, piquets et cordeaux, tas de terre et de pierres."""
+    random.seed(t); terre(t); r = t / 2 - .12; sol = mat("#6a4a2e", 1, .35, 9, .6); no = mat("#3d2a1a", 1, .3, 9, .5); co = nu("#e9dfc0")
+    boite(0, 0, 0, 2 * r, 2 * r, .025, sol, .01)
+    for u, v in zip(_bord(r - .08), _bord(r - .08)[1:] + _bord(r - .08)[:1]):
+        boite((u[0] + v[0]) / 2, (u[1] + v[1]) / 2, .012 + (.004 if u[0] == v[0] else 0), abs(u[0] - v[0]) + .14, abs(u[1] - v[1]) + .14, .02, no, 0)
+        cylindre((*u, .16), (*v, .16), .006, co, n=4)
+    for x, y in _bord(r - .08): cylindre((x, y, 0), (x, y, .24), .02, nu("#8a6540"))
+    for k in range(2 + t * 2):
+        q = random.uniform(0, 6.28); boule(r * .5 * math.cos(q), r * .5 * math.sin(q), .02, random.uniform(.08, .14) * min(1.5, .7 + t * .2), sol, 1.3, 1.1, .6, 2, .35, k)
+    if t > 1: rondins(r * .35, r * .35, 3, .5, .045, .03); [boule(-r * .45 + random.uniform(-.15, .15), r * .35 + random.uniform(-.15, .15), .09, .08, mat("#8d8c88", .95, .25, 6, .5), bosse=.5, graine=i) for i in range(7)]
+
+
+def fondations(t):
+    """2. Semelles de pierre au fond des tranchées, premiers rangs et dalle."""
+    random.seed(t + 9); terre(t); r = t / 2 - .16; pi = mat("#a39a8a", .95, .28, 7, .5, motif="bloc")
+    boite(0, 0, 0, 2 * r + .22, 2 * r + .22, .02, mat("#4a3421", 1, .35, 9, .6), 0); boite(0, 0, .02, 2 * r - .1, 2 * r - .1, .05, mat("#8c8478", .95, .2, 7, .4, motif="bloc"))
+    n = max(3, int(r * 2 / .17))
+    for u, v in zip(_bord(r), _bord(r)[1:] + _bord(r)[:1]):
+        for k in range(n):
+            a = (k + .5) / n; x, y = u[0] + (v[0] - u[0]) * a, u[1] + (v[1] - u[1]) * a; l = 2 * r / n * .94; h = random.choice((.13, .13, .19, .19, .24)); d = u[0] == v[0]
+            boite(x, y, 0, .15 if d else l, l if d else .15, h, pi, .012)
+    if t > 1:
+        boite(0, 0, .02, .13, 2 * r, .12, pi, .01)
+        for k in range(5): boule(r * .45 + random.uniform(-.14, .14), r * .4 + random.uniform(-.14, .14), .13, .08, mat("#8d8c88", .95, .25, 6, .5), bosse=.5, graine=k)
+        caisse(-r * .5, r * .4, .07, .2); rondins(-r * .45, -r * .4, 3, .45, .04, .07)
+
+
+HAUT = {1: 1.15, 2: .85, 3: 1.05, 4: 1.35}
+
+
+def _poutre(s): return mat("#a8763f", .85, .28, 14, .3) if s == 0 else mat("#c0562c", .55, .2, 9, .1, .5)
+
+
+def charpente(t, s=0):
+    """3. Ossature : poteaux, sablières, puis fermes du toit. En bois, puis en acier."""
+    random.seed(t + 3); r = t / 2 - .24; h = HAUT[t]; m = _poutre(s); e = .038 if s == 0 else .03; n = max(2, round(r * 2 / .5))
+    if t == 1: r = .27
+    L = [(-r + 2 * r * k / n) for k in range(n + 1)]
+    for a in L:
+        for b in (-r, r): cylindre((a, b, .05), (a, b, h), e, m, n=6 if s == 0 else 4); (cylindre((b, a, .05), (b, a, h), e, m, n=6 if s == 0 else 4) if abs(a) < r - .01 else None)
+    for z in (h * .5, h):
+        for u, v in zip(_bord(r), _bord(r)[1:] + _bord(r)[:1]): cylindre((*u, z), (*v, z), e * .9, m, n=6 if s == 0 else 4)
+    for u, v in zip(_bord(r), _bord(r)[1:] + _bord(r)[:1]):
+        w = (u[0] + (v[0] - u[0]) / n, u[1] + (v[1] - u[1]) / n); cylindre((*u, .08), (*w, h * .5), e * .7, m, n=5); cylindre((*w, h * .5), (*u, h), e * .7, m, n=5)
+    if t > 1:
+        for a in L:
+            if s == 0: cylindre((-r - .06, a, h), (0, a, h + r * .7), e * .85, m, n=6); cylindre((r + .06, a, h), (0, a, h + r * .7), e * .85, m, n=6); cylindre((0, a, h), (0, a, h + r * .7), e * .7, m, n=6)
+            cylindre((-r, a, h), (r, a, h), e * .8, m, n=5)
+        if s == 0: cylindre((0, -r, h + r * .7), (0, r, h + r * .7), e, m, n=6)
+        for k in range(3 * t): a, b = random.uniform(-r, r * .7), random.uniform(-r, r); boite(a + .12, b, h + .02, .3, .07, .02, mat("#b98a52", .85, .25, 9, .2), .003)
+
+
+def echafaudage(t, s=0):
+    """4. Échafaudage devant les façades : perches, planches, échelle, seaux ; puis une grue."""
+    random.seed(t + 5); r = t / 2 + .02; h = HAUT[t] * 1.05; m = mat("#8a6540", .85, .25, 14, .3) if s == 0 else mat("#8d969c", .4, .15, 9, .1, .7); pl = mat("#c09a62", .85, .28, 9, .25); e = .019; n = max(2, round(r * 2 / .55))
+    for k in range(n + 1):
+        a = -r + 2 * r * k / n
+        for d in (0, .2):
+            cylindre((a, r + d, 0), (a, r + d, h + .12), e, m, n=6); (cylindre((r + d, a, 0), (r + d, a, h + .12), e, m, n=6) if d or k < n else None)
+        for z in (h * .42, h * .86): cylindre((a, r - .02, z), (a, r + .23, z), e * .9, m, n=5); cylindre((r - .02, a, z), (r + .23, a, z), e * .9, m, n=5)
+    for z in (h * .42, h * .86):
+        for d in (.05, .14): boite(random.uniform(-.05, .05), r + d, z + .015, 2 * r + .1, .075, .022, pl, .003); boite(r + d, random.uniform(-.05, .05), z + .015, .075, 2 * r + .1, .022, pl, .003)
+        cylindre((-r, r + .2, z + .16), (r, r + .2, z + .16), e * .7, m, n=5); cylindre((r + .2, -r, z + .16), (r + .2, r, z + .16), e * .7, m, n=5)
+    for k in range(n):  # croix de contreventement
+        a, b = -r + 2 * r * k / n, -r + 2 * r * (k + 1) / n
+        if k % 2 == 0: cylindre((a, r + .21, 0), (b, r + .21, h * .42), e * .6, m, n=5); cylindre((r + .21, b, 0), (r + .21, a, h * .42), e * .6, m, n=5)
+    for d in (-.05, .05): cylindre((-r * .5 + d, r + .42, 0), (-r * .5 + d, r + .24, h * .46), .014, m, n=5)
+    for k in range(6): z = h * .46 * (k + .5) / 6; q = r + .42 - .18 * (k + .5) / 6; cylindre((-r * .5 - .05, q, z), (-r * .5 + .05, q, z), .011, m, n=5)
+    for x, y in ((r * .4, r + .1), (r + .1, -r * .3)): tour_de([(.035, 0), (.05, .08), (.045, .08), (.03, .01)], nu("#6b7075" if s else "#7a5636"), x, y, h * .42 + .04, 12)
+    if s and t > 1:
+        j = mat("#e0a52c", .55, .15, 9, .1, .3); x, y, H = -r + .05, r + .3, h + .95
+        for a, b in _bord(.06): cylindre((x + a, y + b, 0), (x + a, y + b, H), .013, j, n=4)
+        for k in range(int(H / .14)): z = k * .14; cylindre((x - .06, y + .06, z), (x + .06, y + .06, z + .14), .009, j, n=4); cylindre((x + .06, y + .06, z), (x + .06, y - .06, z + .14), .009, j, n=4)
+        for z in (H, H + .11): cylindre((x - .4, y, z), (x + r * 1.7, y, z), .013, j, n=4)
+        for k in range(int((r * 1.7 + .4) / .13)): u = x - .4 + k * .13; cylindre((u, y, H + .11 * (k % 2)), (u + .13, y, H + .11 * ((k + 1) % 2)), .008, j, n=4)
+        boite(x - .34, y, H - .13, .16, .12, .16, mat("#8c8c88"), .01); cylindre((x + r * 1.3, y, H), (x + r * 1.3, y, h + .35), .005, nu("#222222"), n=4); caisse(x + r * 1.3, y, h + .22, .14)
+
+
+def pilotis(t):
+    """Chantier d'un port : pieux battus dans l'eau et premières planches."""
+    random.seed(4); pi = mat("#6b4a2e", .9, .3, 14, .4); pl = mat("#a07848", .85, .28, 9, .25, motif="planche")
+    for x in np.linspace(-1.28, 1.28, 5):
+        for y in np.linspace(-1.28, 1.28, 5): cylindre((x, y, 0), (x, y, random.uniform(.14, .36)), .05, pi)
+    for x in np.linspace(-1.28, 1.28, 5): cylindre((x, -1.28, .13), (x, 1.28, .13), .03, pi)
+    for k in range(7): boite(-1.3 + k * .1625, 0, .14, .15, 2.7, .045, pl, .006)
+    caisse(-.8, .4, .19, .2); rondins(-.8, -.6, 3, .5, .045, .19)
 
 
 # largeur, hauteur, ancre x, ancre y, en pixels de jeu
-TAILLES = {"hutte": (210, 190, 98, 132), "foyer": (330, 330, 158, 238), "depot": (216, 180, 100, 124), "camp": (330, 250, 156, 162),
-           "atelier": (330, 260, 156, 172), "marche": (330, 230, 156, 144), "champ": (200, 124, 100, 66), "tour": (120, 190, 52, 158), "fusee": (420, 400, 206, 290)}
+TAILLES = {"hutte": (240, 190, 104, 132), "foyer": (364, 330, 164, 238), "depot": (240, 180, 104, 124), "camp": (360, 256, 164, 166),
+           "atelier": (360, 266, 164, 176), "marche": (360, 256, 164, 166), "champ": (200, 124, 100, 66), "tour": (120, 190, 52, 158), "fusee": (420, 400, 206, 290),
+           "chateau": (460, 420, 206, 300), "port": (360, 290, 164, 200),
+           "mur_x": (140, 124, 62, 82), "mur_y": (140, 124, 62, 82), "mur_t": (110, 130, 46, 92), "porte_x": (150, 142, 66, 98), "porte_y": (150, 142, 66, 98)}
+
+SOLS = ("chantier", "fondations", "charpente", "echafaudage", "pilotis", "ruine")
 
 if __name__ == "__main__":
-    qui = sys.argv[1].split(",") if len(sys.argv) > 1 else list(TAILLES) + ["chantier"]
+    qui = sys.argv[1].split(",") if len(sys.argv) > 1 else list(TAILLES) + list(SOLS)
     ages = [int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else range(10)
     for t in qui:
         for a in ages:
-            if t == "chantier":
-                if a not in (1, 2, 3, 4): continue
-                nom, w = f"chantier_{a}", (a * 96 + 40, a * 48 + 80, a * 48 + 16, a * 24 + 56)
+            if t in ("charpente", "echafaudage"):  # âge = taille, puis 10 + taille pour la version en acier
+                if a % 10 not in (1, 2, 3, 4) or a > 14: continue
+                b, s = a % 10, a // 10; nom, w = f"{t}_{b}_{s}", (b * 96 + 110, b * 48 + 230, b * 48 + 50, b * 24 + 186)
+            elif t in SOLS:
+                if a not in ((3,) if t == "pilotis" else (1, 2, 3, 4)): continue
+                nom, w = f"{t}_{a}", (a * 96 + 40, a * 48 + 80, a * 48 + 16, a * 24 + 56)
             else:
-                if (t == "champ" and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t == "marche" and a < 2): continue
+                if (t == "champ" and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t in ("marche", "chateau") and a < 2) or (t == "port" and a not in (0, 3, 5, 8)): continue
                 nom, w = f"{t}_{a}", TAILLES[t]
             random.seed(a * 7 + len(t))
             neuf(); bpy.context.scene.cycles.samples = 26
-            ombre_sol(); globals()[t](a)
+            AGE = a if t not in ("fusee", "champ", "port", *SOLS) else 0
+            ombre_sol(); globals()[t](*((a % 10, a // 10) if t in ("charpente", "echafaudage") else (a,)))
+            if t in ("hutte", "foyer", "depot", "camp", "atelier", "marche"): decor(3 if t in ("foyer", "camp", "atelier", "marche") else 2, a)
+            if t == "foyer": porte_flamme(a)
             cadrer(*w); im, e = separer(*rendre()); ecrire(nom, im)
             if e is not None: ecrire(nom + "_e", e)
             fiche(nom, [*w, 1, 1])

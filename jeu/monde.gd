@@ -24,8 +24,14 @@ var _tex_vue: ImageTexture
 var _tex_avant: ImageTexture
 var _passage := 1.0
 var _brume: ShaderMaterial
-var _terrain := PackedByteArray()  # eau et terre usée
-var _tex_terrain: ImageTexture
+var _tex_terrain: ImageTexture  # eau
+var _tex_voirie: ImageTexture  # chemins et places, 4 points par case
+const V := 4
+static var troupes := true  # plusieurs soldats dessinés par unité
+var _murs_sens := {}  # orientation de chaque pan de mur
+var trace: Array = []  # murs en cours de tracé
+var trace_ok := 0
+var dernier_choc := -1000
 var _dernier_id := 0
 var _nb_bat := -1
 var _teintes := {}
@@ -34,12 +40,16 @@ var _projectiles: Array = []
 var _particules: Array = []
 var _marques: Array = []
 var _soins: Array = []
+var _ruines: Array = []
 var _nb_abrites := {}
 var _confirmations: Array = []  # ordres de récolte acceptés
 var _couche_sol := Node2D.new()
 var _couche := Node2D.new()
 var _sous := Node2D.new()
 var _sur := Node2D.new()
+var _fumees := Node2D.new()
+var _feux: Node2D
+var _brulants: Array = []  # [position, taille, gravité]
 
 static func fiches() -> Dictionary:
 	if _fiches.is_empty():
@@ -79,10 +89,11 @@ func _ready() -> void:
 	var i := Image.create_from_data(N, N, false, Image.FORMAT_L8, explore)
 	_tex_vue = ImageTexture.create_from_image(i)
 	_tex_avant = ImageTexture.create_from_image(i)
-	_terrain.resize(N * N * 2)
+	var eau := Image.create(N, N, false, Image.FORMAT_L8)
 	for p in sim.eau:
-		_terrain[(p.y * N + p.x) * 2] = 255
-	_tex_terrain = ImageTexture.create_from_image(Image.create_from_data(N, N, false, Image.FORMAT_RG8, _terrain))
+		eau.set_pixel(p.x, p.y, Color.WHITE)
+	_tex_terrain = ImageTexture.create_from_image(eau)
+	_tex_voirie = ImageTexture.create_from_image(Image.create(N * V, N * V, false, Image.FORMAT_RG8))
 	add_child(_plan("sol", 0))
 	add_child(_semer())
 	add_child(_couche_sol)
@@ -91,6 +102,15 @@ func _ready() -> void:
 	_sous.draw.connect(_dessiner_dessous)
 	add_child(_couche)
 	_couche.y_sort_enabled = true
+	var feux := Node2D.new()
+	var mat := CanvasItemMaterial.new()
+	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
+	feux.material = mat
+	add_child(_fumees)
+	_fumees.draw.connect(_dessiner_fumees)
+	add_child(feux)
+	feux.draw.connect(_dessiner_feux.bind(feux))
+	_feux = feux
 	add_child(_plan("brouillard", 6))
 	add_child(_sur)
 	_sur.draw.connect(_dessiner_dessus)
@@ -102,7 +122,8 @@ func _plan(nom: String, marge: float) -> Node2D:
 	m.set_shader_parameter("n", float(N))
 	if nom == "sol":
 		m.set_shader_parameter("carte", _tex_terrain)
-		for x in ["herbe", "terre", "sable"]:
+		m.set_shader_parameter("voirie", _tex_voirie)
+		for x in ["herbe", "terre", "sable", "paves"]:
 			m.set_shader_parameter(x, load("res://assets/sprites/t_%s.webp" % x))
 		var b := FastNoiseLite.new()
 		b.seed = sim.graine
@@ -163,16 +184,54 @@ func _semer() -> Node2D:
 	return n
 
 func _maj_terrain() -> void:
-	## La terre se tasse autour des bâtiments.
-	for i in N * N:
-		_terrain[i * 2 + 1] = 0
+	## Chemins qui relient chaque bâtiment au foyer : terre battue, puis pavés à partir de l'âge du fer.
+	var img := Image.create(N * V, N * V, false, Image.FORMAT_RG8)
+	_murs_sens.clear()
+	var murs := {}
 	for l in sim.batiments:
 		for b in l:
-			var m := 1 if b.type != "champ" else 0
-			for y in range(maxi(0, b.cy - m), mini(N, b.cy + b.taille + m)):
-				for x in range(maxi(0, b.cx - m), mini(N, b.cx + b.taille + m)):
-					_terrain[(y * N + x) * 2 + 1] = 255 if x >= b.cx and y >= b.cy and x < b.cx + b.taille and y < b.cy + b.taille else maxi(_terrain[(y * N + x) * 2 + 1], 150)
-	_tex_terrain.update(Image.create_from_data(N, N, false, Image.FORMAT_RG8, _terrain))
+			if b.type in Simulation.MURS:
+				murs[Vector2i(b.cx, b.cy)] = b
+	for passe in 2:
+		for j in sim.batiments.size():
+			var pave: bool = sim.joueurs[j]["age"] >= 2
+			if pave != (passe == 1):
+				continue
+			var c := Color(1, 1, 0) if pave else Color(0.75, 0, 0)
+			var foyer: Entite = null
+			for b in sim.batiments[j]:
+				if b.type == "foyer" and est_visible(b):
+					foyer = b
+					break
+			for b in sim.batiments[j]:
+				if b.type in Simulation.MURS or b.type == "port" or not b.fini or not est_visible(b):
+					continue
+				if b.type != "champ":
+					var g := 1 if b.taille > 1 else 0
+					img.fill_rect(Rect2i(b.cx * V - g, b.cy * V - g, b.taille * V + 2 * g, b.taille * V + 2 * g), c)
+				if foyer and b != foyer:
+					_route(img, b, foyer, c)
+	_tex_voirie.update(img)
+	for p in murs:
+		var ex: bool = murs.has(p + Vector2i(1, 0)) and murs.has(p + Vector2i(-1, 0))
+		var ey: bool = murs.has(p + Vector2i(0, 1)) and murs.has(p + Vector2i(0, -1))
+		var bx: bool = murs.has(p + Vector2i(1, 0)) or murs.has(p + Vector2i(-1, 0))
+		var by: bool = murs.has(p + Vector2i(0, 1)) or murs.has(p + Vector2i(0, -1))
+		var b: Entite = murs[p]
+		if b.type == "porte":
+			_murs_sens[b.id] = "y" if by and not bx else "x"
+		else:
+			_murs_sens[b.id] = "x" if ex and not by else ("y" if ey and not bx else "t")
+
+func _route(img: Image, a: Entite, b: Entite, c: Color) -> void:
+	var p := Vector2i(a.x * V / 1000, a.y * V / 1000)
+	var q := Vector2i(b.x * V / 1000, b.y * V / 1000)
+	# Un seul coude, au milieu du plus long côté : les routes se rejoignent en rues
+	var pts := [p, Vector2i(q.x, p.y), q] if absi(p.x - q.x) > absi(p.y - q.y) else [p, Vector2i(p.x, q.y), q]
+	for i in 2:
+		var u: Vector2i = pts[i].min(pts[i + 1])
+		var w: Vector2i = pts[i].max(pts[i + 1])
+		img.fill_rect(Rect2i(u - Vector2i(1, 1), w - u + Vector2i(3, 3)), c)
 
 # ---------------------------------------------------------------- mise à jour
 
@@ -266,6 +325,13 @@ func _process(dt: float) -> void:
 		_nb_bat = nb
 		_maj_terrain()
 	_avancer_effets(dt)
+	_brulants.clear()
+	for l in sim.batiments:
+		for b in l:
+			if b.fini and b.type != "champ" and b.pv * 100 < b.pv_max * 65 and ecran.has_point(vers_ecran(b.x, b.y)) and est_visible(b):
+				_brulants.append([vers_ecran(b.x, b.y), b.taille, 1.0 - float(b.pv) / b.pv_max, b.id])
+	_fumees.queue_redraw()
+	_feux.queue_redraw()
 	_sous.queue_redraw()
 	_sur.queue_redraw()
 
@@ -280,7 +346,12 @@ func _creer_vue(e: Entite) -> Dictionary:
 	var v := {"n": n, "nom": "", "sens": 1.0 if e.id % 2 == 0 else -1.0, "phase": e.id * 0.37}
 	var nom := e.type
 	match e.type:
-		"arbre": nom = "arbre_%d" % ([0, 1, 2, 0, 1] if (e.cx / 9 + e.cy / 9) % 3 != 0 else [3, 4, 3, 4, 2])[(e.cx * 7 + e.cy * 13) % 5]
+		"arbre":
+			# Trois climats selon la carte : tempéré, doré ou méridional
+			var bois: Array = [[0, 1, 2, 0, 1], [7, 1, 8, 7, 0], [5, 1, 6, 5, 0]][sim.graine % 3]
+			nom = "arbre_%d" % (bois if (e.cx / 9 + e.cy / 9) % 3 != 0 else [3, 4, 3, 4, bois[2]])[(e.cx * 7 + e.cy * 13) % 5]
+		"poisson":
+			return v  # dessiné à fleur d'eau, voir _dessiner_dessous
 		"rocher", "minerai", "filon": nom = "%s_%d" % [e.type, (e.cx + e.cy) % 2]
 	if e.genre == Entite.BATIMENT:
 		nom = ""
@@ -330,41 +401,122 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"fusee": return "fusee_9"
 		"villageois": return "villageois_%s_%d" % ["h" if id % 2 == 0 else "f", [0, 1, 1, 1, 1, 2, 2, 2, 3, 4][age]]
 		"mammouth": return "mammouth"
+		"heros": return "heros_0"
+		"belier": return "belier_%d" % [1, 1, 1, 3, 3, 5, 6, 6, 6, 9][age]
+		"peche": return "peche_%d" % [0, 0, 0, 3, 3, 5, 5, 5, 8, 8][age]
+		"navire": return "navire_%d" % [1, 1, 1, 3, 4, 5, 6, 6, 8, 9][age]
+		"bombarde": return "bombarde_%d" % [3, 3, 3, 3, 4, 4, 6, 6, 8, 8][age]
+		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
+		"chateau": return "chateau_%d" % maxi(age, 2)
+		"mur", "porte": return "%s_x_%d" % [type, age]
 		"soin": return "soin_%d" % (3 if age < 5 else (5 if age < 8 else 8))
 		"atelier", "monte": return "%s_%d" % [type, maxi(age, 1)]
 		"marche", "siege": return "%s_%d" % [type, maxi(age, 2)]
 	return "%s_%d" % [type, age]
 
+const RANGS := [Vector2(-17, -6), Vector2(15, -9), Vector2(-3, 10)]
+
+func _multiplier(v: Dictionary, e: Entite, nom: String) -> void:
+	## Dessine une petite troupe au lieu d'un seul soldat ; elle s'éclaircit avec les pertes.
+	for x in v.get("troupe", []):
+		x[0].queue_free()
+	v["troupe"] = []
+	if not troupes or not e.type in ["melee", "lance", "tir"]:
+		return
+	for i in 3:
+		var n := Node2D.new()
+		n.position = RANGS[i]
+		n.show_behind_parent = RANGS[i].y < 0
+		var x := [n]
+		for cle in ["base", "equipe"]:
+			if v.has(cle):
+				var s: Sprite2D = v[cle].duplicate()
+				n.add_child(s)
+				x.append(s)
+		v["n"].add_child(n)
+		v["troupe"].append(x)
+
 func _maj_batiment(e: Entite, v: Dictionary) -> void:
 	v["n"].visible = est_visible(e)
 	var age: int = sim.joueurs[e.joueur]["age"]
 	var nom := apparence(e.type, age)
+	if e.type in Simulation.MURS:
+		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), age]
 	var c: int = sim.carac(e)["temps"] * 100
 	var part := 1.0 if e.fini else clampf(float(e.avance) / c, 0, 1)
-	var chantier := part < 0.12
-	if chantier:
-		nom = "chantier_%d" % e.taille
 	if v["nom"] != nom:
 		if v.has("equipe"):
 			v["equipe"].queue_free()
 			v.erase("equipe")
 		_habiller(v, nom, e.joueur)
-	if not e.fini or v.get("coupe", false):
-		# Le bâtiment sort de terre au fil du chantier
-		v["coupe"] = not e.fini
+	if not e.fini or v.has("chantier"):
+		_maj_chantier(e, v, part, age)
+
+const SOL_CHANTIER := 0.12  # terrassement, puis fondations jusqu'à deux fois cette part
+
+func _maj_chantier(e: Entite, v: Dictionary, part: float, age: int) -> void:
+	## Terrassement, fondations, charpente, échafaudage, murs rang par rang, et le toit pour finir.
+	var n: Node2D = v["n"]
+	if e.fini:
+		for x in v["chantier"].values():
+			x.queue_free()
+		v.erase("chantier")
 		for cle in ["base", "equipe"]:
 			if v.has(cle):
-				var s: Sprite2D = v[cle]
-				var t := s.texture.get_size()
-				var f: Array = fiches()[nom]
-				if e.fini or chantier:
-					s.region_enabled = false
-					s.offset = -Vector2(f[2], f[3]) / S
-				else:
-					var haut := t.y * (1.0 - part) * 0.85
-					s.region_enabled = true
-					s.region_rect = Rect2(0, haut, t.x, t.y - haut)
-					s.offset = -Vector2(f[2], f[3]) / S + Vector2(0, haut)
+				v[cle].visible = true
+				v[cle].material = null
+		return
+	if not v.has("chantier"):
+		v["chantier"] = {}
+	var d: Dictionary = v["chantier"]
+	var f: Array = fiches()[v["nom"]]
+	var acier := 1 if age >= 5 else 0
+	var haute: bool = not e.type in Simulation.MURS and e.type != "champ"
+	var sol := "pilotis_3" if e.type == "port" else ("chantier_%d" % e.taille if part < SOL_CHANTIER else "fondations_%d" % e.taille)
+	_piece(n, d, "sol", sol, 0)
+	d["sol"].visible = e.type != "champ" or part < 0.3
+	if haute:
+		_piece(n, d, "charpente", "charpente_%d_%d" % [e.taille, acier], 1)
+		_piece(n, d, "echafaudage", "echafaudage_%d_%d" % [e.taille, acier], -1)
+		# L'ossature se dresse, puis disparaît derrière les murs et sous le toit
+		_monter(d["charpente"], e.taille, clampf((part - 0.20) / 0.22, 0, 1) * 215.0, 1.0)
+		d["charpente"].visible = part > 0.20 and part < 0.93
+		_monter(d["echafaudage"], e.taille, clampf((part - 0.34) / 0.16, 0, 1) * 330.0, 1.0)
+		d["echafaudage"].visible = part > 0.34 and part < 0.96
+	var debut := 0.36 if haute else 0.22
+	var total: float = f[3] + e.taille * 24.0
+	for cle in ["base", "equipe"]:
+		if v.has(cle):
+			v[cle].visible = part > debut
+			_monter(v[cle], e.taille, clampf((part - debut) / (0.97 - debut), 0, 1) * total, clampf((part - debut) / 0.5, 0, 1))
+	if part > SOL_CHANTIER and randf() < 0.02 and n.visible:
+		eclats(n.position + Vector2(randf_range(-40, 40) * e.taille, randf_range(-6, 12) * e.taille), 2, Color("b9a07a"))
+
+func _piece(n: Node2D, d: Dictionary, cle: String, nom: String, rang: int) -> void:
+	if not d.has(cle):
+		var s := Sprite2D.new()
+		s.centered = false
+		s.scale = Vector2(S, S)
+		n.add_child(s)
+		if rang >= 0:
+			n.move_child(s, rang)
+		d[cle] = s
+	if d[cle].get_meta("nom", "") != nom:
+		var f: Array = fiches()[nom]
+		d[cle].set_meta("nom", nom)
+		d[cle].texture = Style.image(nom)
+		d[cle].offset = -Vector2(f[2], f[3]) / S
+
+func _monter(s: Sprite2D, taille: int, niveau: float, part: float) -> void:
+	var m: ShaderMaterial = s.material
+	if m == null:
+		m = ShaderMaterial.new()
+		m.shader = load("res://jeu/chantier.gdshader")
+		m.set_shader_parameter("ancre", -s.offset * S)
+		m.set_shader_parameter("taille", float(taille))
+		s.material = m
+	m.set_shader_parameter("niveau", niveau)
+	m.set_shader_parameter("part", part)
 
 func pos(e: Entite) -> Vector2:
 	return vers_ecran(lerpf(e.px, e.x, melange), lerpf(e.py, e.y, melange))
@@ -381,6 +533,7 @@ func _animer(e: Entite, v: Dictionary) -> void:
 			nom += "_" + o
 		if v["nom"] != nom:
 			_habiller(v, nom, e.joueur)
+			_multiplier(v, e, nom)
 	n.position = pos(e)
 	var dir := Vector2i(e.x - e.px, e.y - e.py)
 	var img := 0
@@ -410,11 +563,27 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	if absi(dir.x) + absi(dir.y) > 60:
 		_orienter(v, dir)
 	n.scale.x = v["sens"]
+	if e.type in Simulation.MARINE:
+		n.position.y += 1.6 * sin(temps * 1.9 + v["phase"])
+		n.rotation = 0.018 * sin(temps * 1.3 + v["phase"])
 	var col: int = fiches()[v["nom"]][4]
 	var cadre: int = (img if col == 7 else maxi(0, img - 5)) + v.get("ligne", 1) * col
 	v["base"].frame = cadre
 	if v.has("equipe"):
 		v["equipe"].frame = cadre
+	var reste := ceili(4.0 * e.pv / e.pv_max)
+	for i in v.get("troupe", []).size():
+		var x: Array = v["troupe"][i]
+		x[0].visible = reste > i + 1
+		if x[0].visible:
+			# Chacun marche et frappe à son rythme
+			var k := img
+			if img in [1, 2, 3, 4]:
+				k = 1 + (img + i) % 4
+			elif img >= 5:
+				k = [5, 6, 0][(img + i) % 3]
+			for s in x.slice(1):
+				s.frame = k + v.get("ligne", 1) * col
 	var touche := e.vu_t > 0 and sim.tour - e.vu_t < 2
 	n.modulate = Color(1.5, 1.35, 1.3) if touche else Color.WHITE
 	if v.has("charge"):
@@ -460,6 +629,9 @@ func _bruit_travail(e: Entite, g: Entite) -> void:
 func evenement(ev: Dictionary) -> void:
 	match ev["t"]:
 		"tir", "coup":
+			if ev["cj"] == moi or ev["j"] == moi:
+				if ev["j"] >= 0 and ev["cj"] >= 0:
+					dernier_choc = sim.tour
 			if _visible[(ev["y2"] / 1000) * N + ev["x2"] / 1000] != 255:
 				return
 			var b := vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -18)
@@ -486,6 +658,22 @@ func evenement(ev: Dictionary) -> void:
 			retirer(ev["id"])
 			if ecran.has_point(p) and _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
 				Son.jouer("ecroulement", -4)
+			if ev["taille"] > 1 and _ruines.size() < 40:
+				var r := Sprite2D.new()
+				var f: Array = fiches()["ruine_%d" % ev["taille"]]
+				r.texture = Style.image("ruine_%d" % ev["taille"])
+				r.centered = false
+				r.offset = -Vector2(f[2], f[3]) / S
+				r.scale = Vector2(S, S)
+				r.position = p
+				_couche_sol.add_child(r)
+				_ruines.append(r)
+				var t := r.create_tween()
+				t.tween_interval(45.0)
+				t.tween_property(r, "modulate:a", 0.0, 8.0)
+				t.tween_callback(func():
+					_ruines.erase(r)
+					r.queue_free())
 			for i in ev["taille"] * 3:
 				eclats(p + Vector2(randf_range(-40, 40), randf_range(-40, 10)), 6, Color("a98a66"))
 		"recolte_ok":
@@ -559,13 +747,81 @@ func losange(n: Node2D, cx: float, cy: float, t: float, c: Color, plein: bool) -
 		pts.append(pts[0])
 		n.draw_polyline(pts, c, 3, true)
 
+func _dessiner_mer() -> void:
+	## Bancs de poissons et sillages des navires.
+	if sim.mers.is_empty():
+		return
+	for g in sim.gisements:
+		if g.type != "poisson" or not a_explore(Vector2i(g.cx, g.cy)):
+			continue
+		var c := vers_ecran(g.x, g.y)
+		if not ecran.has_point(c):
+			continue
+		var t := fposmod(temps * 0.35 + g.id * 0.17, 1.0)
+		_ellipse(_sous, c, 14.0 + 26.0 * t, Color(0.85, 1.0, 1.0, 0.35 * (1.0 - t)), 2)
+		var nb: int = clampi(g.quantite * 6 / g.pv_max + 1, 2, 6)
+		for i in nb:
+			var a: float = temps * (0.8 + 0.12 * (i % 3)) + i * TAU / nb + g.id
+			var p := c + Vector2(cos(a) * (18 + 7 * (i % 3)), sin(a) * (9 + 4 * (i % 3)))
+			var d := Vector2(-sin(a), cos(a) * 0.5).normalized()
+			var l := d.orthogonal()
+			var teinte := Color(0.90, 0.97, 1.0, 0.92) if i % 2 else Color(1.0, 0.70, 0.35, 0.92)
+			_sous.draw_colored_polygon(PackedVector2Array([p + d * 10, p + d * 3 + l * 3.6, p - d * 7, p + d * 3 - l * 3.6]), teinte)
+			_sous.draw_colored_polygon(PackedVector2Array([p - d * 5, p - d * 12 + l * 4.4, p - d * 12 - l * 4.4]), teinte)
+	for liste in sim.unites:
+		for u in liste:
+			if not u.type in Simulation.MARINE or not est_visible(u):
+				continue
+			var p := pos(u)
+			var v := vers_ecran(u.x, u.y) - vers_ecran(u.px, u.py)
+			if v.length() > 1.0:
+				var d := v.normalized()
+				var l := d.orthogonal()
+				for k in 4:
+					var t := fposmod(temps * 1.1 + k / 4.0, 1.0)
+					var o := p - d * (14 + 60 * t)
+					_sous.draw_line(o + l * (8 + 15 * t), o + l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
+					_sous.draw_line(o - l * (8 + 15 * t), o - l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
+			else:
+				_ellipse(_sous, p, 40.0 + 4.0 * sin(temps * 1.6 + u.id), Color(1, 1, 1, 0.16), 2)
+
+func _dessiner_fumees() -> void:
+	var tex := Style.image("fumee")
+	for b in _brulants:
+		var foyers := 1 + int(b[1] * b[2] * 1.4)
+		for f in foyers:
+			var o := _foyer_de_feu(b, f)
+			for k in 9:
+				var t := fposmod(temps * 0.20 + k / 9.0 + f * 0.37, 1.0)
+				var r: float = (20.0 + 44.0 * t) * (0.7 + b[1] * 0.18)
+				var p: Vector2 = o + Vector2(20.0 * t + 7.0 * sin(t * 5.0 + f + k), -125.0 * t - 14.0)
+				var g := 0.13 + 0.30 * t
+				_fumees.draw_texture_rect_region(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), Rect2(((k + f) % 4) * 96, 0, 96, 96), Color(g, g * 0.95, g * 0.9, sqrt(1.0 - t) * minf(1.0, t * 6.0)))
+
+func _dessiner_feux(n: Node2D) -> void:
+	var tex := Style.image("flamme")
+	for b in _brulants:
+		if b[2] < 0.45:
+			continue
+		for f in 1 + int(b[1] * b[2] * 1.4):
+			var o := _foyer_de_feu(b, f)
+			for k in 3:
+				var h: float = (19.0 + 7.0 * sin(temps * 9.0 + k * 2.1 + f)) * (0.75 + b[2] * 0.7)
+				var x := o + Vector2((k - 1) * 8.0, (k % 2) * 3.0)
+				n.draw_texture_rect_region(tex, Rect2(x - Vector2(h * 0.62, h * 1.75), Vector2(h * 1.24, h * 1.9)), Rect2(((int(temps * 11.0) + k + f) % 4) * 96, 0, 96, 96), Color(1, 0.92, 0.8, 0.95))
+			n.draw_circle(o + Vector2(0, -8), 26.0, Color(0.30, 0.12, 0.02, 0.35))
+
+static func _foyer_de_feu(b: Array, f: int) -> Vector2:
+	var a := float(b[3] * 7 + f * 131)
+	return b[0] + Vector2(sin(a) * 26.0 * b[1], cos(a * 1.7) * 11.0 * b[1] - 14.0 - 13.0 * b[1])
+
 func _dessiner_dessous() -> void:
 	for id in selection:
 		var e: Entite = sim.ents.get(id)
 		if e == null:
 			continue
 		if e.genre == Entite.UNITE:
-			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" else (34 if sim.carac(e).get("gros", false) else 17), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
+			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" else (34 if sim.carac(e).get("gros", false) else (28 if troupes and e.type in ["melee", "lance", "tir"] else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
 			if e.ralliement.x >= 0 and e.joueur == moi:
@@ -581,6 +837,15 @@ func _dessiner_dessous() -> void:
 			_ellipse(_sous, pg, 34.0 * g.taille + 5.0 * sin(c["t"] * TAU * 3.0), Color(0.61, 0.81, 0.45, a), 4)
 	for m in _marques:
 		_ellipse(_sous, m["p"], 26 * (1.0 - m["t"]) + 5, Color(m["c"], 1.0 - m["t"]), 4)
+	for i in trace.size():
+		losange(_sous, trace[i].x, trace[i].y, 1, Color(Style.VERT if i < trace_ok else Style.ROUGE, 0.45), true)
+	_dessiner_mer()
+	var lieu: Vector2i = sim.mission.get("lieu", Vector2i(-1, -1))
+	if lieu.x >= 0:
+		var c := vers_ecran(lieu.x * 1000 + 500, lieu.y * 1000 + 500)
+		for k in 3:
+			var t := fposmod(temps * 0.4 + k / 3.0, 1.0)
+			_ellipse(_sous, c, 60.0 + 200.0 * t, Color(Style.OCRE, (1.0 - t) * 0.8), 5)
 	if not fantome.is_empty():
 		var ok: bool = fantome["ok"]
 		losange(_sous, fantome["x"], fantome["y"], fantome["taille"], Color(Style.VERT if ok else Style.ROUGE, 0.45), true)
@@ -649,6 +914,8 @@ func _dessiner_dessus() -> void:
 		_sur.draw_circle(p["p"], p["r"], Color(p["c"], minf(1, p["t"] * 3)))
 	if not fantome.is_empty():
 		var nom := apparence(fantome["type"], sim.joueurs[moi]["age"])
+		if fantome["type"] == "porte" and fantome.get("sens", "x") == "y":
+			nom = nom.replace("_x_", "_y_")
 		var f: Array = fiches()[nom]
 		var c := vers_ecran((fantome["x"] + fantome["taille"] / 2.0) * 1000, (fantome["y"] + fantome["taille"] / 2.0) * 1000)
 		var r := Rect2(c - Vector2(f[2], f[3]), Vector2(f[0], f[1]))

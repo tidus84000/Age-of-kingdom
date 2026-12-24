@@ -48,6 +48,13 @@ func _draw() -> void:
 	var t := partie.taille_ecran() / partie.zoom
 	var rect := Rect2(_pt(partie.centre - t / 2), t * _k())
 	draw_rect(rect.intersection(Rect2(Vector2.ZERO, size)), Color.WHITE, false, 2)
+	var lieu: Vector2i = s.mission.get("lieu", Vector2i(-1, -1))
+	if lieu.x >= 0:
+		var l := _pt(Monde.vers_ecran(lieu.x * 1000, lieu.y * 1000))
+		if not s.unites[partie.moi].is_empty():
+			var u: Entite = s.unites[partie.moi][0]
+			draw_dashed_line(_pt(Monde.vers_ecran(u.x, u.y)), l, Style.OCRE, 2, 5)
+		draw_circle(l, 5, Style.OCRE)
 	if hud.alerte_t > 0:
 		draw_arc(_pt(Monde.vers_ecran(hud.alerte.x, hud.alerte.y)), 6 + fmod(hud.alerte_t, 1.0) * 14, 0, TAU, 20, Style.ROUGE, 3, true)
 

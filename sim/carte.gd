@@ -10,13 +10,15 @@ var rng := RandomNumberGenerator.new()
 var eau := {}
 var gisements := {}
 var mammouths: Array = []
+var relief := "terres"  # "terres", "lac" ou "baies"
 var departs: Array = []  # coin du foyer de chaque joueur
 
-static func generer(graine: int, taille: int, joueurs: int) -> Carte:
+static func generer(graine: int, taille: int, joueurs: int, p_relief := "terres") -> Carte:
 	var essai := 0
 	while true:
 		var c := Carte.new()
 		c.n = taille
+		c.relief = p_relief
 		c.rng.seed = graine + essai * 7919
 		c._remplir(joueurs)
 		if c._reliee():
@@ -31,6 +33,8 @@ func _remplir(joueurs: int) -> void:
 	for j in joueurs:
 		var a := deg_to_rad(angle0 + 360.0 * j / joueurs)
 		departs.append(Vector2i(n / 2 - 1 + roundi(cos(a) * rayon), n / 2 - 1 + roundi(sin(a) * rayon)))
+	if relief != "terres":
+		_creuser(joueurs, angle0)
 	var surface := n * n
 	for i in surface / 1000:
 		var p := _hasard(3)
@@ -61,6 +65,39 @@ func _remplir(joueurs: int) -> void:
 		var p := _hasard(4)
 		if _loin(p, 13) and _libre(p) and not p in mammouths:
 			mammouths.append(p)
+
+func _creuser(joueurs: int, angle0: int) -> void:
+	## Grandes eaux, toujours à égale distance des camps, puis bancs de poissons.
+	var r := n * 17 / 100
+	var plans := []
+	if relief == "lac":
+		plans.append(Vector2i(n / 2, n / 2))
+	else:
+		r = n * 20 / 100
+		for j in joueurs:
+			var a := deg_to_rad(angle0 + 360.0 * (j + 0.5) / joueurs)
+			plans.append(Vector2i(n / 2 + roundi(cos(a) * n * 0.50), n / 2 + roundi(sin(a) * n * 0.50)))
+	var ondes := [rng.randf_range(0, TAU), rng.randf_range(0, TAU)]
+	for c in plans:
+		for x in range(-r - 4, r + 5):
+			for y in range(-r - 4, r + 5):
+				var p: Vector2i = c + Vector2i(x, y)
+				var a := atan2(y, x)
+				# Rive ondulée, mais identique à un demi-tour près
+				var bord := r * (1.0 + 0.10 * sin(a * 2 + ondes[0]) + 0.07 * sin(a * 4 + ondes[1]))
+				if dedans(p) and x * x + y * y < bord * bord and _loin(p, 8):
+					eau[p] = true
+		var bancs := maxi(6, r * r / 11)
+		for i in bancs * 6:
+			var p: Vector2i = c + Vector2i(rng.randi_range(-r, r), rng.randi_range(-r, r))
+			var libre := dedans(p) and not gisements.has(p)
+			for v in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+				libre = libre and eau.has(p + v) and not gisements.has(p + v)
+			if libre:
+				gisements[p] = "poisson"
+				bancs -= 1
+				if bancs == 0:
+					break
 
 func _hasard(bord: int) -> Vector2i:
 	return Vector2i(rng.randi_range(bord, n - 1 - bord), rng.randi_range(bord, n - 1 - bord))

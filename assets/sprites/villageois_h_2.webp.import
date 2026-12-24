@@ -2,12 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bsdnko1we08s7"
-valid=false
+uid="uid://cxsl0pqf84yd"
+path="res://.godot/imported/villageois_h_2.webp-80b7b50f31bcc3c3cd6f0e14e4636f77.ctex"
+metadata={
+"vram_texture": false
+}
 
 [deps]
 
 source_file="res://assets/sprites/villageois_h_2.webp"
+dest_files=["res://.godot/imported/villageois_h_2.webp-80b7b50f31bcc3c3cd6f0e14e4636f77.ctex"]
 
 [params]
 

@@ -18,8 +18,13 @@ def feuillage(centre, r, n, m, taille, aplat=.85):
 def arbre(v):
     random.seed(v); np.random.seed(v)
     ec = mat("#5b452f", .95, .3, 14, .6)
-    if v in (0, 1, 2):   # feuillus
-        c = ["#4b6a2a", "#5d7a30", "#3f5e2b"][v]; h = [.6, .5, .7][v]
+    if v in (5, 6):
+        import batiments as B
+        B.palmier(0, 0, [1.25, .95][v - 5])
+        if v == 5: B.palmier(.12, -.1, .8)
+        return
+    if v in (0, 1, 2, 7, 8):   # feuillus
+        c = {0: "#55782a", 1: "#6f8f2e", 2: "#466a2a", 7: "#c98a22", 8: "#b65a1e"}[v]; h = {0: .6, 1: .5, 2: .7, 7: .55, 8: .62}[v]
         segments([(0, 0, 0), (.02, -.01, h * .5), (-.02, .02, h)], [.085, .06, .045], ec, None)
         ms = [mat(c, .75, .35, 8, 0), mat(nuance(c, 1.25), .75, .3, 8, 0), mat(nuance(c, .7), .8, .3, 8, 0)]
         for k in range(8):
@@ -130,6 +135,35 @@ def texture_sol(nom, base, tons, n_brins, l, graine):
     Image.fromarray(b).save(os.path.join(SPRITES, nom + ".png"))
 
 
+def dalles():
+    """Pavage des routes et des places, répété sans raccord."""
+    import cairocffi as cairo
+    rng = np.random.default_rng(8); T = 512; s = cairo.ImageSurface(cairo.FORMAT_ARGB32, T, T); c = cairo.Context(s); c.set_source_rgb(.36, .30, .21); c.paint(); n = 8; p = T / n
+    for i in range(n):
+        for j in range(n):
+            y, x = i * p, j * p + (p / 2 if i % 2 else 0); k = rng.uniform(.84, 1.10); base = (.73 * k, .65 * k, .50 * k * rng.uniform(.94, 1.04))
+            for ox in (0, -T):
+                e = 2.4; pts = [(x + ox + e + rng.uniform(0, 3), y + e + rng.uniform(0, 3)), (x + ox + p - e - rng.uniform(0, 3), y + e + rng.uniform(0, 3)), (x + ox + p - e - rng.uniform(0, 3), y + p - e - rng.uniform(0, 3)), (x + ox + e + rng.uniform(0, 3), y + p - e - rng.uniform(0, 3))]
+                c.new_path(); [c.line_to(*q) for q in pts]; c.close_path(); c.set_source_rgb(*base); c.fill()
+                c.new_path(); c.move_to(*pts[3]); c.line_to(*pts[0]); c.line_to(*pts[1]); c.set_source_rgba(1, .95, .8, .35); c.set_line_width(2.4); c.stroke()
+                c.new_path(); c.move_to(*pts[1]); c.line_to(*pts[2]); c.line_to(*pts[3]); c.set_source_rgba(.15, .1, .05, .4); c.set_line_width(2.6); c.stroke()
+    a = np.frombuffer(bytes(s.get_data()), np.uint8).reshape(T, T, 4)[..., 2::-1].astype(float); f = np.fft.fftfreq(T)[:, None] ** 2 + np.fft.fftfreq(T)[None] ** 2; f[0, 0] = 1
+    g = np.fft.ifft2(np.fft.fft2(rng.standard_normal((T, T))) * f ** -.45).real; a = a * (1 + (g / g.std())[..., None] * .075)
+    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save(os.path.join(SPRITES, "t_paves.png"))
+
+
+def fumees():
+    """Volutes de fumée et flammes, 4 variantes chacune sur une ligne."""
+    rng = np.random.default_rng(3); T = 96; X, Y = np.meshgrid(np.linspace(-1, 1, T), np.linspace(-1, 1, T)); fu, fl = [], []
+    def bruit(q):
+        f = np.fft.fftfreq(T)[:, None] ** 2 + np.fft.fftfreq(T)[None] ** 2; f[0, 0] = 1; g = np.fft.ifft2(np.fft.fft2(rng.standard_normal((T, T))) * f ** (-q / 2)).real; return (g - g.mean()) / g.std()
+    for k in range(4):
+        g = bruit(2.0); r = np.hypot(X, Y) + g * .16; a = np.clip((.82 - r) / .55, 0, 1) ** 1.3; l = np.clip(.62 + g * .10 - (X * .4 + Y * .6) * .28, 0, 1); fu.append(np.stack([l * 1.0, l * .97, l * .93, a * .8], -1))
+        g = bruit(1.8); h = (1 - Y) / 2; w = np.clip(.62 * np.sqrt(np.clip(1 - h, 0, 1)) * (.6 + .6 * np.clip(h * 4, 0, 1)), .001, 1); v = np.clip(1 - np.abs(X + g * .12 * h) / w, 0, 1) * np.clip((1 - h) * 6, 0, 1) * np.clip(h * 9, 0, 1); v = np.clip(v * 1.5 + g * .1 * v, 0, 1)
+        fl.append(np.stack([np.clip(v * 2.4, 0, 1), np.clip(v * 1.5 - .18, 0, 1), np.clip(v * 1.3 - .72, 0, 1), np.clip(v * 1.6, 0, 1)], -1))
+    ecrire("fumee", np.concatenate(fu, 1)); fiche("fumee", [48, 48, 24, 24, 4, 1]); ecrire("flamme", np.concatenate(fl, 1)); fiche("flamme", [48, 48, 24, 44, 4, 1])
+
+
 # ------------------------------------------------------------------ icônes
 
 def icones():
@@ -197,40 +231,49 @@ def pictos():
     pic("echange", lambda c: [trait(c, [(-14, -6), (12, -6), (5, -13)], cr, 4), trait(c, [(14, 7), (-12, 7), (-5, 14)], "#d9a33a", 4)])
 
 
-def affiche():
-    """Image du menu : un camp au crépuscule."""
+def affiche(essai=False):
+    """Image du menu : une armée quitte sa forteresse, en fin d'après-midi."""
     import batiments as B, unites as U
-    sc = neuf(); sc.cycles.samples = 70; sc.render.film_transparent = False; random.seed(4); np.random.seed(4)
+    sc = neuf(); sc.cycles.samples = 10 if essai else 40; sc.render.film_transparent = False; random.seed(4); np.random.seed(4)
     w = sc.world.node_tree; n = w.nodes; bg = n["Background"]; g = n.new("ShaderNodeTexGradient"); mp = n.new("ShaderNodeMapping"); co = n.new("ShaderNodeTexCoord"); r = n.new("ShaderNodeValToRGB")
     sep = n.new("ShaderNodeSeparateXYZ"); w.links.new(co.outputs["Generated"], sep.inputs[0]); w.links.new(sep.outputs[2], r.inputs[0]); w.links.new(r.outputs[0], bg.inputs[0]); bg.inputs[1].default_value = .9
-    e = r.color_ramp.elements; e[0].position = 0; e[0].color = (*hexa("#f2a65a"), 1); e[1].position = .5; e[1].color = (*hexa("#27385c"), 1)
-    for p, c in ((.06, "#ee9656"), (.16, "#b5665c"), (.28, "#5b4d74")): q = e.new(p); q.color = (*hexa(c), 1)
-    so = bpy.data.objects["soleil"]; so.data.energy = 5; so.data.color = (1, .62, .34); so.rotation_euler = Vector((.75, .5, -.27)).normalized().to_track_quat("-Z", "Y").to_euler()
+    e = r.color_ramp.elements; e[0].position = 0; e[0].color = (*hexa("#ffd79a"), 1); e[1].position = .5; e[1].color = (*hexa("#3f7fc4"), 1)
+    for p, c in ((.07, "#fbc98a"), (.17, "#cfd2cf"), (.30, "#7fb0dc")): q = e.new(p); q.color = (*hexa(c), 1)
+    so = bpy.data.objects["soleil"]; so.data.energy = 5; so.data.color = (1, .80, .55); so.rotation_euler = Vector((.62, .62, -.50)).normalized().to_track_quat("-Z", "Y").to_euler()
     from mathutils import noise
     N = 90; vs = []
     for i in range(N + 1):
         for j in range(N + 1):
             x, y = -22 + 44 * i / N, -30 + 40 * j / N; d = max(0, math.hypot(x, y) - 5)
             vs.append(V(x, y, .04 * noise.noise(Vector((x, y, 0))) + d * .10 * (noise.noise(Vector((x * .11, y * .11, 3))) + .15)))
-    objet(vs, [(i * (N + 1) + j, i * (N + 1) + j + 1, (i + 1) * (N + 1) + j + 1, (i + 1) * (N + 1) + j) for i in range(N) for j in range(N)], mat("#6a6b38", 1, .35, 1.3, .5), True)
+    objet(vs, [(i * (N + 1) + j, i * (N + 1) + j + 1, (i + 1) * (N + 1) + j + 1, (i + 1) * (N + 1) + j) for i in range(N) for j in range(N)], mat("#5f7a2c", 1, .35, 1.3, .5), True)
     l = []
     for _ in range(60000):
         x, y = random.uniform(-7, 7), random.uniform(-6, 6.5)
-        if math.hypot(x - .6, y) < 1.9: continue
+        if abs(x + .3 + .12 * y) < .75 or (abs(x) < 2.4 and -4.4 < y < .2): continue
         z = .04 * noise.noise(Vector((x, y, 0))); l.append(((x, y, z), (x + random.gauss(0, .04), y + random.gauss(0, .04), z + random.uniform(.05, .2)), .018))
-    brins(l, mat("#84803c", .95, .4, 2, 0))
+    brins(l, mat("#7f9a38", .95, .4, 2, 0))
     def grouper(f, x, y, k=1.0, rot=0):
         av = set(bpy.data.objects); f(); v = vide(x, y); v.scale = (k,) * 3; v.rotation_euler = (0, 0, rot)
         for o in set(bpy.data.objects) - av - {v}:
             if o.parent is None: o.parent = v
-    grouper(lambda: B.foyer(0), .6, -.2); grouper(lambda: B.hutte(0), -2.6, -2.4); grouper(lambda: B.hutte(0), 3.4, -2.6)
+    # Voie pavée, forteresse, statues, palmiers
+    B.AGE = 3; objet([V(-.95 - .12 * y + s * .72 + .65, y, .06) for y in (7.5, -1) for s in (-1, 1)], [(0, 1, 3, 2)], mat("#cdb48a", .9, .22, 5, .5, motif="bloc"))
+    grouper(lambda: B.chateau(3), -.1, -2.3, 1.15); grouper(lambda: B.camp(3), 4.6, -2.0, 1.0, -.25); grouper(lambda: B.hutte(3), -4.2, -2.2, 1.1, .3); grouper(lambda: B.hutte(3), -5.6, -.4, 1.1, .1); grouper(lambda: B.tour(3), 3.0, .5, 1.1)
+    for x in (-1.35, 1.0): grouper(lambda: B.brasero(0, 0, .5), x, .9, 1.5)
     D = U.soldats()
-    grouper(lambda: U.mammouth(vide(), 1), -2.4, 2.4, 1, -.5)
-    for q, x, y, a, i in (("lance_0", 2.2, 1.9, 2.4, 0), ("melee_0", 2.75, 1.5, 2.6, 0), ("tir_0", -.6, 2.9, 2.8, 5), ("villageois_f_0", 1.6, 2.5, 3.0, 1)): grouper(lambda: U.humain(D[q], i, vide()), x, y, 1.05, a)
-    for k, (x, y) in enumerate([(-4.8, -3.2), (-5.6, -1.6), (5.2, -2.6), (6, -1), (-4, -5), (4.6, -4.6), (1.4, -4.6), (-1.2, -5), (6.6, 1.2), (-6.8, .4), (7.6, -4), (-7.6, -4.6)]): grouper(lambda: arbre([3, 4, 0][k % 3]), x, y, random.uniform(1.3, 1.9), k)
+    for r_ in range(6):
+        for k in range(4):
+            q = ("melee_3", "lance_3", "melee_3", "tir_3", "lance_3", "lance_3")[r_]
+            grouper(lambda: U.humain(D[q], 1 + (k + r_) % 4, vide()), -.95 + k * .42 - .12 * (4.0 - r_ * .62) + .25, 4.1 - r_ * .62, .92, 1.45 + random.uniform(-.08, .08))
+    grouper(lambda: U.cavalier(3, D)(vide(), 1), -2.35, 3.5, 1.05, 1.15); grouper(lambda: U.cavalier(3, D)(vide(), 3), -2.95, 2.2, 1.05, 1.25); grouper(lambda: U.engin(3)(vide(), 0), 2.7, 2.7, 1.15, 1.9)
+    grouper(lambda: U.humain(D["heros_0"], 0, vide()), 1.15, 4.35, 1.05, 1.5)
+    for x, y, h in ((-3.9, 2.0, 1.5), (3.9, 1.4, 1.7), (-3.4, -.6, 1.6), (6.2, .6, 1.6), (2.3, -4.6, 1.9)): B.palmier(x, y, h)
+    for k, (x, y) in enumerate([(-7, -3), (-6.6, -5), (7.4, -3), (8, -1), (-4, -6), (4.6, -6), (-8.4, -1), (9, -5), (-9.6, -4.4), (0, -7)]): grouper(lambda: arbre([0, 1, 7][k % 3]), x, y, random.uniform(1.3, 1.9), k)
     c = sc.camera; c.data.type = "PERSP"; c.data.lens = 34; c.location = V(.4, 8.4, 1.75); c.rotation_euler = (V(-.75, -.6, 1.45) - c.location).to_track_quat("-Z", "Y").to_euler()
-    sc.render.resolution_x, sc.render.resolution_y = 2340, 1080; im, _m = rendre()
-    Image.fromarray((im[..., :3] * 255).astype(np.uint8)).save(os.path.join(SPRITES, "..", "menu.webp"), quality=88)
+    sc.render.resolution_x, sc.render.resolution_y = 2340, 1080; sc.render.resolution_percentage = 35 if essai else 80; im, m = rendre(); m = m[..., None]
+    im = im[..., :3] * (1 - m) + np.clip(im[..., :3].mean(-1, keepdims=True) * 1.12, 0, 1) * np.array((.27, .52, .92)) * m
+    Image.fromarray((im[..., :3] * 255).astype(np.uint8)).save("/tmp/affiche.webp" if essai else os.path.join(SPRITES, "..", "menu.webp"), quality=88)
 
 
 if __name__ == "__main__":
@@ -238,7 +281,7 @@ if __name__ == "__main__":
     def un(nom, f, w, h, ax, ay):
         neuf(); ombre_sol(); bpy.context.scene.cycles.samples = 32; f(); cadrer(w, h, ax, ay); im, e = separer(*rendre()); ecrire(nom, im); fiche(nom, [w, h, ax, ay, 1, 1])
     if "arbres" in q:
-        for v in range(5): un(f"arbre_{v}", lambda: arbre(v), 146, 132, 50, 104)
+        for v in range(9): un(f"arbre_{v}", lambda: arbre(v), 146, 132, 50, 104)
         for v in range(4): un(f"touffe_{v}", lambda: touffe(v), 36, 28, 18, 18)
     if "roches" in q:
         for v in range(2):
@@ -247,8 +290,10 @@ if __name__ == "__main__":
             un(f"filon_{v}", lambda: mine(v), 122, 92, 56, 60)
         un("baies", baies, 88, 66, 42, 44); un("petrole", petrole, 112, 62, 56, 34)
     if "sol" in q:
-        texture_sol("t_herbe", "#66703a", ["#7f8a47", "#58652f", "#8f8d4c", "#4d5a2b", "#6f7d3c"], 42000, 9, 1)
-        texture_sol("t_terre", "#8a7350", ["#9c845e", "#75603f", "#a8916b", "#6a5538"], 9000, 3, 2)
+        texture_sol("t_herbe", "#6f7f2c", ["#8fa03a", "#5f7226", "#a6a03e", "#51651f", "#7f9130"], 42000, 9, 1)
+        texture_sol("t_terre", "#a3824f", ["#b99860", "#8a6b3e", "#c4a46c", "#7d6038"], 9000, 3, 2)
+        dalles()
+        fumees()
         texture_sol("t_sable", "#b9a273", ["#c9b487", "#a68f62"], 6000, 2.5, 3)
     if "icones" in q: icones(); pictos()
     if "affiche" in q: affiche()

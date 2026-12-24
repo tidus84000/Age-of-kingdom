@@ -8,6 +8,7 @@ static var unites: Dictionary = _lire("unites")
 static var batiments: Dictionary = _lire("batiments")
 static var ages: Array = _lire("ages")["ages"]
 static var civilisations: Dictionary = _lire("civilisations")
+static var campagne: Dictionary = _lire("campagne")
 
 static func _lire(nom: String) -> Dictionary:
 	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)
@@ -66,6 +67,9 @@ static func calculer(civ: String, voies: Array, age: int) -> Dictionary:
 		for n in b["noms"]:
 			if n[0] <= age or not b.has("nom"):
 				b["nom"] = n[1]
+		for x in b.get("cout_ages", []):
+			if x[0] <= age:
+				b["cout"] = x[1].duplicate()
 		b["pv"] = b["pv"] * puissance / 100
 		if b.has("attaque"):
 			b["attaque"] = b["attaque"] * puissance
