@@ -13,15 +13,19 @@ const CASE := 1000
 const NB_RES := 6
 const NEUTRE := -1
 const MELEE := 900
-const VERSION := 5
+const VERSION := 7
 const MURS := ["mur", "porte"]
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
-const MARINE := ["peche", "navire", "bombarde"]
+const MARINE := ["peche", "navire", "bombarde", "transport"]
+const AVIATION := ["ballon", "chasseur", "bombardier", "aigle"]
+const PAISIBLES := ["transport", "ballon"]  # n'attaquent jamais
+const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
 const DUREE_FUSEE := 900  # 90 secondes à tenir
 const SECTEUR := 8000
 const AGE_REPARER := 2  # âge du fer
-const ATTENTE_MAX := 12
+const ATTENTE_MAX := 40
+const FILE_MAX := 15  # unités ou recherches par bâtiment
 
 var tour := 0
 var n := 48  # côté de la carte, en cases
@@ -43,6 +47,11 @@ var grille := AStarGrid2D.new()  # commune : une porte y est un obstacle
 var mers := {}  # cases navigables
 var _mer := AStarGrid2D.new()
 var _grilles := {}  # par équipe : ses propres portes y sont ouvertes
+var planete := ""  # monde du système solaire, vide sur Terre
+var relief := "terres"
+var _ciel := AStarGrid2D.new()
+var _sols := {}  # case -> numéro de l'île
+var _conversions: Array = []
 var mission := {}  # état de la mission de campagne, vide en partie libre
 var unites: Array = []  # par joueur ; la dernière liste = animaux
 var batiments: Array = []
@@ -69,6 +78,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	var c := Carte.generer(p_graine, s.n, camps.size(), options.get("relief", "terres"))
 	s.eau = c.eau
 	s.departs = c.departs
+	s.relief = c.relief
+	s.planete = options.get("planete", "")
 	s._preparer(camps.size())
 	for p in c.gisements:
 		var g := s._creer(Entite.GISEMENT, c.gisements[p], NEUTRE)
@@ -82,21 +93,26 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		for i in age:
 			voies.append("a" if (p_graine + i + j) % 2 == 0 else "b")
 		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
-			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [],
+			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [], "techs": [],
+			"extra": options.get("regles", []) + camps[j].get("acquis", []),
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
-		s.stats.append(Donnees.calculer(camps[j]["civ"], voies, age))
+		s.stats.append(s._calculer(j))
 		if camps[j].get("base", "normale") == "aucune":
 			continue
 		var d: Vector2i = s.departs[j]
 		var f := s._creer_batiment("foyer", j, d.x, d.y, true)
 		for i in 5 + mini(age, 5):
 			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
-	for p in c.mammouths:
+	for p in ([] if s.planete != "" else c.mammouths):
 		s._creer_unite("mammouth", NEUTRE, p)
 	s._apres_joueurs()
 	if options.has("mission"):
 		Mission.preparer(s, options["mission"], options.get("difficulte", 1))
 	return s
+
+func _calculer(j: int) -> Dictionary:
+	var x: Dictionary = joueurs[j]
+	return Donnees.calculer(x["civ"], x["voies"], x["age"], x["techs"], x["extra"])
 
 func _preparer(nb: int) -> void:
 	for j in nb:
@@ -147,6 +163,24 @@ func _creer_grille() -> void:
 	_mer.fill_solid_region(_mer.region, true)
 	for p in mers:
 		_mer.set_point_solid(p, false)
+	_ciel.region = Rect2i(0, 0, n, n)
+	_ciel.update()
+	if relief == "iles":
+		var nb := 0
+		for x in n:
+			for y in n:
+				var p0 := Vector2i(x, y)
+				if eau.has(p0) or _sols.has(p0):
+					continue
+				nb += 1
+				_sols[p0] = nb
+				var ile := [p0]
+				while not ile.is_empty():
+					var q: Vector2i = ile.pop_back()
+					for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+						if dedans(q + v) and not eau.has(q + v) and not _sols.has(q + v):
+							_sols[q + v] = nb
+							ile.append(q + v)
 	for q in 6:
 		_grilles[q] = AStarGrid2D.new()
 		_preparer_grille(_grilles[q])
@@ -171,21 +205,38 @@ func _solidifier(p: Vector2i, oui: bool, amis := -1) -> void:
 func _grille_de(j: int) -> AStarGrid2D:
 	return _grilles[joueurs[j]["equipe"]] if j >= 0 else grille
 
+static func milieu(type: String) -> int:
+	## 0 : terre, 1 : mer, 2 : ciel.
+	return 1 if type in MARINE else (2 if type in AVIATION else 0)
+
+func ile(p: Vector2i) -> int:
+	return _sols.get(p, 0)
+
+func a_bord(u: Entite) -> bool:
+	return u.abri > 0 and ents.has(u.abri) and ents[u.abri].genre == Entite.UNITE
+
 func _grille_pour(u: Entite) -> AStarGrid2D:
-	return _mer if u.type in MARINE else _grille_de(u.joueur)
+	match milieu(u.type):
+		1: return _mer
+		2: return _ciel
+	return _grille_de(u.joueur)
 
 func _libre_pour(u: Entite) -> AStarGrid2D:
 	## Où l'on peut poser une unité : jamais sur une porte.
-	return _mer if u.type in MARINE else grille
+	return [grille, _mer, _ciel][milieu(u.type)]
 
 func _peut_viser(u: Entite, v: Entite) -> bool:
-	## Entre la terre et l'eau, on ne se touche qu'à distance.
+	## Entre la terre, l'eau et le ciel, on ne se touche qu'à distance.
+	if v.genre == Entite.UNITE and milieu(v.type) == 2:
+		return u.genre == Entite.BATIMENT or carac(u).get("ciel", false)
+	if u.genre == Entite.BATIMENT or milieu(u.type) == 2:
+		return true
 	if v.genre != Entite.UNITE and not u.type in MARINE:
 		return true
-	return (u.type in MARINE) == (v.type in MARINE) or carac(u)["portee"] > 2000
+	return _meme_milieu(u, v) or carac(u)["portee"] > 2000
 
 func _meme_milieu(u: Entite, v: Entite) -> bool:
-	return (u.type in MARINE) == (v.type in MARINE)
+	return milieu(u.type) == milieu(v.type)
 
 func _creer(genre: int, type: String, j: int) -> Entite:
 	var e := Entite.new()
@@ -246,7 +297,7 @@ func _creer_batiment(type: String, j: int, cx: int, cy: int, fini: bool) -> Enti
 		for l in unites:
 			for u in l:
 				var g := _libre_pour(u)
-				if g.is_point_solid(case_de(u)):
+				if u.abri == 0 and g.is_point_solid(case_de(u)):
 					var p := case_libre_autour(b, case_de(u), g)
 					u.x = p.x * CASE + CASE / 2
 					u.y = p.y * CASE + CASE / 2
@@ -288,7 +339,8 @@ func population_max(j: int) -> int:
 func en_file(j: int) -> int:
 	var n := 0
 	for b in batiments[j]:
-		n += b.file.size()
+		for x in b.file:
+			n += 0 if x.begins_with("@") else 1
 	return n
 
 func nombre(j: int, type: String, finis_seulement := false) -> int:
@@ -312,6 +364,8 @@ func peut_reparer(j: int) -> bool:
 	return joueurs[j]["age"] >= AGE_REPARER
 
 func debloque(j: int, type: String) -> bool:
+	if type == "fusee" and planete != "":
+		return false
 	return stats[j][type].get("age", 0) <= joueurs[j]["age"]
 
 func age_max(j: int) -> int:
@@ -322,6 +376,50 @@ func ressource_ouverte(j: int, i: int) -> bool:
 
 func cout(j: int, type: String) -> Dictionary:
 	return stats[j][type]["cout"]
+
+func unique_de(j: int) -> String:
+	for x in Donnees.unites:
+		if Donnees.unites[x].get("civ", "") == joueurs[j]["civ"] and Donnees.unites[x].get("unique", false):
+			return x
+	return ""
+
+func champion_de(j: int) -> String:
+	for x in Donnees.unites:
+		if Donnees.unites[x].get("civ", "") == joueurs[j]["civ"] and Donnees.unites[x].get("champion", false):
+			return x
+	return ""
+
+func champion_pris(j: int, type: String) -> bool:
+	## Un seul champion à la fois : vivant, en formation ou en attente.
+	if not Donnees.unites[type].get("champion", false):
+		return false
+	return unites[j].any(func(u): return u.type == type and u.pv > 0) or batiments[j].any(func(b): return type in b.file) \
+		or joueurs[j]["attente"].any(func(a): return a[0] == type)
+
+func prix(j: int, x: String) -> Dictionary:
+	## Prix d'une unité, d'un bâtiment ou d'une amélioration ("@nom").
+	if not x.begins_with("@"):
+		return cout(j, x)
+	var c := {}
+	var p: Dictionary = Donnees.technologies[x.substr(1)]["cout"]
+	for k in p:
+		c[k] = p[k] * (100 + stats[j]["special"]["recherche"]) / 100
+	return c
+
+func duree(j: int, x: String) -> int:
+	return Donnees.technologies[x.substr(1)]["temps"] if x.begins_with("@") else stats[j][x]["temps"]
+
+func en_recherche(j: int, tech: String) -> bool:
+	for b in batiments[j]:
+		if "@" + tech in b.file:
+			return true
+	return false
+
+func techs_de(j: int, type: String) -> Array:
+	## Améliorations que ce bâtiment peut encore rechercher aujourd'hui.
+	return Donnees.technologies.keys().filter(func(x):
+		var d: Dictionary = Donnees.technologies[x]
+		return d["batiment"] == type and d["age"] <= joueurs[j]["age"] and not x in joueurs[j]["techs"] and not en_recherche(j, x))
 
 func peut_payer(j: int, c: Dictionary) -> bool:
 	for i in NB_RES:
@@ -369,7 +467,7 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 				if dedans(p):
 					terre += 0 if grille.is_point_solid(p) else 1
 					large += 0 if _mer.is_point_solid(p) else 1
-		return terre >= 2 and large >= 3
+		return terre >= 2 and large >= 3 and _rive_ouverte(cx, cy, t)
 	for x in range(cx - marge, cx + t + marge):
 		for y in range(cy - marge, cy + t + marge):
 			var p := Vector2i(x, y)
@@ -382,6 +480,27 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 					and cy - marge < b.cy + b.taille and b.cy < cy + t + marge:
 				return false
 	return true
+
+func _rive_ouverte(cx: int, cy: int, t: int) -> bool:
+	## La rive touchée par le port ne doit pas être un recoin fermé par les arbres.
+	var vus := {}
+	for i in range(-1, t + 1):
+		for p in [Vector2i(cx + i, cy - 1), Vector2i(cx + i, cy + t), Vector2i(cx - 1, cy + i), Vector2i(cx + t, cy + i)]:
+			if not dedans(p) or grille.is_point_solid(p) or vus.has(p):
+				continue
+			var pile: Array = [p]
+			var ici := {p: true}
+			while not pile.is_empty() and ici.size() < 60:
+				var c: Vector2i = pile.pop_back()
+				for v in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
+					var q: Vector2i = c + v
+					if dedans(q) and not ici.has(q) and not grille.is_point_solid(q):
+						ici[q] = true
+						pile.append(q)
+			if ici.size() >= 60:
+				return true
+			vus.merge(ici)
+	return false
 
 func port_possible() -> bool:
 	return not mers.is_empty()
@@ -431,7 +550,7 @@ func _executer(c: Dictionary) -> void:
 			if v == null or not ennemis(j, v.joueur) or v.genre == Entite.GISEMENT:
 				return
 			for u in _mes_unites(j, c["ids"]):
-				if not _peut_viser(u, v):
+				if a_bord(u) or u.type in PAISIBLES or not (_peut_viser(u, v) or u.type in ["soin", "pretre"]):
 					continue
 				u.etat = Entite.ATTAQUE
 				u.cible = v.id
@@ -467,7 +586,7 @@ func _executer(c: Dictionary) -> void:
 							break
 		"sortir":  # cible 0 : fin de l'alerte, tout le monde retourne au travail
 			for u in unites[j]:
-				if u.type == "villageois" and (u.abri > 0 or u.etat == Entite.VERS_ABRI) and (c["cible"] == 0 or c["cible"] == u.abri):
+				if u.type == "villageois" and not a_bord(u) and (u.abri > 0 or u.etat == Entite.VERS_ABRI) and (c["cible"] == 0 or c["cible"] == u.abri):
 					_sortir(u)
 		"batir":  # aider un chantier ou réparer
 			var b: Entite = ents.get(c["cible"])
@@ -504,9 +623,38 @@ func _executer(c: Dictionary) -> void:
 				evenements.append({"t": "chantier", "j": j})
 		"former":
 			# Sans les ressources, l'unité est mise en attente au lieu d'être refusée
-			if not _former(j, c["type"], c.get("batiment", 0)) and c.get("attendre", false) and debloque(j, c["type"]):
-				if joueurs[j]["attente"].size() < ATTENTE_MAX:
-					joueurs[j]["attente"].append([c["type"], c.get("batiment", 0)])
+			# `batiments` : liste choisie par le joueur, où l'on répartit la formation (vide = tous)
+			var ou: Array = c.get("batiments", [])
+			for k in clampi(c.get("nombre", 1), 1, 10):
+				if champion_pris(j, c["type"]):
+					return
+				if not _former(j, c["type"], ou) and c.get("attendre", false) and debloque(j, c["type"]):
+					if joueurs[j]["attente"].size() < ATTENTE_MAX:
+						joueurs[j]["attente"].append([c["type"], ou])
+		"rechercher":
+			var x: String = c["tech"]
+			var b: Entite = ents.get(c["batiment"])
+			if b == null or b.joueur != j or b.genre != Entite.BATIMENT or not b.fini or b.file.size() >= FILE_MAX or not x in techs_de(j, b.type):
+				return
+			if peut_payer(j, prix(j, "@" + x)):
+				_payer(j, prix(j, "@" + x))
+				b.file.append("@" + x)
+		"embarquer":
+			_embarquer(j, c["ids"], c["cibles"])
+		"debarquer":
+			for u in _mes_unites(j, c["ids"]):
+				if u.type == "transport":
+					var p := Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1))
+					u.ralliement = p
+					u.dest = _places(p / CASE, 1, _mer)[0] * CASE + Vector2i(CASE / 2, CASE / 2)
+					u.etat = Entite.DEBARQUE
+					_tracer(u, u.dest / CASE)
+		"relais":  # un joueur a quitté la partie en réseau : un bot prend sa place
+			joueurs[j]["niveau"] = c["niveau"]
+			bots = bots.filter(func(b): return b.j != j)
+			bots.append(Bot.new(j, c["niveau"]))
+			bots.sort_custom(func(a, b): return a.j < b.j)
+			evenements.append({"t": "relais", "j": j})
 		"annuler_attente":
 			if c["i"] >= 0 and c["i"] < joueurs[j]["attente"].size():
 				joueurs[j]["attente"].remove_at(c["i"])
@@ -518,7 +666,7 @@ func _executer(c: Dictionary) -> void:
 		"annuler":
 			var b: Entite = ents.get(c["batiment"])
 			if b and b.joueur == j and not b.file.is_empty():
-				_payer(j, cout(j, b.file.pop_back()), 1)
+				_payer(j, prix(j, b.file.pop_back()), 1)
 				if b.file.is_empty():
 					b.file_t = 0
 		"ralliement":
@@ -532,7 +680,7 @@ func _executer(c: Dictionary) -> void:
 			var vers: int = c["vers"]
 			if de != vers and joueurs[j]["stock"][de] >= 100 and ressource_ouverte(j, vers) and nombre(j, "marche", true) > 0:
 				joueurs[j]["stock"][de] -= 100
-				joueurs[j]["stock"][vers] += 55
+				joueurs[j]["stock"][vers] += 55 + stats[j]["special"]["echange"]
 		"evoluer":
 			var s: Dictionary = joueurs[j]
 			if s["age"] >= age_max(j) or s["evolution"] > 0:
@@ -655,12 +803,13 @@ func _mes_unites(j: int, ids: Array) -> Array:
 			res.append(u)
 	return res
 
-func _former(j: int, type: String, id_bat: int) -> bool:
+func _former(j: int, type: String, ou: Array) -> bool:
+	## La file la plus courte parmi les bâtiments permis reçoit l'unité.
 	if not debloque(j, type) or not peut_payer(j, cout(j, type)):
 		return false
 	var choix: Entite = null
 	for b in batiments[j]:
-		if b.fini and type in stats[j][b.type].get("forme", []) and b.file.size() < 5 and (id_bat == 0 or b.id == id_bat):
+		if b.fini and type in stats[j][b.type].get("forme", []) and b.file.size() < FILE_MAX and (ou.is_empty() or b.id in ou):
 			if choix == null or b.file.size() < choix.file.size():
 				choix = b
 	if choix:
@@ -672,15 +821,15 @@ func _servir_attente(j: int) -> void:
 	## Dans l'ordre d'arrivée : la première unité garde la priorité sur les suivantes.
 	var file: Array = joueurs[j]["attente"]
 	while not file.is_empty():
-		if not _former(j, file[0][0], file[0][1] if ents.has(file[0][1]) else 0):
+		if not _former(j, file[0][0], file[0][1].filter(func(i): return ents.has(i))):
 			return
 		file.pop_front()
 
 func _deplacer_groupe(j: int, ids: Array, p: Vector2i, etat: int) -> void:
 	p = p.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
-	var tous := _mes_unites(j, ids)
-	for flotte in [false, true]:
-		var groupe := tous.filter(func(u): return (u.type in MARINE) == flotte)
+	var tous := _mes_unites(j, ids).filter(func(u): return not a_bord(u))
+	for m in 3:
+		var groupe := tous.filter(func(u): return milieu(u.type) == m)
 		if not groupe.is_empty():
 			_conduire(groupe, p, etat)
 
@@ -743,7 +892,7 @@ func _tracer(u: Entite, but: Vector2i) -> bool:
 	u.etape = 0
 	u.chemin = PackedInt32Array()
 	var ici := case_de(u)
-	if ici == but:
+	if ici == but or milieu(u.type) == 2:
 		u.chemin.append(but.x * n + but.y)
 		return true
 	var g := _grille_pour(u)
@@ -813,7 +962,7 @@ func _ecarter() -> void:
 	var cases := {}
 	for l in unites:
 		for u in l:
-			if u.type != "villageois":
+			if u.type != "villageois" and u.abri == 0:
 				var k: int = (u.x / CASE) * n + u.y / CASE
 				if cases.has(k):
 					cases[k].append(u)
@@ -825,7 +974,7 @@ func _ecarter() -> void:
 				continue
 			for a in cases[k]:
 				for b in cases[k + v]:
-					if a == b or (v == 0 and a.id > b.id):
+					if a == b or (v == 0 and a.id > b.id) or not _meme_milieu(a, b):
 						continue
 					var dx: int = b.x - a.x
 					var dy: int = b.y - a.y
@@ -871,8 +1020,17 @@ func avancer() -> void:
 				continue
 			if u.recharge > 0:
 				u.recharge -= 1
-			if u.type == "villageois":
+			if a_bord(u):
+				u.x = ents[u.abri].x
+				u.y = ents[u.abri].y
+			elif u.etat == Entite.EMBARQUE:
+				_rejoindre_bateau(u)
+			elif u.type == "villageois":
 				_villageois(u)
+			elif u.type == "pretre":
+				_pretre(u)
+			elif u.type in PAISIBLES:
+				_voyager(u)
 			elif u.type == "peche":
 				_pecheur(u)
 			elif u.type == "soin":
@@ -881,6 +1039,9 @@ func avancer() -> void:
 				_mammouth(u)
 			else:
 				_guerrier(u)
+	for x in _conversions:
+		_convertir(ents.get(x[0]), x[1])
+	_conversions.clear()
 	for l in batiments:
 		for b in l:
 			_batiment(b)
@@ -934,25 +1095,27 @@ func _evoluer() -> void:
 			if s["evolution"] == 0:
 				s["age"] += 1
 				s["voies"].append(s["voie_en_cours"])
-				var avant: Dictionary = stats[j]
-				stats[j] = Donnees.calculer(s["civ"], s["voies"], s["age"])
-				for l in [unites[j], batiments[j]]:
-					for e in l:
-						# Chacun garde sa proportion de vie
-						var pm: int = stats[j][e.type]["pv"] * 100
-						e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
-						e.pv_max = pm
+				_recalculer(j)
 				# La nouvelle ressource est exploitée d'office
 				for i in NB_RES:
 					if Donnees.ressources["age"][i] == s["age"]:
 						s["poids"][i] = maxi(s["poids"][i], 2)
 				evenements.append({"t": "age", "j": j, "age": s["age"]})
 
+func _recalculer(j: int) -> void:
+	stats[j] = _calculer(j)
+	for l in [unites[j], batiments[j]]:
+		for e in l:
+			# Chacun garde sa proportion de vie
+			var pm: int = stats[j][e.type]["pv"] * 100
+			e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
+			e.pv_max = pm
+
 func _revenus() -> void:
 	## Or des marchés et compte à rebours des fusées.
 	for j in joueurs.size():
 		if tour % 20 == 0 and joueurs[j]["age"] >= 2:
-			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true))
+			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true)) * (1 + stats[j]["special"]["or_marche"])
 		if joueurs[j]["age"] < 9:
 			continue
 		var prete := false
@@ -1010,6 +1173,11 @@ func _enterrer() -> void:
 				evenements.append({"t": "mort", "id": e.id, "x": e.x, "y": e.y, "type": e.type, "j": e.joueur})
 				if e.joueur >= 0:
 					joueurs[e.joueur]["bilan"]["perdus"] += 1
+				if e.type == "transport":
+					for u in unites[e.joueur]:
+						if u.abri == e.id:
+							u.pv = 0  # tout le monde coule
+							_morts = true
 				if not mission.is_empty():
 					Mission.compter(self, e)
 				if e.joueur < 0 and e.type == "mammouth":
@@ -1040,7 +1208,7 @@ func _enterrer() -> void:
 func _degager_case(p: Vector2i, g: Entite) -> void:
 	for l in unites:
 		for u in l:
-			if case_de(u) == p:
+			if case_de(u) == p and milieu(u.type) == 0 and u.abri == 0:
 				var q := case_libre_autour(g, p)
 				u.x = q.x * CASE + CASE / 2
 				u.y = q.y * CASE + CASE / 2
@@ -1269,6 +1437,9 @@ func _aller_vers(u: Entite, e: Entite) -> bool:
 		var na := da.x * da.x + da.y * da.y
 		var nb := db.x * db.x + db.y * db.y
 		return na < nb or (na == nb and a < b))
+	if e.type == "port":
+		# Peu de cases touchent la terre ferme : on les essaie toutes
+		return cases.any(func(p): return _tracer(u, p))
 	for i in mini(cases.size(), 6):
 		if _tracer(u, cases[i * (cases.size() - 1) / 5 if cases.size() > 5 else i]):
 			return true
@@ -1521,6 +1692,8 @@ func _inaugurer(u: Entite, b: Entite) -> void:
 # ---------------------------------------------------------------- combat
 
 func _guerrier(u: Entite) -> void:
+	if (tour + u.id) % 10 == 0 and carac(u).get("champion", false):
+		_champion(u)
 	match u.etat:
 		Entite.MARCHE:
 			if _avancer(u) and not _insister(u):
@@ -1533,13 +1706,13 @@ func _guerrier(u: Entite) -> void:
 				var v: Entite = ents.get(u.cible)
 				if v == null or v.pv <= 0:
 					u.cible = 0
-				elif v.genre == Entite.BATIMENT and not u.type in ENGINS and (tour + u.id) % 10 == 0:
+				elif v.genre == Entite.BATIMENT and not u.type in ENGINS and u.type != "bombardier" and (tour + u.id) % 10 == 0:
 					var mieux := _ennemi_proche(u, carac(u)["vision"] * CASE, false)
 					# Devant un mur, seulement pour qui est vraiment à portée
 					if mieux and (not v.type in MURS or distance(u, mieux) <= carac(u)["portee"]):
 						u.cible = mieux.id
 			if u.cible == 0 and (tour + u.id) % 4 == 0:
-				var v := _batiment_proche(u) if u.type in ENGINS else null
+				var v := _batiment_proche(u) if u.type in ENGINS or u.type == "bombardier" else null
 				if v == null and u.type != "belier":
 					v = _ennemi_proche(u, carac(u)["vision"] * CASE, true)
 				if v:
@@ -1549,7 +1722,7 @@ func _guerrier(u: Entite) -> void:
 					var but := u.dest / CASE
 					if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 1500:
 						if not _tracer(u, but):
-							var m := _breche(u, u.dest) if u.etat == Entite.ASSAUT and not u.type in MARINE else null
+							var m := _breche(u, u.dest) if u.etat == Entite.ASSAUT and milieu(u.type) == 0 else null
 							if m:
 								u.cible = m.id
 								u.chemin = PackedInt32Array()
@@ -1563,6 +1736,203 @@ func _guerrier(u: Entite) -> void:
 				u.chemin = PackedInt32Array()
 				if u.etat == Entite.ASSAUT:
 					u.etat = Entite.REPOS
+
+func convertible(j: int, v: Entite) -> bool:
+	if v.genre != Entite.UNITE or v.joueur < 0 or not ennemis(j, v.joueur) or v.type == "heros" or carac(v).get("champion", false) or v.abri > 0:
+		return false
+	return stats[j]["special"]["redemption"] > 0 or not carac(v).get("famille", "") in ["engins", "marine", "aviation"]
+
+func effort(j: int, v: Entite) -> int:
+	## Tours de prière nécessaires pour convertir `v`.
+	var c := carac(v)
+	var e := CONVERSION
+	if v.type == "villageois":
+		e = e * 80 / 100
+	elif c.get("unique", false):
+		e = e * 170 / 100
+	elif c.get("gros", false):
+		e = e * 160 / 100
+	return e * 100 / (100 + stats[j]["special"]["conversion"])
+
+func _pretre(u: Entite) -> void:
+	## Soigne d'abord les blessés proches, sinon prie pour convertir l'ennemi le plus proche.
+	if u.etat == Entite.MARCHE:
+		u.cible = 0
+		if _avancer(u) and not _insister(u):
+			u.etat = Entite.REPOS
+			u.dest = Vector2i(u.x, u.y)
+		return
+	var c := carac(u)
+	var v: Entite = ents.get(u.cible)
+	if u.cible != 0 and (v == null or v.pv <= 0 or v.abri > 0 or (not convertible(u.joueur, v) and (ennemis(u.joueur, v.joueur) or v.pv >= v.pv_max))):
+		u.cible = 0
+		u.charge = 0
+		u.chemin = PackedInt32Array()
+		if u.etat == Entite.ATTAQUE:
+			u.etat = Entite.REPOS
+			u.dest = Vector2i(u.x, u.y)
+		v = null
+	if v == null and (tour + u.id) % 4 == 0:
+		v = _blesse_proche(u)
+		if v == null and u.recharge == 0:
+			v = _ennemi_proche(u, c["vision"] * CASE, false)
+			if v and not convertible(u.joueur, v):
+				v = null
+		if v:
+			u.cible = v.id
+			u.charge = 0
+			u.chemin = PackedInt32Array()
+	if v == null:
+		if not u.chemin.is_empty():
+			if _avancer(u):
+				u.chemin = PackedInt32Array()
+				u.etat = Entite.REPOS
+				u.dest = Vector2i(u.x, u.y)
+		elif u.etat == Entite.ASSAUT:
+			if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) < 1500 or not _tracer(u, u.dest / CASE):
+				u.etat = Entite.REPOS
+		return
+	if distance(u, v) > c["portee"]:
+		if u.chemin.is_empty() or (tour + u.id) % 10 == 0:
+			_tracer(u, case_de(v))
+		if _avancer(u):
+			u.chemin = PackedInt32Array()
+		return
+	u.chemin = PackedInt32Array()
+	if u.recharge > 0:
+		return
+	if not ennemis(u.joueur, v.joueur):
+		u.recharge = c["cadence"]
+		v.pv = mini(v.pv_max, v.pv + (200 + v.pv_max * 3 / 100) * (100 + stats[u.joueur]["special"]["soin"]) / 100)
+		evenements.append({"t": "soin", "x": v.x, "y": v.y, "j": u.joueur})
+		return
+	u.charge += 1
+	if u.charge % 8 == 1:
+		evenements.append({"t": "priere", "de": u.id, "vers": v.id, "j": u.joueur, "cj": v.joueur, "x": u.x, "y": u.y, "x2": v.x, "y2": v.y})
+	if u.charge >= effort(u.joueur, v) and population(u.joueur) < pop_max:
+		_conversions.append([v.id, u.joueur])
+		u.charge = 0
+		u.cible = 0
+		u.recharge = 120  # il reprend son souffle
+		if u.etat == Entite.ATTAQUE:
+			u.etat = Entite.REPOS
+			u.dest = Vector2i(u.x, u.y)
+
+func _convertir(v: Entite, j: int) -> void:
+	if v == null or v.pv <= 0 or not ennemis(j, v.joueur):
+		return
+	var de := v.joueur
+	var tous := [v]
+	for u in unites[de]:
+		if u.abri == v.id:
+			tous.append(u)
+	for u in tous:
+		unites[de].erase(u)
+		unites[j].append(u)
+		u.joueur = j
+		var pm: int = stats[j][u.type]["pv"] * 100
+		u.pv = maxi(1, u.pv * (pm / 100) / maxi(1, u.pv_max / 100))
+		u.pv_max = pm
+		u.cible = 0
+		u.gisement = 0
+		u.metier = -1
+		u.ancien = 0
+		u.ancien_metier = -1
+		u.charge = 0
+		u.chemin = PackedInt32Array()
+		u.dest = Vector2i(u.x, u.y)
+		if u.abri == 0:
+			u.etat = Entite.REPOS
+		evenements.append({"t": "converti", "id": u.id, "j": j, "de": de, "x": u.x, "y": u.y, "type": u.type})
+
+# ---------------------------------------------------------------- transports
+
+func _embarquer(j: int, ids: Array, cibles: Array) -> void:
+	var gens: Array = _mes_unites(j, ids).filter(func(u): return milieu(u.type) == 0 and u.abri == 0)
+	var bateaux: Array = _mes_unites(j, cibles).filter(func(u): return u.type == "transport")
+	if gens.is_empty() or bateaux.is_empty():
+		return
+	var somme := Vector2i.ZERO
+	for u in gens:
+		somme += Vector2i(u.x, u.y)
+	# Les bateaux viennent au plus près de la troupe
+	var quais := _places(somme / gens.size() / CASE, bateaux.size(), _mer)
+	var i := 0
+	for k in bateaux.size():
+		var b: Entite = bateaux[k]
+		var libres: int = carac(b)["places"] - abrites(b)
+		if libres <= 0 or i >= gens.size():
+			continue
+		b.etat = Entite.MARCHE
+		b.dest = quais[k] * CASE + Vector2i(CASE / 2, CASE / 2)
+		_tracer(b, quais[k])
+		var rive := _places(quais[k], mini(libres, gens.size() - i), grille)
+		for q in rive:
+			var u: Entite = gens[i]
+			i += 1
+			_retenir(u)
+			u.etat = Entite.EMBARQUE
+			u.cible = b.id
+			u.metier = -1
+			u.gisement = 0
+			_tracer(u, q)
+
+func _rejoindre_bateau(u: Entite) -> void:
+	var b: Entite = ents.get(u.cible)
+	if b == null or b.pv <= 0 or b.joueur != u.joueur or b.etat == Entite.DEBARQUE:
+		u.cible = 0
+		u.etat = Entite.REPOS
+		u.chemin = PackedInt32Array()
+		u.dest = Vector2i(u.x, u.y)
+		return
+	if distance(u, b) <= 2800:
+		if abrites(b) < carac(b)["places"]:
+			u.abri = b.id
+			u.cible = 0
+			u.etat = Entite.ABRITE
+			u.chemin = PackedInt32Array()
+			evenements.append({"t": "a_bord", "j": u.joueur, "id": b.id})
+		else:
+			u.cible = 0
+			u.etat = Entite.REPOS
+	elif _avancer(u) and (tour + u.id) % 10 == 0 and b.etat == Entite.REPOS:
+		_tracer(u, _places(case_de(b), 1, grille)[0])  # le bateau est à quai : on se serre contre lui
+
+func _voyager(u: Entite) -> void:
+	## Ballons et transports : ils vont où on leur dit, sans jamais se battre.
+	if u.etat == Entite.REPOS:
+		return
+	if u.etat == Entite.ATTAQUE:
+		u.etat = Entite.REPOS
+		u.cible = 0
+		return
+	if not _avancer(u) or _insister(u):
+		return
+	var fini := u.etat == Entite.DEBARQUE
+	u.etat = Entite.REPOS
+	u.dest = Vector2i(u.x, u.y)
+	if not fini:
+		return
+	var gens: Array = unites[u.joueur].filter(func(v): return v.abri == u.id)
+	if gens.is_empty():
+		return
+	var rive := _places(case_de(u), gens.size(), grille)
+	if maxi(absi(rive[0].x * CASE + 500 - u.x), absi(rive[0].y * CASE + 500 - u.y)) > 4 * CASE:
+		evenements.append({"t": "sans_rive", "j": u.joueur})
+		return
+	var ids := []
+	for i in gens.size():
+		var v: Entite = gens[i]
+		v.x = rive[i].x * CASE + CASE / 2
+		v.y = rive[i].y * CASE + CASE / 2
+		v.px = v.x
+		v.py = v.y
+		v.abri = 0
+		v.etat = Entite.REPOS
+		v.dest = Vector2i(v.x, v.y)
+		ids.append(v.id)
+	evenements.append({"t": "debarque", "j": u.joueur, "x": u.x, "y": u.y})
+	_deplacer_groupe(u.joueur, ids, u.ralliement, Entite.ASSAUT)
 
 func _soigneur(u: Entite) -> void:
 	## Suit les ordres de marche, et le reste du temps soigne le blessé le plus proche.
@@ -1595,7 +1965,7 @@ func _soigneur(u: Entite) -> void:
 			u.chemin = PackedInt32Array()
 			if u.recharge == 0:
 				u.recharge = c["cadence"]
-				b.pv = mini(b.pv_max, b.pv + 300 + b.pv_max * 5 / 100)
+				b.pv = mini(b.pv_max, b.pv + (300 + b.pv_max * 5 / 100) * (100 + stats[u.joueur]["special"]["soin"]) / 100)
 				evenements.append({"t": "soin", "x": b.x, "y": b.y, "j": u.joueur})
 		else:
 			if u.chemin.is_empty() or (tour + u.id) % 10 == 0:
@@ -1618,7 +1988,7 @@ func _blesse_proche(u: Entite) -> Entite:
 		if ennemis(u.joueur, j):
 			continue
 		for v in unites[j]:
-			if v.pv < v.pv_max and v.pv > 0 and v != u and v.abri == 0 and not v.type in MARINE and absi(v.x - u.x) < md and absi(v.y - u.y) < md:
+			if v.pv < v.pv_max and v.pv > 0 and v != u and v.abri == 0 and milieu(v.type) == 0 and absi(v.x - u.x) < md and absi(v.y - u.y) < md:
 				var d := distance(u, v)
 				if d < md:
 					md = d
@@ -1662,9 +2032,10 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 	var mieux: Entite = null
 	var md := rayon + 1
 	var portee: int = carac(u).get("portee", 0)
-	var marin := u.type in MARINE
-	if u.genre == Entite.BATIMENT:
-		portee = 1 << 30  # une tour tire aussi bien sur l'eau
+	var mil := milieu(u.type)
+	var ciel: bool = u.genre == Entite.BATIMENT or carac(u).get("ciel", false)
+	if u.genre == Entite.BATIMENT or mil == 2:
+		portee = 1 << 30  # une tour ou un avion tire partout
 	var x0 := maxi(0, u.x - rayon) / SECTEUR
 	var x1 := (u.x + rayon) / SECTEUR
 	var y0 := maxi(0, u.y - rayon) / SECTEUR
@@ -1680,7 +2051,10 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 						# À distance égale, les guerriers passent avant les villageois
 						var d := distance(u, v) + (1500 if v.type == "villageois" else 0)
 						if d < md:
-							if (v.type in MARINE) != marin and (portee < 2000 or distance(u, v) > portee):
+							var mv := milieu(v.type)
+							if mv == 2 and not ciel:
+								continue
+							if mv != mil and (portee < 2000 or distance(u, v) > portee):
 								continue  # sur l'eau quand on est à terre, ou l'inverse
 							md = d
 							mieux = v
@@ -1696,14 +2070,14 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 					for b in zone.get(sx * 64 + sy, []):
 						if b.pv > 0:
 							var d := distance(u, b)
-							if d < md and (not marin or d <= portee):
+							if d < md and (mil != 1 or d <= portee):
 								md = d
 								mieux = b
 	return mieux
 
 func _combattre(u: Entite) -> void:
 	var v: Entite = ents.get(u.cible)
-	if v == null or v.pv <= 0 or v.abri > 0:
+	if v == null or v.pv <= 0 or v.abri > 0 or (v.joueur >= 0 and not ennemis(u.joueur, v.joueur)):
 		u.cible = 0
 		u.chemin = PackedInt32Array()
 		if u.etat == Entite.ATTAQUE:
@@ -1721,7 +2095,7 @@ func _combattre(u: Entite) -> void:
 			u.recharge = c["cadence"]
 			_frapper(u, v, c)
 		return
-	if not _meme_milieu(u, v) and u.genre == Entite.UNITE and (v.genre == Entite.UNITE or u.type in MARINE):
+	if milieu(u.type) != 2 and not _meme_milieu(u, v) and u.genre == Entite.UNITE and (v.genre == Entite.UNITE or u.type in MARINE):
 		# De la rive à l'eau : on s'approche si c'est un ordre, sinon on laisse filer
 		if u.etat != Entite.ATTAQUE:
 			u.cible = 0
@@ -1776,8 +2150,16 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	var bonus: Dictionary = c.get("bonus", {})
 	if a.genre == Entite.BATIMENT:
 		force = force * (100 + 15 * abrites(a)) / 100  # les abrités aident à tirer
-	force = force * bonus.get("batiment" if v.genre == Entite.BATIMENT else v.type, 100) / 100
-	v.pv -= maxi(1, force * (100 - carac(v).get("armure", 0)) / 100)
+	var cv := carac(v)
+	force = force * (bonus.get("batiment", 100) if v.genre == Entite.BATIMENT else bonus.get(v.type, bonus.get(cv.get("classe", ""), 100))) / 100
+	if cv.get("unique", false):
+		force = force * bonus.get("unique", 100) / 100
+	if c.get("rage", false):
+		force += force * (a.pv_max - a.pv) / a.pv_max  # jusqu'au double, au bord de la mort
+	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100)
+	v.pv -= degats
+	if c.get("champion", false):
+		_prouesse(a, v, c, degats)
 	v.vu_t = tour
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", "arc" if joueurs[maxi(0, a.joueur)]["age"] < 4 else "fusil"), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if v.pv <= 0:
@@ -1786,9 +2168,56 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 	elif v.genre == Entite.UNITE and v.cible == 0 and a.genre == Entite.UNITE:
 		# On riposte, sauf si on a reçu l'ordre de se replier
-		if v.type == "mammouth" or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE and _peut_viser(v, a) and v.type != "belier"):
+		if v.type == "mammouth" or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
 			v.cible = a.id
 			v.chemin = PackedInt32Array()
+
+func _prouesse(a: Entite, v: Entite, c: Dictionary, degats: int) -> void:
+	## Ce que la frappe d'un champion a de spécial : zone, éclair, étourdissement, vie volée.
+	if c.has("vol_vie"):
+		a.pv = mini(a.pv_max, a.pv + degats * c["vol_vie"] / 100)
+	if c.has("etourdit") and v.genre == Entite.UNITE:
+		v.recharge += c["etourdit"]
+	var centre: Entite = a if c.get("autour", false) else v
+	var rayon: int = c["portee"] if c.get("autour", false) else c.get("zone", 3500 if c.has("rebonds") else 0)
+	if rayon == 0:
+		return
+	var proches := []
+	for j in _adversaires[a.joueur]:
+		for u in unites[j]:
+			if u.id != v.id and u.pv > 0 and u.abri == 0 and _peut_viser(a, u):
+				var d := distance(centre, u)
+				if d <= rayon:
+					proches.append([d, u.id])
+	proches.sort()
+	for p in proches.slice(0, c.get("rebonds", 12)):
+		var u: Entite = ents[p[1]]
+		u.pv -= maxi(1, c["attaque"] * (75 if c.has("rebonds") else 60) / 100 * (100 - carac(u).get("armure", 0)) / 100)
+		u.vu_t = tour
+		if c.has("etourdit"):
+			u.recharge += c["etourdit"]
+		evenements.append({"t": "eclair" if c.has("rebonds") else "zone", "x": centre.x, "y": centre.y, "x2": u.x, "y2": u.y, "de": a.id, "vers": u.id})
+		if u.pv <= 0:
+			_morts = true
+			joueurs[a.joueur]["bilan"]["tues"] += 1
+
+func _champion(u: Entite) -> void:
+	## Pouvoirs permanents, une fois par seconde.
+	var c := carac(u)
+	if c.has("regeneration") and u.pv < u.pv_max:
+		u.pv = mini(u.pv_max, u.pv + u.pv_max * c["regeneration"] / 1000)
+	if c.has("charme") and ((tour + u.id) / 10) % (c["charme"] / 10) == 0 and population(u.joueur) < pop_max:
+		var mieux: Entite = null
+		var md := 5000
+		for j in _adversaires[u.joueur]:
+			for v in unites[j]:
+				var d := distance(u, v)
+				if d < md and convertible(u.joueur, v) and est_militaire(v) and not carac(v).get("gros", false):
+					md = d
+					mieux = v
+		if mieux:
+			_conversions.append([mieux.id, u.joueur])
+			evenements.append({"t": "priere", "de": u.id, "vers": mieux.id, "j": u.joueur, "cj": mieux.joueur, "x": u.x, "y": u.y, "x2": mieux.x, "y2": mieux.y})
 
 # ---------------------------------------------------------------- bâtiments
 
@@ -1812,16 +2241,22 @@ func _batiment(b: Entite) -> void:
 		return
 	var type: String = b.file[0]
 	var j := b.joueur
-	if b.file_t >= stats[j][type]["temps"]:
+	if b.file_t >= duree(j, type) and type.begins_with("@"):
+		b.file.pop_front()
+		b.file_t = 0
+		joueurs[j]["techs"].append(type.substr(1))
+		_recalculer(j)
+		evenements.append({"t": "tech", "j": j, "tech": type.substr(1)})
+	elif b.file_t >= duree(j, type):
 		if population(j) >= population_max(j):
 			return
 		b.file.pop_front()
 		b.file_t = 0
 		var vers := b.ralliement / CASE if b.ralliement.x >= 0 else Vector2i(b.cx + b.taille, b.cy + b.taille)
-		var u := _creer_unite(type, j, case_libre_autour(b, vers, _mer if type in MARINE else grille))
+		var u := _creer_unite(type, j, case_libre_autour(b, vers, [grille, _mer, _ciel][milieu(type)]))
 		joueurs[j]["bilan"]["formes"] += 1
-		evenements.append({"t": "forme", "j": j, "type": type})
-		if b.ralliement.x >= 0 and not type in ["villageois", "peche"]:
+		evenements.append({"t": "champion" if Donnees.unites[type].get("champion", false) else "forme", "j": j, "type": type, "x": u.x, "y": u.y})
+		if b.ralliement.x >= 0 and not type in ["villageois", "peche"] and (milieu(type) != 0 or ile(case_de(u)) == ile(b.ralliement / CASE)):
 			_deplacer_groupe(j, [u.id], b.ralliement, Entite.ASSAUT)
 	else:
 		b.file_t += 1
@@ -1841,22 +2276,22 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
 		return null
 	var s := Simulation.new()
 	d = d.duplicate(true)
-	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission"]:
+	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission", "planete", "relief"]:
 		s.set(k, d[k])
 	s.rng.seed = s.graine
 	s.rng.state = d["rng"]
 	s._preparer(s.joueurs.size())
 	s._proches = d["proches"]
 	s._commandes = d["commandes"]
-	for j in s.joueurs:
-		s.stats.append(Donnees.calculer(j["civ"], j["voies"], j["age"]))
+	for j in s.joueurs.size():
+		s.stats.append(s._calculer(j))
 	for x in d["ents"]:
 		var e := Entite.depuis(x)
 		s.ents[e.id] = e
@@ -1870,6 +2305,17 @@ static func charger(d: Dictionary) -> Simulation:
 	for i in s.bots.size():
 		s.bots[i].memoire = d["bots"][i]
 	return s
+
+func controle() -> int:
+	## Empreinte rapide, échangée pendant les parties en réseau.
+	var h := tour * 31 + prochain_id
+	for l in unites + batiments:
+		for e in l:
+			h = (h * 33 + e.x * 7 + e.y * 13 + e.pv + e.id) & 0x7fffffffffff
+	for j in joueurs:
+		for x in j["stock"]:
+			h = (h * 33 + x) & 0x7fffffffffff
+	return h
 
 func empreinte() -> int:
 	## Résumé de la partie : deux appareils synchronisés ont la même.

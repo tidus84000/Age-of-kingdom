@@ -4,12 +4,20 @@ extends Node
 const SAUVEGARDE := "user://partie.sav"
 
 var ecran: Node
+var reseau := Reseau.new()
 
 func _ready() -> void:
 	Son.installer(self)
 	Son.charger_reglages()
+	add_child(reseau)
+	reseau.debut.connect(func(s, j): _partie(s, {}, j))
+	reseau.fermee.connect(func(raison):
+		if ecran is Partie and ecran.reseau:
+			ecran.continuer_seul(raison)
+		elif ecran is Menu:
+			ecran.amis(raison))
 	var a := OS.get_cmdline_user_args()
-	if not a.is_empty() and a[0] in ["captures", "placement"]:
+	if not a.is_empty() and a[0] in ["captures", "placement", "reseau"]:
 		var c = load("res://tests/%s.gd" % a[0]).new()
 		add_child(c)
 		return
@@ -23,7 +31,10 @@ func _changer(n: Node) -> void:
 
 func menu() -> void:
 	Son.ambiance(false)
+	reseau.fermer()
 	var m := Menu.new()
+	m.reseau = reseau
+	m.planete.connect(planete)
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	m.mission.connect(mission)
@@ -35,6 +46,10 @@ func nouvelle(camps: Array, options: Dictionary) -> void:
 func mission(id: int) -> void:
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
+
+func planete(id: String, civ: String) -> void:
+	var o := Conquete.partie(id, civ)
+	_partie(Simulation.nouvelle(randi() % 1000000, o[0], o[1]), {})
 
 func reprendre() -> void:
 	var f := FileAccess.open(SAUVEGARDE, FileAccess.READ)
@@ -48,11 +63,17 @@ func reprendre() -> void:
 		return
 	_partie(s, d["vue"])
 
-func _partie(s: Simulation, vue: Dictionary) -> void:
+func _partie(s: Simulation, vue: Dictionary, moi := -1) -> void:
 	Son.ambiance(true)
 	var p := Partie.new()
 	p.sim = s
 	p.etat_vue = vue
+	if moi >= 0:
+		p.moi = moi
+		p.reseau = reseau
+	p.vers_espace.connect(func():
+		menu()
+		ecran.espace())
 	p.quitter.connect(menu)
 	p.mission_suivante.connect(func(id):
 		menu()

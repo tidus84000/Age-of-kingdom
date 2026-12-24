@@ -2,9 +2,9 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.3.** Une campagne de dix missions, dix âges, six civilisations, des châteaux et des ports, jusqu'à cinq ennemis sur une carte géante, bots sur cinq niveaux.
+**État : version d'essai 0.4.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
-Les sauvegardes de la 0.2 ne se rechargent pas dans la 0.3.
+Les sauvegardes de la 0.3 ne se rechargent pas dans la 0.4.
 
 ## Jouer
 
@@ -27,7 +27,21 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Remparts et siège :** un mur arrête l'ennemi tant qu'il n'a pas ouvert de brèche. Les béliers et l'artillerie sont faits pour ça ; les hommes d'armes sont faits contre les béliers.
 
-**Mer :** sur les cartes « Grand lac » et « Baies », un port posé contre la rive forme des bateaux de pêche, des navires de guerre et des bombardiers. Il n'y a pas encore de transport de troupes : toutes les terres sont reliées.
+**Mer :** sur les cartes « Grand lac » et « Baies », un port posé contre la rive forme des bateaux de pêche, des navires de guerre et des bombardiers. Sur la carte « Îles », seul un transport mène chez l'adversaire : choisis des troupes puis « Embarquer », choisis le bateau puis « Débarquer » et touche la rive.
+
+**Ciel :** l'aérodrome forme des montgolfières (éclaireurs), puis des chasseurs et des bombardiers. Seuls les tireurs, les tours, les navires et les chasseurs touchent un appareil en vol.
+
+**Améliorations :** touche un bâtiment, puis « Améliorer ». L'université porte sur toute l'armée et sur les récoltes.
+
+**Champions :** le château forme aussi une créature ou une machine de légende, différente pour chaque peuple. Elle coûte très cher et il n'en existe qu'une à la fois.
+
+**Formation :** touche deux fois un bâtiment pour choisir tous ceux du même type. Les unités demandées se répartissent entre eux, par 1, 5 ou 10.
+
+**Église :** les prêtres soignent les tiens et convertissent les unités adverses.
+
+**Système solaire :** il s'ouvre après un décollage réussi, ou à la fin de la campagne. Chaque monde a sa règle et donne un avantage permanent pour les suivants.
+
+**Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. Un bot remplace celui qui s'en va.
 
 **Campagne :** trois étoiles par mission (gagner, objectif bonus, temps).
 
@@ -37,7 +51,7 @@ Le jeu utilise [Godot 4.5](https://godotengine.org) et GDScript. Ouvre le dossie
 
 | Dossier | Contenu |
 |---|---|
-| `data/` | Civilisations, unités, bâtiments, âges, missions de la campagne. **Pas besoin de coder** pour les modifier. |
+| `data/` | Civilisations, unités, bâtiments, âges, améliorations, mondes, missions de la campagne. **Pas besoin de coder** pour les modifier. |
 | `sim/` | Règles du jeu et bots, sans aucun affichage |
 | `jeu/` | Affichage, gestes tactiles, interface |
 | `outils/` | Scripts Python : modèles 3D rendus avec Blender (`outils/rendu/`), bruitages, musiques et répliques |
@@ -57,9 +71,13 @@ On s'appuie sur la géographie, l'histoire et les techniques, avec une touche de
 
 Tout est dans `data/campagne.json` : camps de départ, `objectifs` (`nombre`, `stock`, `tuer`, `survivre`, `detruire`, `vaincre`, `atteindre`, `allie`, `fusee`), `vagues` d'assaut et `textes`. Le moteur est `sim/mission.gd`.
 
+### Ajouter une amélioration ou un monde
+
+`data/technologies.json` et `data/planetes.json` utilisent les mêmes `effets` que les civilisations.
+
 ### Règles de la simulation
 
-Un mode en ligne est envisagé. Pour qu'il reste possible, dans `sim/` :
+En réseau, chaque téléphone calcule la partie de son côté à partir des mêmes ordres (`jeu/reseau.gd`). Le moindre écart de calcul désaccorde les joueurs. Donc, dans `sim/` :
 
 - uniquement des nombres entiers ;
 - le hasard passe toujours par `rng` ;
@@ -77,25 +95,32 @@ godot --headless -s tests/simuler.gd -- voir 1 104 3 3 3 3 3 3  # suivre une par
 godot -- captures                                   # essai tactile complet, avec images
 ```
 
+Pour la partie en réseau, deux jeux sur la même machine :
+
+```
+godot --headless -- reseau hote & godot --headless -- reseau invite
+```
+
 ### Refaire les images
 
 ```
 pip install bpy openexr numpy pillow cairocffi
 cd outils/rendu
 python3 batiments.py ; python3 unites.py ; python3 unites.py outils ; python3 marine.py ; python3 nature.py
+python3 nature.py mondes ; python3 ciel.py ; python3 elites.py ; python3 champions.py
 python3 assembler.py
 ```
 
-Compte deux bonnes heures en tout. Pour une seule image : `python3 batiments.py foyer 3`.
+Compte trois bonnes heures en tout. Pour une seule image : `python3 batiments.py foyer 3`.
 
 Les musiques se refont avec `python3 outils/generer_musique.py`.
 
 ## Feuille de route
 
 1. Les dix âges et la course à l'espace : fait
-2. Campagne solo, remparts, marine : **version actuelle**
-3. Carte du système solaire
-4. Parties entre amis ou en ligne (à l'étude)
+2. Campagne solo, remparts, marine : fait
+3. Système solaire, aviation, îles, améliorations, parties en Wi-Fi local : **version actuelle**
+4. Parties en ligne (à l'étude)
 
 ## Licence
 

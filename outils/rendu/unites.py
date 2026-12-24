@@ -48,6 +48,7 @@ def humain(c, i, base=None, assis=False):
     b = vide(0, 0, H, corps); b.rotation_euler = (0, pench, 0)
     tour_de([(.062, -.02), (.075, .02), (.082, .13), (.094, .21), (.075, .26), (.03, .285)], haut, n=18, parent=b, k=1.25)
     if c.get("jupe"): tour_de([(.105, -.13), (.098, -.08), (.078, .0), (.074, .04)], c["jupe"], n=18, parent=b, k=1.15)
+    if c.get("robe"): tour_de([(.155, -.335), (.135, -.2), (.098, -.04), (.08, .04)], c["robe"], n=20, parent=b, k=1.1)
     if c.get("tabard"): tour_de([(.099, -.14), (.09, -.02), (.09, .12), (.1, .2), (.08, .255)], c["tabard"], n=18, parent=b, k=1.22)
     if c.get("cuirasse"): tour_de([(.088, .03), (.1, .12), (.108, .2), (.08, .262), (.045, .27)], c["cuirasse"], n=20, parent=b, k=1.2)
     tour_de([(.085, .0), (.085, .03)], c.get("ceinture") or cuir(), n=18, parent=b, k=1.2)
@@ -519,10 +520,11 @@ def carcasse():
     segments([(.45, .1, .05), (.62, .28, .12), (.7, .4, .3)], [.04, .03, .006], iv, None); boule(.42, -.02, .13, .15, po, 1, .9, .85, 3, .1)
 
 
-def planche(nom, faire, w, h, ax, ay, ech=1.0, images=range(7)):
+def planche(nom, faire, w, h, ax, ay, ech=1.0, images=range(7), ombre=True):
     im0 = np.zeros((h * S * 3, w * S * len(images), 4), np.float32); im1 = im0.copy()
     for col, pose in enumerate(images):
-        neuf(); bpy.context.scene.cycles.samples = 20; ombre_sol(6)
+        neuf(); bpy.context.scene.cycles.samples = 20
+        if ombre: ombre_sol(6)
         random.seed(1); np.random.seed(1)
         r = vide(); r.scale = (ech,) * 3; faire(r, pose); cadrer(w, h, ax, ay)
         for li, a in enumerate(DIRS):

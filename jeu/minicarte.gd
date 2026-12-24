@@ -4,6 +4,8 @@ extends Control
 var partie: Partie
 var hud: Hud
 var _t := 0.0
+var _t_mer := 0.0
+var _mer: ImageTexture
 
 func _init() -> void:
 	custom_minimum_size = Vector2(236, 126)
@@ -11,6 +13,17 @@ func _init() -> void:
 
 func _process(dt: float) -> void:
 	_t += dt
+	_t_mer -= dt
+	if _t_mer <= 0 and not partie.sim.mers.is_empty():
+		_t_mer = 2.0
+		var img := Image.create(partie.sim.n, partie.sim.n, false, Image.FORMAT_RGBA8)
+		for p in partie.sim.eau:
+			if partie.monde.a_explore(p):
+				img.set_pixel(p.x, p.y, Color(0.16, 0.42, 0.58))
+		if _mer:
+			_mer.update(img)
+		else:
+			_mer = ImageTexture.create_from_image(img)
 	if _t > 0.12:
 		_t = 0
 		queue_redraw()
@@ -29,6 +42,8 @@ func _draw() -> void:
 		pts.append(_pt(Monde.vers_ecran(q.x * n * 1000, q.y * n * 1000)))
 	draw_colored_polygon(pts, Color("14100d"))
 	draw_polygon(pts, PackedColorArray([Color("8f9668")]), uv, partie.monde._tex_vue)
+	if _mer:
+		draw_polygon(pts, PackedColorArray([Color.WHITE]), uv, _mer)
 	pts.append(pts[0])
 	draw_polyline(pts, Style.BORD, 3, true)
 	var s := partie.sim

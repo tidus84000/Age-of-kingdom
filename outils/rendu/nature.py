@@ -276,6 +276,22 @@ def affiche(essai=False):
     Image.fromarray((im[..., :3] * 255).astype(np.uint8)).save("/tmp/affiche.webp" if essai else os.path.join(SPRITES, "..", "menu.webp"), quality=88)
 
 
+def cristal(v):
+    """Aiguilles minérales : tiennent lieu d'arbres sur les autres mondes."""
+    random.seed(40 + v); m = mat(["#9ad7e8", "#c9a0e6", "#e8c98a"][v], .18, .25, 6, .05, .1, .35, verre=False); d = mat("#8a8580", .95, .3, 7, .6)
+    for k in range(6 + v): t = random.uniform(0, 6.28); q = random.uniform(.04, .3); boule(q * math.cos(t), q * math.sin(t), .03, random.uniform(.06, .12), d, 1.2, 1, .6, 2, .4, k)
+    for k in range(7):
+        t = 2 * math.pi * k / 7 + random.uniform(-.3, .3); q = 0 if k == 0 else random.uniform(.08, .22); h = 1.05 if k == 0 else random.uniform(.35, .75); p = np.array((q * math.cos(t), q * math.sin(t), 0)); f = p + np.array((math.cos(t) * h * .28 * (k > 0), math.sin(t) * h * .28 * (k > 0), h)); r = .1 if k == 0 else .06
+        cylindre(tuple(p), tuple(p + (f - p) * .8), r, m, r * .9, 6, lisse=False); cylindre(tuple(p + (f - p) * .8), tuple(f), r * .9, m, .004, 6, lisse=False)
+
+
+def mousse():
+    """Dôme de culture et mousses nourricières."""
+    random.seed(5)
+    for k in range(9): t = random.uniform(0, 6.28); q = random.uniform(.05, .3); boule(q * math.cos(t), q * math.sin(t), .05, random.uniform(.08, .14), mat(["#7fd68a", "#58b98f", "#b6e07a"][k % 3], .8, .4, 20, .5, 0, .25), 1, 1, .8, 3, .25, k)
+    for k in range(5): t = 1.25 * k; boule(.18 * math.cos(t), .18 * math.sin(t), .17, .035, mat("#ffd36a", lueur=3))
+
+
 if __name__ == "__main__":
     q = sys.argv[1].split(",") if len(sys.argv) > 1 else ["arbres", "roches", "sol", "icones", "affiche"]
     def un(nom, f, w, h, ax, ay):
@@ -289,6 +305,9 @@ if __name__ == "__main__":
             un(f"minerai_{v}", lambda: roche(v + 2, "#5d5048", mat("#c2703a", .4, .25, 8, .1, .75)), 112, 80, 52, 50)
             un(f"filon_{v}", lambda: mine(v), 122, 92, 56, 60)
         un("baies", baies, 88, 66, 42, 44); un("petrole", petrole, 112, 62, 56, 34)
+    if "mondes" in q:
+        for v in range(3): un(f"cristal_{v}", lambda: cristal(v), 146, 132, 50, 104)
+        un("mousse", mousse, 88, 66, 42, 44)
     if "sol" in q:
         texture_sol("t_herbe", "#6f7f2c", ["#8fa03a", "#5f7226", "#a6a03e", "#51651f", "#7f9130"], 42000, 9, 1)
         texture_sol("t_terre", "#a3824f", ["#b99860", "#8a6b3e", "#c4a46c", "#7d6038"], 9000, 3, 2)

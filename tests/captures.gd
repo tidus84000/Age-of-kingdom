@@ -70,6 +70,8 @@ func verifier(nom: String, ok: bool) -> void:
 func avancer(n: int) -> void:
 	var e: Partie = p.ecran
 	for i in n:
+		if not e.sim.batiments[0].is_empty():
+			e.sim.batiments[0][0].pv = e.sim.batiments[0][0].pv_max  # le joueur d'essai ne se défend pas
 		e.sim.avancer()
 		e._evenements()
 		e.monde.maj_brouillard()
@@ -91,9 +93,18 @@ func _derouler() -> void:
 	DirAccess.remove_absolute("user://partie.sav")
 	DirAccess.remove_absolute("user://choix.cfg")
 	DirAccess.remove_absolute("user://campagne.cfg")
+	DirAccess.remove_absolute("user://espace.cfg")
 	DirAccess.remove_absolute("user://reglages.cfg")
 	p.menu()
 	await image("01_accueil")
+	await bouton("Réglages")
+	await image("01b_reglages")
+	var cu: HSlider = p.ecran.find_children("*", "HSlider", true, false)[1]
+	var rc := cu.get_global_rect()
+	await doigt(rc.position + Vector2(rc.size.x * 0.75, rc.size.y / 2), rc.position + Vector2(rc.size.x * 0.3, rc.size.y / 2))
+	verifier("volume de la musique réglé du doigt (%d)" % Son.volumes["Musique"], absi(Son.volumes["Musique"] - 30) <= 10)
+	verifier("canaux de son", Son.canal("lame_2") == "Combat" and Son.canal("voix/clameur_1") == "Combat" and Son.canal("bois_0") == "Travail" and Son.canal("cor_alerte") == "Alertes")
+	await bouton("Terminé")
 	await bouton("Partie libre")
 	await bouton("Japon")
 	await image("02_preparation")
@@ -268,6 +279,7 @@ func _derouler() -> void:
 	e.hud.menu_pause(true)
 	await image("23_pause")
 	var emp := e.sim.tour
+
 	await bouton("Sauvegarder et quitter")
 	await image("24_menu")
 	await bouton("Continuer la partie")
@@ -341,6 +353,11 @@ func _derouler() -> void:
 	await image("35_port")
 	e.valider_placement()
 	avancer(700)
+	if e.sim.nombre(0, "port", true) == 0:
+		var pb: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+		print("  graine ", e.sim.graine, " avance ", pb.avance, " en ", pb.cx, ",", pb.cy)
+		for u in e.sim.unites[0]:
+			print("  ", u.type, " état ", u.etat, " cible ", u.cible, " en ", e.sim.case_de(u), " chemin ", u.chemin.size())
 	verifier("port bâti", e.sim.nombre(0, "port", true) == 1)
 	e.centre = Monde.vers_ecran(e.sim.departs[0].x * 1000, e.sim.departs[0].y * 1000)
 	e._cadrer()
@@ -377,6 +394,7 @@ func _derouler() -> void:
 		await attendre(0.3)
 		await image("38_marine_%d" % a)
 	e.quitter.emit()
+	await nouveautes()
 	# Campagne
 	await bouton("Campagne")
 	await image("30_campagne")
@@ -416,7 +434,7 @@ func _derouler() -> void:
 	verifier("les missions s'affichent", true)
 	p.menu()
 	# Grande bataille
-	await bouton("Grande bataille : 5 ennemis")
+	await bouton("Grande bataille")
 	e = p.ecran
 	verifier("six peuples sur la carte immense", e is Partie and e.sim.joueurs.size() == 6 and e.sim.n == 104)
 	e.monde.tout_reveler()
@@ -428,3 +446,207 @@ func _derouler() -> void:
 	await image("26_immense")
 	print("SUCCÈS" if erreurs == 0 else "%d ÉCHECS" % erreurs)
 	get_tree().quit(1 if erreurs else 0)
+
+func poser(type: String, dx: int, dy: int) -> Entite:
+	## Bâtiment terminé tout de suite, pour montrer un décor.
+	var e: Partie = p.ecran
+	var c: Vector2i = e._chercher_place(type, e.sim.departs[0] + Vector2i(dx, dy), 1)
+	if c.x < 0:
+		return null
+	return e.sim._creer_batiment(type, 0, c.x, c.y, true)
+
+func age(j: int, a: int) -> void:
+	var s: Simulation = p.ecran.sim
+	s.joueurs[j]["age"] = a
+	s._recalculer(j)
+
+func nouveautes() -> void:
+	# Église, université, recherches, unités uniques
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "age": 5, "relief": "terres"})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	var eg := poser("eglise", 6, -3)
+	var un := poser("universite", -4, 6)
+	var ae := poser("aerodrome", 5, 5)
+	poser("chateau", -7, -3)
+	for i in 4:
+		poser("hutte", 0, 9)
+	for x in [["eglise", eg], ["universite", un], ["aerodrome", ae]]:
+		e.selectionner([x[1].id])
+		e.centre = Monde.vers_ecran(x[1].x, x[1].y)
+		await attendre(0.3)
+		await image("60_" + x[0])
+	e.selectionner([un.id])
+	await bouton("Améliorer (%d)" % e.sim.techs_de(0, "universite").size())
+	await image("61_ameliorer")
+	var x: String = e.sim.techs_de(0, "universite")[0]
+	await bouton(Donnees.technologies[x]["nom"])
+	await attendre(0.4)
+	verifier("recherche lancée du doigt", e.sim.en_recherche(0, x))
+	await image("62_recherche")
+	avancer(Donnees.technologies[x]["temps"] + 20)
+	verifier("recherche acquise", x in e.sim.joueurs[0]["techs"])
+	e.hud.onglet = ""
+	e.selectionner([])
+	await bouton("Former")
+	await image("63_former")
+	riche(e)
+	await bouton("Dans le ciel")
+	await image("64_ciel")
+	await bouton(e.sim.stats[0]["bombardier"]["nom"])
+	avancer(600)
+	verifier("bombardier formé", e.sim.nombre(0, "bombardier") == 1)
+	e.hud.onglet = "batir"
+	e.hud.rafraichir()
+	await bouton("Armée")
+	await image("65_batir")
+	e.hud.onglet = ""
+	# Tous les nouveaux modèles côte à côte, conversion comprise
+	for a in [5, 8]:
+		age(0, a)
+		age(1, a)
+		var ou: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(9, 0), 1)[0]
+		var types := ["pretre", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "chasseur", "bombardier", "ballon"]
+		var faits := []
+		var pl := e.sim._places(ou, 60)
+		for i in types.size():
+			faits.append(e.sim._creer_unite(types[i], 0, pl[i * 5]).id)
+		var proie: Entite = e.sim._creer_unite("samourai", 1, pl[59])
+		var pretres := [faits[0]]
+		for i in 3:
+			pretres.append(e.sim._creer_unite("pretre", 0, pl[1 + i]).id)
+		e.ordre({"t": "attaquer", "ids": pretres, "cible": proie.id})
+		e.centre = Monde.vers_ecran(ou.x * 1000, ou.y * 1000)
+		e.zoom = 1.3
+		avancer(24)
+		await attendre(0.5)
+		await image("66_modeles_%d" % a)
+		avancer(400)
+		await attendre(0.2)
+		verifier("ennemi converti", not e.sim.ents.has(proie.id) or proie.joueur == 0)
+	# Les six champions face à une troupe
+	age(0, 5)
+	age(1, 5)
+	var arene: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(16, 4), 1)[0]
+	var rangs := e.sim._places(arene, 90)
+	for i in 6:
+		e.sim._creer_unite(["tortue", "aigle", "ours", "dragon", "tigre", "renard"][i], 0, rangs[i * 9])
+	for i in 14:
+		e.sim._creer_unite(["melee", "tir"][i % 2], 1, rangs[60 + i])
+	e.centre = Monde.vers_ecran(arene.x * 1000, arene.y * 1000)
+	e.zoom = 1.2
+	avancer(14)
+	await attendre(0.4)
+	await image("66c_champions")
+	var fort: Entite = e.sim.batiments[0].filter(func(b): return b.type == "chateau")[0]
+	riche(e)
+	e.selectionner([fort.id])
+	e.centre = Monde.vers_ecran(fort.x, fort.y)
+	await attendre(0.3)
+	await image("66d_chateau")
+	# Trois casernes choisies ensemble se partagent la formation
+	riche(e)
+	e.hud.onglet = ""
+	e.selectionner([])
+	var casernes := [poser("camp", 8, -8), poser("camp", 12, -8), poser("camp", 8, -12)]
+	for i in 6:
+		poser("hutte", -6, 8)
+	e.zoom = 0.9
+	e.centre = Monde.vers_ecran(casernes[0].x, casernes[0].y)
+	e._cadrer()
+	await attendre(0.4)
+	var toit := func(b: Entite) -> Vector2: return (Monde.vers_ecran(b.x, b.y) + Vector2(0, -10)) * e.zoom + e.monde.position
+	await doigt(toit.call(casernes[0]))
+	verifier("une caserne choisie", e.batiments_choisis() == [casernes[0].id])
+	await doigt(toit.call(casernes[1]))
+	verifier("deuxième caserne ajoutée", e.batiments_choisis().size() == 2)
+	await bouton("Tous (3)")
+	verifier("toutes les casernes choisies", e.batiments_choisis().size() == 3)
+	await bouton("Par toucher")
+	await bouton(e.sim.stats[0]["melee"]["nom"])
+	await bouton(e.sim.stats[0]["lance"]["nom"])
+	await attendre(0.4)
+	var files := casernes.map(func(b): return b.file.size())
+	verifier("dix unités réparties sur trois files %s" % str(files), files.max() - files.min() <= 1 and files.max() >= 3)
+	await image("66b_casernes")
+	var der: Control = e.hud._contenu.get_child(e.hud._contenu.get_child_count() - 1)
+	verifier("tout le panneau tient à l'écran", der.get_global_rect().end.x <= e.hud.size.x)
+	e.quitter.emit()
+	# Îles : embarquer et débarquer
+	p.nouvelle([{"civ": "russie", "niveau": 0}, {"civ": "chine", "niveau": 0}], {"taille": 64, "age": 4, "relief": "iles"})
+	await attendre(0.3)
+	e = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	e.commencer_placement("port")
+	verifier("port sur l'île", e.monde.fantome["ok"])
+	e.valider_placement()
+	avancer(900)
+	var po: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+	poser("hutte", 3, 3)
+	riche(e)
+	e.ordre({"t": "former", "type": "transport"})
+	avancer(500)
+	verifier("transport construit", e.sim.nombre(0, "transport") == 1)
+	var gens := []
+	for c in e.sim._places(Vector2i(po.cx, po.cy), 6):
+		gens.append(e.sim._creer_unite("melee", 0, c).id)
+	e.selectionner(gens)
+	e.centre = Monde.vers_ecran(po.x, po.y)
+	await attendre(0.4)
+	await image("67_embarquer")
+	await bouton("Embarquer")
+	avancer(400)
+	var tr: Entite = e.sim.unites[0].filter(func(u): return u.type == "transport")[0]
+	verifier("tous à bord", e.sim.abrites(tr) == 6)
+	e.selectionner([tr.id])
+	await attendre(0.3)
+	await bouton("Débarquer")
+	verifier("mode débarquement", e.hud.debarquement)
+	await image("68_debarquer")
+	var but: Vector2i = e.sim.departs[1]
+	e.zoom = 1.0
+	e.centre = Monde.vers_ecran(but.x * 1000, but.y * 1000 + 3000)
+	e.monde.scale = Vector2.ONE
+	await attendre(0.3)
+	await doigt(libre(e))
+	verifier("ordre de débarquement donné", not e.hud.debarquement)
+	avancer(900)
+	verifier("débarqués", e.sim.abrites(tr) == 0)
+	await image("69_ile")
+	e.quitter.emit()
+	# Système solaire
+	verifier("système solaire fermé au départ", not Conquete.ouverte)
+	Conquete.decoller()
+	p.menu()
+	p.ecran.espace()
+	await attendre(0.3)
+	await image("70_espace")
+	await bouton("Envoyer la flotte")
+	e = p.ecran
+	verifier("débarquement sur la Lune", e is Partie and e.sim.planete == "lune")
+	avancer(300)
+	await attendre(0.5)
+	await image("71_lune")
+	e.sim.gagnant = 0
+	await attendre(1.6)
+	await image("72_conquis")
+	await bouton("Retour au système solaire")
+	verifier("Lune conquise", Conquete.conquis == ["lune"])
+	for m in Donnees.planetes.slice(1):
+		p.planete(m["id"], "inde")
+		p.ecran.monde.tout_reveler()
+		avancer(40)
+		await attendre(0.5)
+		await image("73_" + m["id"])
+	verifier("les huit mondes s'affichent", p.ecran.sim.planete == "pluton")
+	p.menu()
+	p.ecran.amis()
+	await attendre(0.2)
+	await image("75_amis")
+	await bouton("Héberger une partie")
+	await image("76_salon")
+	verifier("salon ouvert", p.reseau.hote)
+	p.menu()

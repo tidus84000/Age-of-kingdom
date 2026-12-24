@@ -9,6 +9,12 @@ var ralliement := false
 var onglet := ""  # "", batir, former, evoluer, repartition
 
 var combat := false  # avancer en combattant au lieu d'aller tout droit
+var debarquement := false  # le prochain toucher choisit où débarquer
+var par := 1  # unités formées par toucher
+var cat_batir := 0
+var cat_former := 0
+var _onglets := HBoxContainer.new()
+var _patience: Label
 var cadre := false  # le prochain glissement dessine un cadre de sélection
 var groupes := [[], [], []]
 var _pastilles: Array = []
@@ -37,8 +43,12 @@ var _etape := 0
 var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
-const LIGNES := ["melee", "lance", "tir", "monte", "siege", "belier", "soin", "peche", "navire", "bombarde"]
-const ARMEE := ["melee", "lance", "tir", "monte", "siege", "belier", "soin", "navire", "bombarde", "heros"]
+const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier"]
+const ARMEE := ["tortue", "aigle", "ours", "dragon", "tigre", "renard", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "heros"]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome"]], ["Défense", ["tour", "mur", "porte", "fusee"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier"]]]
+const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
 const ETAPES := ["Forme des villageois (bouton Former)", "Touche une ressource en haut pour y envoyer un villageois", "Construis une hutte pour loger ton peuple", "Construis un camp de guerre",
 	"Forme 5 guerriers", "Change d'âge : touche le bouton doré en haut", "Construis un atelier pour les montés", "Atteins l'âge du fer et bâtis un marché", "Détruis les foyers adverses, ou vise les étoiles"]
 
@@ -160,6 +170,15 @@ func _ready() -> void:
 	mini.offset_right = -m.z
 	mini.offset_bottom = -m.w
 
+	add_child(_onglets)
+	_onglets.add_theme_constant_override("separation", 6)
+	_onglets.mouse_filter = MOUSE_FILTER_IGNORE
+	_patience = Style.etiquette("", 30, Style.OCRE, Style.titre)
+	_patience.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_ombre(_patience)
+	add_child(_patience)
+	_patience.set_anchors_and_offsets_preset(PRESET_HCENTER_WIDE)
+	_vitesse.visible = partie.reseau == null
 	add_child(_attente)
 	_attente.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_bas)
@@ -251,13 +270,16 @@ func _basculer(o: String) -> void:
 	onglet = "" if onglet == o else o
 	rafraichir()
 
+func patienter(qui: String) -> void:
+	_patience.text = "" if qui == "" else "En attente de %s…" % qui
+
 func dialogue(qui: String, texte: String) -> void:
 	## Réplique d'un personnage de la campagne, affichée le temps de la lire.
 	if _dialogue and is_instance_valid(_dialogue):
 		_dialogue.queue_free()
 	_dialogue = PanelContainer.new()
 	_dialogue.mouse_filter = MOUSE_FILTER_IGNORE
-	_dialogue.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.OCRE, 2, 10, 14))
+	_dialogue.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 14))
 	add_child(_dialogue)
 	var v := VBoxContainer.new()
 	v.custom_minimum_size.x = 560
@@ -340,7 +362,7 @@ func _process(dt: float) -> void:
 
 func _doigt_pose() -> bool:
 	## Redessiner un bouton pendant qu'on le touche ferait perdre le toucher.
-	for boite in [_contenu, _attente]:
+	for boite in [_contenu, _attente, _onglets]:
 		for b in boite.get_children():
 			if b is Button and b.is_pressed():
 				return true
@@ -374,7 +396,7 @@ func _maj_age() -> void:
 			c.hide()
 			c.queue_free()
 		if fini:
-			_age_detail.add_child(Style.etiquette("Construis la fusée !" if a == 9 else "Dernier âge de la mission", 16, Style.OCRE))
+			_age_detail.add_child(Style.etiquette("Détruis les foyers ennemis" if s.planete != "" else "Construis la fusée !" if a == 9 else "Dernier âge de la mission", 16, Style.OCRE))
 		elif pret:
 			_age_detail.add_child(Style.etiquette("Touche pour évoluer !", 17, Style.OCRE))
 		else:
@@ -391,7 +413,7 @@ func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
 	var j := partie.moi
-	var r := [onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
+	var r := [par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
 	var types := {}
 	for i in partie.monde.selection:
 		var e: Entite = s.ents[i]
@@ -407,7 +429,9 @@ func _signer() -> String:
 		for l in ARMEE:
 			r.append(s.nombre(j, l))
 	if onglet == "former":
-		r.append([s.en_file(j), s.nombre(j, "camp", true), s.nombre(j, "atelier", true)])
+		r.append(s.en_file(j))
+		for x in ["camp", "atelier", "eglise", "chateau", "port", "aerodrome"]:
+			r.append(s.nombre(j, x, true))
 	r.append(s.joueurs[j]["attente"].duplicate())
 	if onglet == "echange":
 		r.append(s.joueurs[j]["stock"].map(func(x): return x / 100))
@@ -447,14 +471,20 @@ func _suivre_objectif() -> void:
 		_objectif.text = "\n".join(l)
 		_compte.position.y = _objectif.position.y + _objectif.size.y + 6
 		return
+	if s.planete != "":
+		var mo := Conquete.fiche(s.planete)
+		_objectif.text = "%s : détruis tous les foyers de la Cendre\n%s" % [mo["nom"], mo["regle"]]
+		_compte.position.y = _objectif.position.y + 60
+		return
 	_objectif.text = "Objectif : " + ETAPES[_etape]
 
 func rafraichir() -> void:
 	if not is_inside_tree():
 		return
-	for c in _contenu.get_children():
-		c.hide()
-		c.queue_free()
+	for boite in [_contenu, _onglets]:
+		for c in boite.get_children():
+			c.hide()
+			c.queue_free()
 	_payants.clear()
 	if _flottant:
 		_flottant.hide()
@@ -477,6 +507,9 @@ func rafraichir() -> void:
 		"evoluer": _panneau_evoluer()
 		"repartition": _panneau_repartition()
 		"echange": _panneau_echange()
+		"ameliorer":
+			if not partie.batiments_choisis().is_empty() and s.ents[sel[0]].genre == Entite.BATIMENT and s.ents[sel[0]].joueur == partie.moi:
+				_panneau_ameliorer(s.ents[sel[0]])
 	_maj_attente()
 	_signature = _signer()
 	_caler_bas.call_deferred()
@@ -485,8 +518,12 @@ func _caler_bas() -> void:
 	# Le texte replié change de hauteur une image plus tard : on recale deux fois
 	for i in 2:
 		_bas.reset_size()
-		_bas.position.y = size.y - Style.marges().w - _bas.size.y
-		_attente.position = Vector2(_bas.position.x + 4, _bas.position.y - 76)
+		# Un bâtiment qui propose beaucoup de choix : le panneau se resserre à côté de la mini-carte
+		var place := size.x - _bas.position.x - Style.marges().z - 244
+		_bas.scale = Vector2.ONE * clampf(place / maxf(1.0, _bas.size.x), 0.72, 1.0)
+		_bas.position.y = size.y - Style.marges().w - _bas.size.y * _bas.scale.y
+		_onglets.position = Vector2(_bas.position.x, _bas.position.y - 62)
+		_attente.position = Vector2(_bas.position.x + 4, _bas.position.y - (76 if _onglets.get_child_count() == 0 or onglet == "" else 138))
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
@@ -549,6 +586,7 @@ func _retour() -> void:
 	var b := Style.bouton("", func():
 		onglet = ""
 		ralliement = false
+		debarquement = false
 		partie.selectionner([]), Vector2(70, 112))
 	b.icon = Style.image("i_fermer")
 	b.expand_icon = true
@@ -569,17 +607,73 @@ func _panneau_principal() -> void:
 			message("Aucun guerrier à l'écran")
 		partie.selectionner(g))
 
+func _categories(noms: Array, choisie: int, choisir: Callable, ouvertes := []) -> void:
+	for i in noms.size():
+		var b := Style.bouton(noms[i], func():
+			choisir.call(i)
+			rafraichir(), Vector2(158, 56))
+		b.add_theme_font_size_override("font_size", 19)
+		b.visible = ouvertes.is_empty() or ouvertes[i]
+		if i == choisie:
+			for e in ["normal", "hover"]:
+				b.add_theme_stylebox_override(e, Style.boite(Style.CHOISI, Style.OCRE, 2))
+		_onglets.add_child(b)
+
+func _panneau_ameliorer(e: Entite) -> void:
+	## Les recherches du bâtiment choisi, avec leur effet écrit en clair.
+	var s := partie.sim
+	var j := partie.moi
+	var l := s.techs_de(j, e.type)
+	var v := _flotter("Améliorations : " + s.stats[j][e.type]["nom"])
+	var g := GridContainer.new()
+	g.columns = 2 if l.size() < 7 else 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	for x in l:
+		var d: Dictionary = Donnees.technologies[x]
+		var c := s.prix(j, "@" + x)
+		var b := Style.bouton("", func(): partie.ordre({"t": "rechercher", "tech": x, "batiment": e.id}), Vector2(400, 88))
+		var w := HBoxContainer.new()
+		w.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+		w.add_theme_constant_override("separation", 10)
+		w.mouse_filter = MOUSE_FILTER_IGNORE
+		w.add_child(Style.icone(d["icone"], 50))
+		var t := VBoxContainer.new()
+		t.add_theme_constant_override("separation", -3)
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		t.mouse_filter = MOUSE_FILTER_IGNORE
+		t.add_child(Style.etiquette(d["nom"], 19, Style.CREME))
+		var q := Style.etiquette(d["texte"], 15, Style.GRIS)
+		q.clip_text = true
+		q.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		t.add_child(q)
+		var prix := _cout(c, 16)
+		prix.alignment = BoxContainer.ALIGNMENT_BEGIN
+		t.add_child(prix)
+		w.add_child(t)
+		b.add_child(w)
+		g.add_child(b)
+		_payants.append([b, c, func(): return e.file.size() < Simulation.FILE_MAX, w])
+	if l.is_empty():
+		var suite := Donnees.technologies.values().filter(func(d): return d["batiment"] == e.type and d["age"] > s.joueurs[j]["age"])
+		v.add_child(Style.etiquette("Rien de plus à cette époque." if suite.is_empty() else "La suite arrive avec : " + Donnees.ages[suite.map(func(d): return d["age"]).min()]["nom"], 20))
+	v.add_child(Style.bouton("Fermer", func(): _basculer("ameliorer"), Vector2(160, 54)))
+	_centrer_flottant.call_deferred()
+
 func _panneau_batir() -> void:
 	_retour()
-	for t in ["hutte", "depot", "champ", "camp", "tour", "mur", "porte", "chateau", "atelier", "port", "marche", "foyer", "fusee"]:
-		if partie.sim.debloque(partie.moi, t):
-			_tuile_payante(t, func(): partie.commencer_placement(t))
-	for b in _contenu.get_children():
-		if _contenu.get_child_count() > 11:
-			var l := 100.0 if _contenu.get_child_count() < 14 else 88.0
-			b.custom_minimum_size.x = minf(b.custom_minimum_size.x, l)
-			for e in b.find_children("*", "Label", true, false):
-				e.custom_minimum_size.x = minf(e.custom_minimum_size.x, l - 10)
+	# Tout sur une ligne aux premiers âges, puis par catégories quand la liste s'allonge
+	var groupes := A_BATIR.map(func(x): return x[1].filter(func(t): return partie.sim.debloque(partie.moi, t)))
+	var tout := []
+	for g in groupes:
+		tout.append_array(g)
+	if tout.size() > EN_VRAC:
+		_categories(A_BATIR.map(func(x): return x[0]), cat_batir, func(i): cat_batir = i, groupes.map(func(g): return not g.is_empty()))
+		tout = groupes[cat_batir]
+	for t in tout:
+		_tuile_payante(t, func(): partie.commencer_placement(t))
 	if partie.sim.peut_reparer(partie.moi):
 		var abimes: int = partie.sim.batiments[partie.moi].filter(func(b): return b.fini and b.pv < b.pv_max).size()
 		if abimes > 0:
@@ -590,15 +684,24 @@ func _panneau_batir() -> void:
 func _panneau_former() -> void:
 	_retour()
 	var s := partie.sim
-	_tuile_payante("villageois", func(): _commander("villageois"), func(): return true, true)
 	var camp := s.nombre(partie.moi, "camp", true) > 0
 	var atelier := s.nombre(partie.moi, "atelier", true) > 0
-	for t in LIGNES:
-		if s.debloque(partie.moi, t):
-			if t in Simulation.MARINE and s.nombre(partie.moi, "port", true) == 0:
-				continue
-			var ok := atelier if t in ["monte", "siege", "belier"] else (true if t in Simulation.MARINE else camp)
-			_tuile_payante(t, func(): _commander(t), func(): return ok, true)
+	var forme := func(t: String) -> bool: return t == "villageois" or s.batiments[partie.moi].any(func(b): return b.fini and t in s.stats[partie.moi][b.type].get("forme", []))
+	var groupes := A_FORMER.map(func(x): return x[1].filter(func(t): return s.debloque(partie.moi, t)))
+	# Mer et ciel n'apparaissent qu'avec un port ou un aérodrome
+	for g in [2, 3]:
+		if not groupes[g].any(forme):
+			groupes[g] = []
+	var tout := []
+	for g in groupes:
+		tout.append_array(g)
+	if tout.size() > EN_VRAC:
+		if groupes[cat_former].is_empty():
+			cat_former = 0
+		_categories(A_FORMER.map(func(x): return x[0]), cat_former, func(i): cat_former = i, groupes.map(func(g): return not g.is_empty()))
+		tout = groupes[cat_former]
+	for t in tout:
+		_tuile_payante(t, func(): _commander(t), func(): return forme.call(t) and not s.champion_pris(partie.moi, t), true)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 190
@@ -616,13 +719,13 @@ func _panneau_former() -> void:
 		if s.en_file(partie.moi) == 0 and not (camp and atelier):
 			message(aide.replace("\n", " "))
 
-func _commander(type: String, batiment := 0) -> void:
+func _commander(type: String, batiments := [], nombre := 1) -> void:
 	var s := partie.sim
 	var pauvre := not s.peut_payer(partie.moi, s.cout(partie.moi, type))
 	if pauvre and s.joueurs[partie.moi]["attente"].size() >= Simulation.ATTENTE_MAX:
 		message("La liste d'attente est pleine", Style.ROUGE)
 		return
-	partie.ordre({"t": "former", "type": type, "batiment": batiment, "attendre": true})
+	partie.ordre({"t": "former", "type": type, "batiments": batiments, "nombre": nombre, "attendre": true})
 
 func _maj_attente() -> void:
 	## Bandeau des unités en attente de ressources ; en toucher une l'annule.
@@ -636,20 +739,27 @@ func _maj_attente() -> void:
 	var titre := Style.etiquette("En attente\n(toucher\n= annuler)", 14, Style.GRIS)
 	_ombre(titre)
 	_attente.add_child(titre)
-	for i in l.size():
-		var b := Style.bouton("", func(): partie.ordre({"t": "annuler_attente", "i": i}), Vector2(62, 66))
-		var p := Style.portrait(l[i][0], 50, partie.monde.couleur(partie.moi), partie.sim.joueurs[partie.moi]["age"])
+	# Une case par type, avec le nombre : la liste peut compter jusqu'à quarante unités
+	var types := []
+	for x in l:
+		if not x[0] in types:
+			types.append(x[0])
+	for t in types:
+		var rangs := range(l.size()).filter(func(k): return l[k][0] == t)
+		var b := Style.bouton("", func(): partie.ordre({"t": "annuler_attente", "i": rangs[-1]}), Vector2(66, 66))
+		var p := Style.portrait(t, 50, partie.monde.couleur(partie.moi), partie.sim.joueurs[partie.moi]["age"])
 		p.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 5)
 		b.add_child(p)
-		var x := Style.icone("i_fermer", 20)
-		x.position = Vector2(40, 2)
-		b.add_child(x)
+		var n := Style.etiquette("x%d" % rangs.size(), 19, Style.OCRE, Style.titre)
+		_ombre(n)
+		n.position = Vector2(34, 38)
+		b.add_child(n)
 		_attente.add_child(b)
 
 func _flotter(titre: String) -> VBoxContainer:
 	var m := Style.marges()
 	_flottant = PanelContainer.new()
-	_flottant.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.OCRE, 2, 10, 14))
+	_flottant.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 14))
 	add_child(_flottant)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 8)
@@ -663,7 +773,7 @@ func _panneau_evoluer() -> void:
 	var e: Dictionary = s.joueurs[partie.moi]
 	if e["age"] >= s.age_max(partie.moi):
 		var w := _flotter(Donnees.ages[e["age"]]["nom"])
-		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !" if e["age"] == 9 else "Cette mission se joue sans aller plus loin.", 20))
+		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !" if e["age"] == 9 and s.planete == "" else "C'est le dernier âge ici : détruis les foyers adverses." if s.planete != "" else "Cette mission se joue sans aller plus loin.", 20))
 		return
 	var a: Dictionary = Donnees.ages[e["age"] + 1]
 	var v := _flotter(a["nom"])
@@ -709,11 +819,11 @@ func _panneau_evoluer() -> void:
 	for t in LIGNES:
 		neufs.append(t)
 	var hn := HBoxContainer.new()
-	hn.add_theme_constant_override("separation", 14)
+	hn.add_theme_constant_override("separation", 8)
 	for t in neufs:
-		if Donnees.unites.has(t) and Donnees.unites[t]["formes"][0]["age"] > e["age"] + 1:
+		if Donnees.unites.has(t) and (Donnees.unites[t]["formes"][0]["age"] > e["age"] + 1 or Donnees.unites[t].get("civ", e["civ"]) != e["civ"] or (Simulation.milieu(t) == 1 and not s.port_possible())):
 			continue
-		hn.add_child(Style.portrait(t, 74, partie.monde.couleur(partie.moi), e["age"] + 1))
+		hn.add_child(Style.portrait(t, 74 if neufs.size() < 14 else 58, partie.monde.couleur(partie.moi), e["age"] + 1))
 	v.add_child(Style.etiquette("Tes unités deviennent :", 18, Style.GRIS))
 	v.add_child(hn)
 	_centrer_flottant.call_deferred()
@@ -815,10 +925,10 @@ func _panneau_repartition() -> void:
 
 var _donne := -1
 func _panneau_echange() -> void:
-	var v := _flotter("Marché : 100 contre 55")
+	var v := _flotter("Marché : 100 contre %d" % (55 + partie.sim.stats[partie.moi]["special"]["echange"]))
 	var s := partie.sim
 	for sens in 2:
-		v.add_child(Style.etiquette("Je donne 100 :" if sens == 0 else "Je reçois 55 :", 18, Style.GRIS))
+		v.add_child(Style.etiquette("Je donne 100 :" if sens == 0 else "Je reçois :", 18, Style.GRIS))
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)
 		v.add_child(h)
@@ -835,7 +945,7 @@ func _panneau_echange() -> void:
 			if sens == 0:
 				b.disabled = s.joueurs[partie.moi]["stock"][i] < 100
 				if _donne == i:
-					b.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.OCRE, 3))
+					b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
 			else:
 				b.disabled = _donne < 0 or _donne == i or s.joueurs[partie.moi]["stock"][_donne] < 100
 			h.add_child(b)
@@ -846,7 +956,8 @@ func _poids(i: int, d: int) -> void:
 	p[i] = clampi(p[i] + d, 0, 10)
 	if p.max() == 0:
 		return
-	partie.sim.joueurs[partie.moi]["poids"] = p  # affichage immédiat
+	if partie.reseau == null:
+		partie.sim.joueurs[partie.moi]["poids"] = p  # affichage immédiat
 	partie.ordre({"t": "repartition", "poids": p})
 	rafraichir()
 
@@ -857,10 +968,13 @@ func _panneau_selection(sel: Array) -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 340
+	var serre: bool = e.genre == Entite.BATIMENT and e.joueur == partie.moi and e.fini and s.carac(e).get("forme", []).size() > 1
+	if serre:
+		v.custom_minimum_size.x = 200
 	if not partie.choix_militaires().is_empty():
 		_panneau_armee()
 		return
-	if sel.size() > 1:
+	if sel.size() > 1 and partie.batiments_choisis().size() != sel.size():
 		var types := {}
 		for i in sel:
 			types[s.ents[i].type] = types.get(s.ents[i].type, 0) + 1
@@ -872,14 +986,14 @@ func _panneau_selection(sel: Array) -> void:
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
 		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), s.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
-		v.add_child(Style.etiquette(fiche["nom"], 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
+		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else fiche["nom"], 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
 		else:
 			v.add_child(_fiche(e))
 			if not e.fini:
 				v.add_child(Style.etiquette("En construction", 18, Style.GRIS))
-			else:
+			elif not serre:
 				var r := Style.etiquette(fiche["role"], 14, Style.GRIS)
 				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				v.add_child(r)
@@ -894,18 +1008,45 @@ func _panneau_selection(sel: Array) -> void:
 			_tuile("Construire", Style.icone("i_batir", 56), func():
 				onglet = "batir"
 				partie.selectionner([]))
+			if s.nombre(partie.moi, "transport") > 0:
+				_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(sel), 120)
 		return
+	var bats := partie.batiments_choisis()
 	if e.fini:
+		var pareils := partie.tous_les(e.type)
+		if s.carac(e).has("forme") and pareils.size() > 1:
+			var tb := _tuile("Tous (%d)" % pareils.size() if bats.size() < pareils.size() else "%d choisis" % bats.size(), Style.portrait(e.type, 56, partie.monde.couleur(partie.moi), s.joueurs[partie.moi]["age"]), func(): partie.selectionner(pareils if bats.size() < pareils.size() else [e.id]), 116)
+			if bats.size() > 1:
+				tb.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+		if s.carac(e).has("forme"):
+			_tuile("Par toucher", Style.etiquette("x%d" % par, 34, Style.OCRE, Style.titre), func():
+				par = {1: 5, 5: 10, 10: 1}[par]
+				rafraichir(), 104)
 		for t in s.stats[partie.moi][e.type].get("forme", []):
 			if s.debloque(partie.moi, t):
-				_tuile_payante(t, func(): _commander(t, e.id), func(): return true, true)
-		if not e.file.is_empty():
-			var q: int = 100 * e.file_t / s.stats[partie.moi][e.file[0]]["temps"]
+				_tuile_payante(t, func(): _commander(t, bats, par), func(): return not s.champion_pris(partie.moi, t), true)
+		if bats.size() > 1:
+			var total := 0
+			var pleine: Entite = e
+			for i in bats:
+				total += s.ents[i].file.size()
+				if s.ents[i].file.size() > pleine.file.size():
+					pleine = s.ents[i]
+			if total > 0:
+				_tuile("En file : %d" % total, Style.icone("i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": pleine.id}), 126)
+		elif not e.file.is_empty():
+			var q: int = 100 * e.file_t / s.duree(partie.moi, e.file[0])
 			var bloque: bool = q >= 100
-			_tuile("Plus de place" if bloque else "%d %%  (%d)" % [q, e.file.size()], Style.icone("i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": e.id}), 132)
+			var rech: bool = e.file[0].begins_with("@")
+			_tuile("Plus de place" if bloque else "%d %%  (%d)" % [q, e.file.size()], Style.icone(Donnees.technologies[e.file[0].substr(1)]["icone"] if rech else "i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": e.id}), 132)
+		if Donnees.technologies.values().any(func(d): return d["batiment"] == e.type):
+			var nb := s.techs_de(partie.moi, e.type).size()
+			var ba := _tuile("Améliorer (%d)" % nb, Style.icone("i_evoluer", 54), func(): _basculer("ameliorer"), 126)
+			if nb > 0:
+				ba.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
 		if e.type == "marche":
 			_tuile("Échanger", Style.icone("i_echange", 52), func(): _basculer("echange"))
-		if e.type in ["camp", "atelier", "chateau", "port"]:
+		if e.type in ["camp", "atelier", "chateau", "port", "eglise", "aerodrome"]:
 			_tuile("Touche la carte" if ralliement else "Ralliement", Style.icone("i_drapeau", 52), func():
 				ralliement = true
 				message("Touche l'endroit où envoyer les nouveaux guerriers")
@@ -914,7 +1055,7 @@ func _panneau_selection(sel: Array) -> void:
 			_tuile("Réparer", Style.icone("i_batir", 52), func(): partie.ordre({"t": "batir", "cible": e.id}))
 	if s.carac(e).has("abri") and s.abrites(e) > 0:
 		_tuile("Sortir (%d/%d)" % [s.abrites(e), s.carac(e)["abri"]], Style.icone("i_ouvrier", 52), func(): partie.ordre({"t": "sortir", "cible": e.id}))
-	if e.type != "foyer":
+	if e.type != "foyer" and bats.size() < 2:
 		_tuile("Détruire", Style.icone("i_supprimer", 52), func(): _confirmer("Détruire ce bâtiment ?", "Détruire", func(): partie.ordre({"t": "detruire", "cible": e.id})))
 
 func _fiche(e: Entite) -> Control:
@@ -937,6 +1078,8 @@ func _fiche(e: Entite) -> Control:
 	if c.has("vitesse"):
 		l.append(["Vitesse", "%.1f cases/s" % (c["vitesse"] / 100.0)])
 	l.append(["Vision", "%d cases" % c["vision"]])
+	if e.type == "transport":
+		l.append(["À bord", "%d / %d" % [s.abrites(e), c["places"]]])
 	if e.type in ["villageois", "peche"]:
 		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"], "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
 	for x in l:
@@ -948,11 +1091,11 @@ func _fiche(e: Entite) -> Control:
 	return g
 
 static func bonus(c: Dictionary) -> String:
-	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths"}
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports"}
 	var r := []
 	for k in c.get("bonus", {}):
 		if c["bonus"][k] > 100:
-			r.append("+%d %% contre %s" % [c["bonus"][k] - 100, noms[k]])
+			r.append("+%d %% contre %s" % [c["bonus"][k] - 100, noms.get(k, k)])
 	return ", ".join(r)
 
 func _panneau_armee() -> void:
@@ -977,8 +1120,8 @@ func _panneau_armee() -> void:
 		if pris.is_empty():
 			b.modulate.a = 0.55
 		else:
-			b.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.OCRE, 3))
-			b.add_theme_stylebox_override("hover", Style.boite(Color("55452c"), Style.OCRE, 3))
+			b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+			b.add_theme_stylebox_override("hover", Style.boite(Style.CHOISI, Style.OCRE, 2))
 	if choix.size() == 1:
 		var e: Entite = s.ents[choix[0]]
 		var v := VBoxContainer.new()
@@ -994,8 +1137,18 @@ func _panneau_armee() -> void:
 		message("L'armée s'arrêtera pour se battre en chemin" if combat else "L'armée ira droit au but, puis se battra")
 		rafraichir(), 116)
 	if combat:
-		bc.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.ROUGE, 3))
+		bc.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
 	_tuile("Repli", Style.icone("i_repli", 54), _repli)
+	var pleins := choix.filter(func(i): return s.ents[i].type == "transport" and s.abrites(s.ents[i]) > 0)
+	if not pleins.is_empty():
+		var bd := _tuile("Touche la rive" if debarquement else "Débarquer", Style.icone("i_drapeau", 54), func():
+			debarquement = not debarquement
+			message("Touche la terre où débarquer")
+			rafraichir(), 126)
+		if debarquement:
+			bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and s.nombre(j, "transport") > 0:
+		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.choix_militaires()), 120)
 
 func _repli() -> void:
 	for b in partie.sim.batiments[partie.moi]:
@@ -1009,14 +1162,14 @@ func _repli() -> void:
 func _fenetre(titre: String, coul := Style.OCRE) -> VBoxContainer:
 	fermer_fenetre()
 	_modale = ColorRect.new()
-	_modale.color = Color(0.08, 0.05, 0.04, 0.6)
+	_modale.color = Color(0.02, 0.04, 0.06, 0.62)
 	_modale.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	add_child(_modale)
 	var c := CenterContainer.new()
 	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	_modale.add_child(c)
 	var p := PanelContainer.new()
-	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 3, 20, 28))
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 24, 28))
 	c.add_child(p)
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -1038,39 +1191,27 @@ func menu_pause(oui: bool) -> void:
 	fermer_fenetre()
 	if not oui:
 		return
-	var v := _fenetre("Pause")
+	var amis := partie.reseau != null
+	var v := _fenetre("La partie continue" if amis else "Pause")
 	v.add_child(Style.bouton("Reprendre", func(): menu_pause(false), Vector2(0, 76), true))
-	v.add_child(Style.bouton("Son : oui" if Son.actif else "Son : non", func():
-		Son.actif = not Son.actif
-		Son.ambiance(Son.actif)
-		Son.enregistrer_reglages()
-		menu_pause(true)))
-	v.add_child(Style.bouton("Répliques : oui" if Son.repliques else "Répliques : non", func():
-		Son.repliques = not Son.repliques
-		Son.enregistrer_reglages()
-		menu_pause(true)))
-	var ligne := HBoxContainer.new()
-	ligne.add_theme_constant_override("separation", 10)
-	var bm := Style.bouton("Musique : oui" if Son.musique_active else "Musique : non", func():
-		Son.musique_active = not Son.musique_active
-		Son.enregistrer_reglages()
-		menu_pause(true))
-	var bt := Style.bouton("Troupes : denses" if Monde.troupes else "Troupes : légères", func():
-		Monde.troupes = not Monde.troupes
-		Son.enregistrer_reglages()
-		for x in partie.monde.vues.values():
-			x["nom"] = "" if x.has("troupe") else x["nom"]
-		menu_pause(true))
-	for b in [bm, bt]:
-		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		ligne.add_child(b)
-	v.add_child(ligne)
+	v.add_child(Style.bouton("Réglages", reglages))
+	if amis:
+		v.add_child(Style.bouton("Quitter la partie", func(): _confirmer("Laisser un bot jouer à ta place ?", "Quitter", func(): partie.quitter.emit())))
+		return
 	v.add_child(Style.bouton("Sauvegarder et quitter", func():
 		partie.sauvegarder()
 		partie.quitter.emit()))
 	v.add_child(Style.bouton("Abandonner la partie", func(): _confirmer("Abandonner la partie ?", "Abandonner", func():
 		partie.pause = false
 		partie.ordre({"t": "abandonner"}))))
+
+func reglages() -> void:
+	partie.pause = true
+	var v := _fenetre("Réglages")
+	v.add_child(Reglages.panneau(func():
+		for x in partie.monde.vues.values():
+			x["nom"] = "" if x.has("troupe") else x["nom"]))
+	v.add_child(Style.bouton("Terminé", func(): menu_pause(true), Vector2(0, 66), true))
 
 func _confirmer(question: String, oui: String, action: Callable) -> void:
 	partie.pause = true
@@ -1100,7 +1241,15 @@ func fin(victoire: bool) -> void:
 		for k in ["recolte", "formes", "tues", "perdus"]:
 			g.add_child(Style.etiquette(str(e["bilan"][k]), 21))
 	v.add_child(g)
-	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), true))
+	if s.planete != "":
+		var mo := Conquete.fiche(s.planete)
+		if victoire:
+			v.add_child(Style.etiquette("%s est à toi. Pour toujours : %s" % [mo["nom"], mo["gain"]], 22, Style.OCRE))
+		v.add_child(Style.bouton("Retour au système solaire", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
+	elif victoire and partie.reseau == null and s.joueurs[partie.moi]["compte"] == 1:
+		v.add_child(Style.etiquette("Ta fusée a décollé. Le système solaire t'attend !", 22, Style.OCRE))
+		v.add_child(Style.bouton("Cap sur la Lune", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
+	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), s.planete == ""))
 
 func _fin_mission(victoire: bool) -> void:
 	var s := partie.sim

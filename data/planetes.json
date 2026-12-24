@@ -1,0 +1,202 @@
+{
+ "planetes": [
+  {
+   "id": "lune",
+   "nom": "Lune",
+   "texte": "La Cendre a planté son drapeau avant le nôtre. La gravité y est faible : tout le monde court plus vite.",
+   "taille": 48,
+   "relief": "terres",
+   "age": 8,
+   "niveau": 2,
+   "nombre": 1,
+   "sol": "#9a9a9e",
+   "sec": 100,
+   "eau": "#3a3f4a",
+   "effets": {
+    "unite.vitesse": 15
+   },
+   "regle": "Unités : +15 % de vitesse",
+   "bonus": {
+    "construction": 20
+   },
+   "gain": "Construction : +20 %",
+   "orbite": 3,
+   "couleur": "#c9c9cf",
+   "rayon": 20
+  },
+  {
+   "id": "mars",
+   "nom": "Mars",
+   "texte": "Poussière rouge et vieux glaciers. Le métal affleure, le bois n'existe pas : on taille le cristal.",
+   "taille": 64,
+   "relief": "terres",
+   "age": 8,
+   "niveau": 3,
+   "nombre": 1,
+   "sol": "#c2613a",
+   "sec": 88,
+   "eau": "#5a3a34",
+   "effets": {
+    "recolte.metal": 30,
+    "recolte.nourriture": -15
+   },
+   "regle": "Métal : +30 %, nourriture : −15 %",
+   "bonus": {
+    "recolte.metal": 10
+   },
+   "gain": "Récolte de métal : +10 %",
+   "orbite": 4,
+   "couleur": "#d06a3c",
+   "rayon": 26
+  },
+  {
+   "id": "venus",
+   "nom": "Vénus",
+   "texte": "Une fournaise couverte de lacs de lave. Rien n'y résiste longtemps, surtout pas les murs.",
+   "taille": 64,
+   "relief": "lac",
+   "age": 8,
+   "niveau": 3,
+   "nombre": 2,
+   "sol": "#c79a4a",
+   "sec": 85,
+   "eau": "#e0561c",
+   "effets": {
+    "batiment.pv": -25,
+    "recolte.energie": 40
+   },
+   "regle": "Bâtiments : −25 % de vie, énergie : +40 %",
+   "bonus": {
+    "recolte.energie": 15
+   },
+   "gain": "Récolte d'énergie : +15 %",
+   "orbite": 2,
+   "couleur": "#e6bd72",
+   "rayon": 30
+  },
+  {
+   "id": "mercure",
+   "nom": "Mercure",
+   "texte": "Un monde brûlé, étroit, où l'or coule presque à ciel ouvert.",
+   "taille": 48,
+   "relief": "terres",
+   "age": 9,
+   "niveau": 4,
+   "nombre": 1,
+   "sol": "#8f7f70",
+   "sec": 95,
+   "eau": "#4a4038",
+   "effets": {
+    "recolte.or": 50,
+    "unite.pv": -10
+   },
+   "regle": "Or : +50 %, unités : −10 % de vie",
+   "bonus": {
+    "recolte.or": 15
+   },
+   "gain": "Récolte d'or : +15 %",
+   "orbite": 1,
+   "couleur": "#a8988a",
+   "rayon": 18
+  },
+  {
+   "id": "ceres",
+   "nom": "Cérès",
+   "texte": "Le port franc de la ceinture d'astéroïdes. Trois clans s'y disputent chaque rocher.",
+   "taille": 84,
+   "relief": "terres",
+   "age": 8,
+   "niveau": 3,
+   "nombre": 3,
+   "sol": "#77787c",
+   "sec": 100,
+   "eau": "#2c3038",
+   "effets": {
+    "recolte.pierre": 40,
+    "unite.vitesse": 20
+   },
+   "regle": "Pierre : +40 %, vitesse : +20 %",
+   "bonus": {
+    "unite.vitesse": 5
+   },
+   "gain": "Unités : +5 % de vitesse",
+   "orbite": 5,
+   "couleur": "#8d8f96",
+   "rayon": 16
+  },
+  {
+   "id": "europe",
+   "nom": "Europe",
+   "texte": "Sous la glace, un océan. Des îles de banquise, et une flotte ennemie qui t'attend.",
+   "taille": 64,
+   "relief": "iles",
+   "age": 8,
+   "niveau": 4,
+   "nombre": 1,
+   "sol": "#cfe2ec",
+   "sec": 96,
+   "eau": "#1f5f86",
+   "effets": {
+    "marine.vitesse": 15
+   },
+   "regle": "Navires : +15 % de vitesse. Des îles : prévois des transports",
+   "bonus": {
+    "marine.pv": 15
+   },
+   "gain": "Navires : +15 % de vie",
+   "orbite": 6,
+   "couleur": "#d9e8f0",
+   "rayon": 22
+  },
+  {
+   "id": "titan",
+   "nom": "Titan",
+   "texte": "Des mers de méthane sous un ciel orange. L'énergie s'y ramasse à la pelle.",
+   "taille": 84,
+   "relief": "baies",
+   "age": 9,
+   "niveau": 4,
+   "nombre": 2,
+   "sol": "#b88a3c",
+   "sec": 90,
+   "eau": "#6e4a1c",
+   "effets": {
+    "recolte.energie": 60,
+    "aviation.vitesse": -20
+   },
+   "regle": "Énergie : +60 %, aviation : −20 % de vitesse",
+   "bonus": {
+    "aviation.pv": 15
+   },
+   "gain": "Aviation : +15 % de vie",
+   "orbite": 7,
+   "couleur": "#e0a84a",
+   "rayon": 28
+  },
+  {
+   "id": "pluton",
+   "nom": "Pluton",
+   "texte": "Le dernier refuge de la Cendre. Cinq armées, un ciel noir, et la Flamme à porter jusqu'au bout.",
+   "taille": 104,
+   "relief": "terres",
+   "age": 9,
+   "niveau": 5,
+   "nombre": 5,
+   "sol": "#b9a9b8",
+   "sec": 95,
+   "eau": "#3a3550",
+   "effets": {
+    "militaire.temps": -20
+   },
+   "regle": "Guerriers formés 20 % plus vite",
+   "bonus": {
+    "militaire.attaque": 10,
+    "militaire.pv": 10
+   },
+   "gain": "Guerriers : +10 % d'attaque et de vie",
+   "orbite": 8,
+   "couleur": "#cdb9c9",
+   "rayon": 18
+  }
+ ]
+}

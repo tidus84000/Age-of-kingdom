@@ -1,50 +1,128 @@
 {
-  "europe": {
-    "nom": "Europe", "devise": "Les bâtisseurs", "couleur": "#3f7fe0",
-    "forces": ["Bâtiments : +20 % de vie, +15 % d'attaque", "Construction : +25 %"],
-    "faiblesses": ["Guerriers formés 3 % moins vite"],
-    "effets": {"batiment.pv": 20, "batiment.attaque": 15, "construction": 25, "militaire.temps": 3},
-    "avenir": "Châteaux forts, imprimerie, puis une agence spatiale commune.",
-    "fiction": "Des cités-forteresses reliées par des rails magnétiques."
+ "europe": {
+  "nom": "Europe",
+  "devise": "Les bâtisseurs",
+  "couleur": "#3f7fe0",
+  "forces": [
+   "Bâtiments : +20 % de vie, +15 % d'attaque",
+   "Construction : +25 %"
+  ],
+  "faiblesses": [
+   "Guerriers formés 3 % moins vite"
+  ],
+  "effets": {
+   "batiment.pv": 20,
+   "batiment.attaque": 15,
+   "construction": 25,
+   "militaire.temps": 3
   },
-  "etats_unis": {
-    "nom": "États-Unis", "devise": "Les pionniers", "couleur": "#e8edf2",
-    "forces": ["Toutes les unités : +6 % de vitesse", "Dépôts et camps : −15 % de coût"],
-    "faiblesses": ["Bâtiments : −12 % de vie"],
-    "effets": {"unite.vitesse": 6, "depot.cout": -15, "camp.cout": -15, "batiment.pv": -12},
-    "avenir": "Chaîne de montage, aviation, premiers pas sur la Lune.",
-    "fiction": "Des bases orbitales privées déployables en pleine bataille."
+  "avenir": "Châteaux forts, imprimerie, puis une agence spatiale commune.",
+  "fiction": "Des cités-forteresses reliées par des rails magnétiques."
+ },
+ "etats_unis": {
+  "nom": "États-Unis",
+  "devise": "Les pionniers",
+  "couleur": "#e8edf2",
+  "forces": [
+   "Toutes les unités : +6 % de vitesse",
+   "Dépôts et camps : −15 % de coût"
+  ],
+  "faiblesses": [
+   "Bâtiments : −12 % de vie"
+  ],
+  "effets": {
+   "unite.vitesse": 6,
+   "depot.cout": -15,
+   "camp.cout": -15,
+   "batiment.pv": -12
   },
-  "russie": {
-    "nom": "Russie", "devise": "Les endurants", "couleur": "#d8483e",
-    "forces": ["Guerriers : +6 % de vie", "Récolte du bois : +8 %"],
-    "faiblesses": ["Guerriers : −8 % de vitesse"],
-    "effets": {"militaire.pv": 6, "recolte.bois": 8, "militaire.vitesse": -8},
-    "avenir": "Artillerie, blindés, premier satellite et premier humain dans l'espace.",
-    "fiction": "Des colosses marcheurs taillés pour le grand froid."
+  "avenir": "Chaîne de montage, aviation, premiers pas sur la Lune.",
+  "fiction": "Des bases orbitales privées déployables en pleine bataille."
+ },
+ "russie": {
+  "nom": "Russie",
+  "devise": "Les endurants",
+  "couleur": "#d8483e",
+  "forces": [
+   "Guerriers : +6 % de vie",
+   "Récolte du bois : +8 %"
+  ],
+  "faiblesses": [
+   "Guerriers : −8 % de vitesse"
+  ],
+  "effets": {
+   "militaire.pv": 6,
+   "recolte.bois": 8,
+   "militaire.vitesse": -8
   },
-  "chine": {
-    "nom": "Chine", "devise": "Le grand nombre", "couleur": "#f0b429",
-    "forces": ["Villageois : 20 % plus rapides à former, −10 % de coût", "Huttes : +1 place"],
-    "faiblesses": ["Guerriers : −3 % d'attaque"],
-    "effets": {"villageois.temps": -20, "villageois.cout": -10, "hutte.population": 1, "militaire.attaque": -3},
-    "avenir": "Poudre, Grande Muraille, sa propre station spatiale.",
-    "fiction": "Des essaims de dragons-drones."
+  "avenir": "Artillerie, blindés, premier satellite et premier humain dans l'espace.",
+  "fiction": "Des colosses marcheurs taillés pour le grand froid."
+ },
+ "chine": {
+  "nom": "Chine",
+  "devise": "Le grand nombre",
+  "couleur": "#f0b429",
+  "forces": [
+   "Villageois : 20 % plus rapides à former, −10 % de coût",
+   "Huttes : +1 place"
+  ],
+  "faiblesses": [
+   "Guerriers : −3 % d'attaque"
+  ],
+  "effets": {
+   "villageois.temps": -20,
+   "villageois.cout": -10,
+   "hutte.population": 1,
+   "militaire.attaque": -3
   },
-  "inde": {
-    "nom": "Inde", "devise": "Les terres fertiles", "couleur": "#f08a35",
-    "forces": ["Récolte de nourriture : +8 %", "Champs : −25 % de coût"],
-    "faiblesses": ["Récolte de la pierre : −10 %"],
-    "effets": {"recolte.nourriture": 8, "champ.cout": -25, "recolte.pierre": -10},
-    "avenir": "Acier réputé, éléphants de guerre, missions lunaires à petit budget.",
-    "fiction": "Des palais volants inspirés des vimanas légendaires."
-  },
-  "japon": {
-    "nom": "Japon", "devise": "Les artisans", "couleur": "#c06be0",
-    "forces": ["Guerriers : +10 % d'attaque", "Tours : −20 % de coût"],
-    "faiblesses": ["Récolte du bois : −5 %"],
-    "effets": {"militaire.attaque": 10, "tour.cout": -20, "recolte.bois": -5},
-    "avenir": "Forge de précision, robotique, sondes vers les astéroïdes.",
-    "fiction": "Des armures robotisées géantes pilotées par un guerrier."
+  "avenir": "Poudre, Grande Muraille, sa propre station spatiale.",
+  "fiction": "Des essaims de dragons-drones.",
+  "lieux": {
+   "eglise": "Pagode"
   }
+ },
+ "inde": {
+  "nom": "Inde",
+  "devise": "Les terres fertiles",
+  "couleur": "#f08a35",
+  "forces": [
+   "Récolte de nourriture : +8 %",
+   "Champs : −25 % de coût"
+  ],
+  "faiblesses": [
+   "Récolte de la pierre : −10 %"
+  ],
+  "effets": {
+   "recolte.nourriture": 8,
+   "champ.cout": -25,
+   "recolte.pierre": -10
+  },
+  "avenir": "Acier réputé, éléphants de guerre, missions lunaires à petit budget.",
+  "fiction": "Des palais volants inspirés des vimanas légendaires.",
+  "lieux": {
+   "eglise": "Temple"
+  }
+ },
+ "japon": {
+  "nom": "Japon",
+  "devise": "Les artisans",
+  "couleur": "#c06be0",
+  "forces": [
+   "Guerriers : +10 % d'attaque",
+   "Tours : −20 % de coût"
+  ],
+  "faiblesses": [
+   "Récolte du bois : −5 %"
+  ],
+  "effets": {
+   "militaire.attaque": 10,
+   "tour.cout": -20,
+   "recolte.bois": -5
+  },
+  "avenir": "Forge de précision, robotique, sondes vers les astéroïdes.",
+  "fiction": "Des armures robotisées géantes pilotées par un guerrier.",
+  "lieux": {
+   "eglise": "Sanctuaire"
+  }
+ }
 }

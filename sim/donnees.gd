@@ -9,6 +9,10 @@ static var batiments: Dictionary = _lire("batiments")
 static var ages: Array = _lire("ages")["ages"]
 static var civilisations: Dictionary = _lire("civilisations")
 static var campagne: Dictionary = _lire("campagne")
+static var technologies: Dictionary = _lire("technologies")
+static var planetes: Array = _lire("planetes")["planetes"]
+
+const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange"]
 
 static func _lire(nom: String) -> Dictionary:
 	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)
@@ -28,18 +32,24 @@ static func _entiers(v):
 			v[i] = _entiers(v[i])
 	return v
 
-## Caractéristiques finales d'un joueur : base + âge + civilisation + voies choisies.
-static func calculer(civ: String, voies: Array, age: int) -> Dictionary:
+## Caractéristiques finales d'un joueur : base + âge + civilisation + voies + améliorations + règles du monde.
+static func calculer(civ: String, voies: Array, age: int, techs := [], extra := []) -> Dictionary:
 	var effets := {}
 	var sources: Array = [civilisations[civ]["effets"]]
 	for i in voies.size():
 		if voies[i] != "":
 			sources.append(ages[i + 1]["voies"][voies[i]]["effets"])
+	for t in techs:
+		sources.append(technologies[t]["effets"])
+	sources.append_array(extra)
 	for source in sources:
 		for k in source:
 			effets[k] = effets.get(k, 0) + source[k]
 	var puissance: int = lire_puissance()[age]
 	var res := {"recolte": [], "construction": 100 + effets.get("construction", 0) + age * 8}
+	res["special"] = {}
+	for x in SPECIAUX:
+		res["special"][x] = effets.get(x, 0)
 	for r in ressources["ordre"]:
 		res["recolte"].append(100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0) + age * 5)
 	for t in unites:
@@ -53,8 +63,14 @@ static func calculer(civ: String, voies: Array, age: int) -> Dictionary:
 		for k in forme:
 			if k != "age":
 				u[k] = forme[k]
+		if u.has("civ") and u["civ"] != civ:
+			u["age"] = 99  # réservée à une autre civilisation
 		u["pv"] = u["pv"] * puissance / 100
 		var familles := ["unite", t]
+		if u.get("famille", "") != "":
+			familles.append(u["famille"])
+		if u.get("unique", false):
+			familles.append("unique")
 		if u.get("militaire", false):
 			familles.append("militaire")
 			u["attaque"] = u["attaque"] * puissance
@@ -67,6 +83,8 @@ static func calculer(civ: String, voies: Array, age: int) -> Dictionary:
 		for n in b["noms"]:
 			if n[0] <= age or not b.has("nom"):
 				b["nom"] = n[1]
+		if civilisations[civ].get("lieux", {}).has(t):
+			b["nom"] = civilisations[civ]["lieux"][t]
 		for x in b.get("cout_ages", []):
 			if x[0] <= age:
 				b["cout"] = x[1].duplicate()
@@ -86,7 +104,12 @@ static func lire_puissance() -> Array:
 	return _puissance
 
 static func _appliquer(d: Dictionary, familles: Array, effets: Dictionary) -> void:
-	for champ in ["pv", "attaque", "vitesse", "temps"]:
+	for champ in ["armure", "vision", "charge"]:
+		for f in familles:
+			if effets.has(f + "." + champ) and (d.has(champ) or champ == "armure"):
+				d[champ] = d.get(champ, 0) + effets[f + "." + champ]
+	d["armure"] = mini(d.get("armure", 0), 78)
+	for champ in ["pv", "attaque", "vitesse", "temps", "portee"]:
 		var p := 100
 		for f in familles:
 			p += effets.get(f + "." + champ, 0)

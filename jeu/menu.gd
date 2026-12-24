@@ -5,12 +5,17 @@ extends Control
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
 signal mission(id: int)
+signal planete(id: String, civ: String)
 
 const NIVEAUX := ["", "Débutant", "Facile", "Normal", "Difficile", "Expert"]
 const TAILLES := ["petite", "moyenne", "grande", "immense"]
-const RELIEFS := ["Grand lac", "Baies", "Terres", "Au hasard"]
+const RELIEFS := ["Grand lac", "Baies", "Terres", "Îles", "Au hasard"]
+const CARTES := ["lac", "baies", "terres", "iles", "lac"]
 
 var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0}
+var reseau: Reseau
+var pseudo := ""
+var _raison := ""
 var _page: Control
 var _nom_page := ""
 var _fond: Texture2D = load("res://assets/menu.webp")
@@ -24,7 +29,11 @@ func _ready() -> void:
 			choix[k] = c.get_value("choix", k, choix[k])
 	if not Donnees.civilisations.has(choix["civ"]):
 		choix["civ"] = "europe"
+	pseudo = c.get_value("choix", "pseudo", "")
 	Campagne.charger()
+	Conquete.charger()
+	reseau.salon_change.connect(func(): if _nom_page == "Salon": salon())
+	reseau.trouve_change.connect(func(): if _nom_page == "Amis": amis())
 	resized.connect(queue_redraw)
 	accueil()
 
@@ -44,11 +53,12 @@ func _draw() -> void:
 	var k := maxf(size.x / t.x, size.y / t.y)
 	draw_texture_rect(_fond, Rect2((size - t * k) / 2, t * k), false)
 	if _nom_page != "Accueil":
-		draw_rect(Rect2(Vector2.ZERO, size), Color(0.05, 0.04, 0.03, 0.62))
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.03, 0.05, 0.07, 0.62))
 	else:
-		var n := Color(0.05, 0.04, 0.03, 0.72)
-		var v := Color(0.05, 0.04, 0.03, 0.0)
-		draw_polygon([Vector2.ZERO, Vector2(size.x * 0.5, 0), Vector2(size.x * 0.5, size.y), Vector2(0, size.y)], [n, v, v, n])
+		var n := Color(0.03, 0.05, 0.07, 0.80)
+		var v := Color(0.03, 0.05, 0.07, 0.05)
+		draw_polygon([Vector2.ZERO, Vector2(size.x, 0), Vector2(size.x, size.y * 0.4), Vector2(0, size.y * 0.4)], [n, v, v, v])
+		draw_polygon([Vector2(0, size.y * 0.4), Vector2(size.x, size.y * 0.4), size, Vector2(0, size.y)], [v, v, n, n])
 
 func _nouvelle_page(nom: String) -> MarginContainer:
 	if _page:
@@ -69,26 +79,387 @@ func _nouvelle_page(nom: String) -> MarginContainer:
 
 func accueil() -> void:
 	Son.se_taire()
+	reseau.fermer()
 	var m := _nouvelle_page("Accueil")
 	var v := VBoxContainer.new()
-	v.alignment = BoxContainer.ALIGNMENT_CENTER
-	v.size_flags_horizontal = SIZE_SHRINK_BEGIN
-	v.add_theme_constant_override("separation", 10)
+	v.add_theme_constant_override("separation", 12)
 	m.add_child(v)
-	var t := Style.etiquette("Age of\nKingdom", 84, Style.CREME, Style.titre)
-	t.add_theme_constant_override("line_spacing", -22)
+	# Bandeau : nom du jeu à gauche, réglages à droite
+	var haut := HBoxContainer.new()
+	haut.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(haut)
+	var t := Style.etiquette("Age of Kingdom", 62, Style.CREME, Style.logo)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	t.add_theme_constant_override("shadow_offset_y", 4)
-	v.add_child(t)
-	v.add_child(Style.etiquette("De la pierre aux étoiles", 25, Style.OCRE))
+	var tv := VBoxContainer.new()
+	tv.add_theme_constant_override("separation", -10)
+	tv.size_flags_horizontal = SIZE_EXPAND_FILL
+	tv.add_child(t)
+	tv.add_child(Style.etiquette("De la pierre aux étoiles", 25, Style.OCRE))
+	haut.add_child(tv)
+	var br := Style.bouton("Réglages", reglages, Vector2(170, 66))
+	br.size_flags_vertical = SIZE_SHRINK_BEGIN
+	haut.add_child(br)
+	# Grande carte pour reprendre, puis une carte par mode
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	v.add_child(h)
 	var suite := FileAccess.file_exists("user://partie.sav")
-	if suite:
-		v.add_child(Style.bouton("Continuer la partie", func(): continuer.emit(), Vector2(430, 80), true))
 	var faites := Campagne.etoiles.filter(func(x): return x > 0).size()
-	v.add_child(Style.bouton("Campagne" if faites == 0 else "Campagne  (%d/10)" % faites, func(): campagne(Campagne.prochaine()), Vector2(430, 80), not suite))
-	v.add_child(Style.bouton("Partie libre", preparation, Vector2(430, 72)))
-	v.add_child(Style.bouton("Grande bataille : 5 ennemis", func():
-		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0}), Vector2(430, 72)))
+	var civ := Color(Donnees.civilisations[choix["civ"]]["couleur"])
+	if suite:
+		h.add_child(_carte("Continuer la partie", "Reprendre là où tu t'es arrêté", Style.portrait("chateau", 150, civ, 3), func(): continuer.emit(), Vector2(380, 332), true))
+	else:
+		h.add_child(_carte("Campagne", "Dix missions, un âge chacune", Style.portrait("chateau", 150, civ, 3), func(): campagne(Campagne.prochaine()), Vector2(380, 332), true))
+	var g := VBoxContainer.new()
+	g.size_flags_horizontal = SIZE_EXPAND_FILL
+	g.add_theme_constant_override("separation", 12)
+	h.add_child(g)
+	var solaire: Globe = Globe.creer(33, Color("d3603c"), 21, false, false, 0.2)
+	var cartes := []
+	if suite:
+		cartes.append(["Campagne", "%d mission%s sur 10" % [faites, "s" if faites > 1 else ""], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
+	cartes.append(["Partie rapide", "Petite carte, un rival", Style.portrait("camp", 96, civ, 1), func(): _partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 1, "taille": 0, "relief": 4, "age": 0, "allie": 0})])
+	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
+	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
+		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0})])
+	cartes.append(["Système solaire", "%d monde%s sur %d" % [Conquete.conquis.size(), "s" if Conquete.conquis.size() > 1 else "", Donnees.planetes.size()] if Conquete.ouverte else "Après ta première fusée", _vignette(solaire), func(): espace()])
+	cartes.append(["Entre amis", "Sur le même Wi-Fi", Style.portrait("villageois", 96, civ, 2), func(): amis()])
+	# Deux rangées qui remplissent toute la largeur, qu'il y ait cinq ou six cartes
+	var haut_ := cartes.size() / 2
+	for rang in [cartes.slice(0, haut_), cartes.slice(haut_)]:
+		var l := HBoxContainer.new()
+		l.add_theme_constant_override("separation", 12)
+		g.add_child(l)
+		for x in rang:
+			l.add_child(_carte(x[0], x[1], x[2], x[3], Vector2(0, 160), false))
+
+func _vignette(b: Globe) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(96, 96)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.add_child(b)
+	b.placer(Vector2(48, 48))
+	return c
+
+func _carte(nom: String, detail: String, image: Control, f: Callable, mini: Vector2, grande: bool) -> Button:
+	## Carte tactile : une image, un nom, une ligne d'explication.
+	var b := Style.bouton("", f, mini)
+	b.size_flags_horizontal = SIZE_EXPAND_FILL if not grande else SIZE_FILL
+	for e in ["normal", "hover"]:
+		b.add_theme_stylebox_override(e, Style.boite(Color("16202bde") if not grande else Color("3b3218e8"), Style.BORD if not grande else Style.OCRE, 1 if not grande else 2, 22))
+	var v: BoxContainer = VBoxContainer.new() if grande else HBoxContainer.new()
+	v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 16)
+	v.add_theme_constant_override("separation", 12)
+	v.alignment = BoxContainer.ALIGNMENT_CENTER if grande else BoxContainer.ALIGNMENT_BEGIN
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	image.size_flags_vertical = SIZE_EXPAND_FILL if grande else SIZE_SHRINK_CENTER
+	v.add_child(image)
+	var t := VBoxContainer.new()
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	t.add_theme_constant_override("separation", 0)
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	var n := Style.etiquette(nom, 32 if grande else 24, Style.OCRE if grande else Style.CREME, Style.titre)
+	n.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	t.add_child(n)
+	var d := _texte(detail, 18, Style.CREME if grande else Style.GRIS)
+	d.mouse_filter = MOUSE_FILTER_IGNORE
+	t.add_child(d)
+	v.add_child(t)
+	b.add_child(v)
+	return b
+
+func reglages() -> void:
+	var m := _nouvelle_page("Reglages")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	m.add_child(v)
+	var h := HBoxContainer.new()
+	v.add_child(h)
+	var t := Style.etiquette("Réglages", 40, Style.CREME, Style.titre)
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(t)
+	h.add_child(Style.bouton("Terminé", accueil, Vector2(170, 62), true))
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 24, 22))
+	p.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(p)
+	p.add_child(Reglages.panneau())
+
+func _paire(a: Control, b: Control) -> HBoxContainer:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(a)
+	h.add_child(b)
+	return h
+
+# ---------------------------------------------------------------- système solaire
+
+func espace(choisi := "") -> void:
+	var m := _nouvelle_page("Espace")
+	if choisi == "":
+		for i in Donnees.planetes.size():
+			if Conquete.accessible(i) and not Donnees.planetes[i]["id"] in Conquete.conquis:
+				choisi = Donnees.planetes[i]["id"]
+				break
+		if choisi == "":
+			choisi = Donnees.planetes[0]["id"]
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	m.add_child(h)
+	var c := Systeme.new()
+	c.choisi = choisi
+	c.size_flags_horizontal = SIZE_EXPAND_FILL
+	c.touche.connect(func(id): espace(id))
+	h.add_child(c)
+	var d := Conquete.fiche(choisi)
+	var i := Donnees.planetes.find(d)
+	var fait: bool = choisi in Conquete.conquis
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = 460
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 20))
+	h.add_child(p)
+	var f := VBoxContainer.new()
+	f.add_theme_constant_override("separation", 8)
+	p.add_child(f)
+	f.add_child(Style.etiquette(d["nom"], 36, Style.OCRE, Style.titre))
+	f.add_child(_texte(d["texte"], 20, Style.CREME))
+	f.add_child(_texte("Règle du monde : " + d["regle"], 18, Style.GRIS))
+	f.add_child(_texte("%d adversaire%s, niveau %s, carte %s" % [d["nombre"], "s" if d["nombre"] > 1 else "", NIVEAUX[d["niveau"]].to_lower(), {48: "petite", 64: "moyenne", 84: "grande", 104: "immense"}[d["taille"]]], 18, Style.GRIS))
+	f.add_child(_texte(("Conquis : " if fait else "À gagner pour toujours : ") + d["gain"], 20, Style.VERT if fait else Style.OCRE))
+	var vide := Control.new()
+	vide.size_flags_vertical = SIZE_EXPAND_FILL
+	f.add_child(vide)
+	if not Conquete.ouverte:
+		f.add_child(_texte("Fais décoller une fusée en partie libre, ou termine la campagne, pour ouvrir le système solaire.", 19, Style.ROUGE))
+	elif not Conquete.accessible(i):
+		f.add_child(_texte("Trop loin pour l'instant : conquiers d'abord des mondes plus proches.", 19, Style.ROUGE))
+	var civs: Array = Donnees.civilisations.keys()
+	f.add_child(Style.bouton("Peuple : " + Donnees.civilisations[choix["civ"]]["nom"], func():
+		choix["civ"] = civs[(civs.find(choix["civ"]) + 1) % civs.size()]
+		espace(choisi), Vector2(0, 62)))
+	var go := Style.bouton("Envoyer la flotte" if not fait else "Y retourner", func(): planete.emit(choisi, choix["civ"]), Vector2(290, 72), true)
+	go.disabled = not Conquete.accessible(i)
+	go.size_flags_horizontal = SIZE_EXPAND_FILL
+	f.add_child(_paire(Style.bouton("Retour", accueil, Vector2(120, 72)), go))
+
+class Systeme extends Control:
+	## Le système solaire dessiné : on touche un monde pour le choisir.
+	signal touche(id: String)
+	var choisi := ""
+	var _t := 0.0
+	var _globes: Array = []
+
+	func _ready() -> void:
+		for m in Donnees.planetes:
+			var b := Globe.creer(m["rayon"] * 1.25, Color(m["couleur"]), m["nom"].hash() % 100, m["id"] == "venus", m["id"] == "titan", 0.25 if m["id"] in ["venus", "titan", "mars"] else 0.0)
+			_globes.append(b)
+			add_child(b)
+
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+
+	func _place(m: Dictionary) -> Vector2:
+		var k: float = m["orbite"]
+		var r := Vector2(size.x * (0.13 + 0.105 * k), size.y * (0.10 + 0.05 * k))
+		var a := k * 2.4 + 0.6 + _t * 0.05 / k
+		return Vector2(size.x * 0.5, size.y * 0.5) + Vector2(cos(a) * minf(r.x, size.x * 0.46), sin(a) * minf(r.y * 1.15, size.y * 0.44))
+
+	func _draw() -> void:
+		draw_rect(Rect2(Vector2.ZERO, size), Color(0.02, 0.03, 0.07, 0.92))
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 4
+		for i in 170:
+			draw_circle(Vector2(rng.randf() * size.x, rng.randf() * size.y), rng.randf_range(0.6, 1.8), Color(1, 1, 1, rng.randf_range(0.2, 0.8)))
+		var o := size * 0.5
+		for m in Donnees.planetes:
+			var pts := PackedVector2Array()
+			var k: float = m["orbite"]
+			for q in 65:
+				pts.append(o + Vector2(cos(q * TAU / 64) * minf(size.x * (0.13 + 0.105 * k), size.x * 0.46), sin(q * TAU / 64) * minf(size.y * (0.10 + 0.05 * k) * 1.15, size.y * 0.44)))
+			draw_polyline(pts, Color(0.6, 0.55, 0.4, 0.22), 1.5, true)
+		for q in 6:
+			draw_circle(o, 62 - q * 7, Color(1.0, 0.62 + q * 0.06, 0.25 + q * 0.1, 0.10 + q * 0.14))
+		for i in Donnees.planetes.size():
+			var m: Dictionary = Donnees.planetes[i]
+			var p := _place(m)
+			var r: float = m["rayon"] * 1.25
+			var ouvert := Conquete.accessible(i)
+			_globes[i].placer(p, o - p, not ouvert)
+			if m["id"] == choisi:
+				draw_arc(p, r + 9 + 2 * sin(_t * 4), 0, TAU, 40, Style.OCRE, 3, true)
+			if m["id"] in Conquete.conquis:
+				draw_line(p + Vector2(0, -r), p + Vector2(0, -r - 24), Style.CREME, 2.5)
+				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r - 24), p + Vector2(20, -r - 18), p + Vector2(0, -r - 11)]), Style.OCRE)
+			var nom: String = m["nom"]
+			draw_string(Style.texte, p + Vector2(-60, r + 24), nom, HORIZONTAL_ALIGNMENT_CENTER, 120, 19, Style.CREME if ouvert else Style.GRIS.darkened(0.3))
+
+	func _gui_input(ev: InputEvent) -> void:
+		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):
+			for m in Donnees.planetes:
+				if ev.position.distance_to(_place(m)) < m["rayon"] * 1.25 + 26:
+					Son.jouer("clic")
+					touche.emit(m["id"])
+					accept_event()
+					return
+
+# ---------------------------------------------------------------- entre amis
+
+func _garder_pseudo(s: String) -> void:
+	pseudo = s.strip_edges().left(14)
+	var c := ConfigFile.new()
+	c.load("user://choix.cfg")
+	c.set_value("choix", "pseudo", pseudo)
+	c.save("user://choix.cfg")
+
+func _champ(s: String, aide: String, l: float) -> LineEdit:
+	var e := LineEdit.new()
+	e.text = s
+	e.placeholder_text = aide
+	e.custom_minimum_size = Vector2(l, 66)
+	e.add_theme_stylebox_override("normal", Style.boite(Color("0a0f14e0"), Style.BORD))
+	e.add_theme_font_size_override("font_size", 24)
+	return e
+
+func amis(raison := "") -> void:
+	if raison != "":
+		_raison = raison
+	var m := _nouvelle_page("Amis")
+	if reseau._recherche == null:
+		reseau.chercher()
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	m.add_child(h)
+	var g := VBoxContainer.new()
+	g.add_theme_constant_override("separation", 10)
+	g.custom_minimum_size.x = 560
+	h.add_child(g)
+	g.add_child(Style.etiquette("Partie entre amis", 40, Style.OCRE, Style.titre))
+	g.add_child(_texte("Tous sur le même Wi-Fi, ou connectés au partage de connexion d'un des téléphones. Rien ne passe par Internet.", 19, Style.CREME))
+	g.add_child(Style.etiquette("Ton nom", 18, Style.GRIS))
+	var e := _champ(pseudo, "Joueur", 0)
+	e.max_length = 14
+	e.text_changed.connect(_garder_pseudo)
+	g.add_child(e)
+	var nom_ := func() -> String: return pseudo if pseudo != "" else "Joueur"
+	g.add_child(Style.bouton("Héberger une partie", func():
+		if reseau.heberger(nom_.call(), choix["civ"]):
+			_raison = ""
+			salon()
+		else:
+			amis("Impossible d'héberger : une autre partie tourne peut-être déjà"), Vector2(0, 80), true))
+	if _raison != "":
+		g.add_child(_texte(_raison, 19, Style.ROUGE))
+	var vide := Control.new()
+	vide.size_flags_vertical = SIZE_EXPAND_FILL
+	g.add_child(vide)
+	g.add_child(Style.bouton("Retour", accueil, Vector2(0, 70)))
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(p)
+	var d := VBoxContainer.new()
+	d.add_theme_constant_override("separation", 9)
+	p.add_child(d)
+	d.add_child(Style.etiquette("Parties trouvées", 26, Style.OCRE, Style.titre))
+	var aller := func(ip: String):
+		_raison = ""
+		if reseau.rejoindre(ip, nom_.call(), choix["civ"]):
+			salon()
+	for ip in reseau.trouves:
+		var x: Dictionary = reseau.trouves[ip]
+		d.add_child(Style.bouton("%s   (%d joueur%s)" % [x["nom"], x["nb"], "s" if x["nb"] > 1 else ""], aller.bind(ip), Vector2(0, 74)))
+	if reseau.trouves.is_empty():
+		d.add_child(_texte("Recherche en cours… La partie de ton ami apparaîtra ici.", 20, Style.GRIS))
+	var v2 := Control.new()
+	v2.size_flags_vertical = SIZE_EXPAND_FILL
+	d.add_child(v2)
+	d.add_child(_texte("Rien ne s'affiche ? Tape l'adresse écrite sur l'écran de l'hôte :", 18, Style.GRIS))
+	var a := _champ("", "192.168.1.12", 300)
+	d.add_child(_paire(a, Style.bouton("Rejoindre", func():
+		if a.text.strip_edges().is_valid_ip_address():
+			aller.call(a.text.strip_edges())
+		else:
+			amis("Cette adresse n'est pas valable"), Vector2(200, 66))))
+
+func salon() -> void:
+	var m := _nouvelle_page("Salon")
+	reseau.ne_plus_chercher()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	m.add_child(v)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 14)
+	h.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(h)
+	var p := PanelContainer.new()
+	p.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(p)
+	var g := VBoxContainer.new()
+	g.add_theme_constant_override("separation", 8)
+	p.add_child(g)
+	g.add_child(Style.etiquette("Joueurs", 30, Style.OCRE, Style.titre))
+	if reseau.joueurs.is_empty():
+		g.add_child(_texte("Connexion en cours…", 22, Style.CREME))
+	var civs: Array = Donnees.civilisations.keys()
+	for k in reseau.joueurs.size():
+		var x: Dictionary = reseau.joueurs[k]
+		var c: Dictionary = Donnees.civilisations[x["civ"]]
+		var l := HBoxContainer.new()
+		l.add_theme_constant_override("separation", 12)
+		l.add_child(Style.portrait("melee", 64, Color(c["couleur"]), 2))
+		var t := Style.etiquette(x["nom"] + ("  (hôte)" if k == 0 else "") + ("  (toi)" if k == reseau.moi else ""), 23)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		l.add_child(t)
+		if k == reseau.moi:
+			l.add_child(Style.bouton(c["nom"] + "  >", func():
+				choix["civ"] = civs[(civs.find(x["civ"]) + 1) % civs.size()]
+				reseau.changer_civ(choix["civ"]), Vector2(220, 62)))
+		else:
+			l.add_child(Style.etiquette(c["nom"], 21, Style.GRIS))
+		g.add_child(l)
+	if reseau.hote:
+		var w := Control.new()
+		w.size_flags_vertical = SIZE_EXPAND_FILL
+		g.add_child(w)
+		var ad := Reseau.adresses()
+		g.add_child(_texte("Adresse à donner si besoin : " + (" ou ".join(ad) if not ad.is_empty() else "aucun Wi-Fi détecté"), 19, Style.GRIS))
+	var r := PanelContainer.new()
+	r.custom_minimum_size.x = 540
+	h.add_child(r)
+	var q := VBoxContainer.new()
+	q.alignment = BoxContainer.ALIGNMENT_CENTER
+	q.add_theme_constant_override("separation", 8)
+	r.add_child(q)
+	for x in [["Carte", "taille", 0, 3, func(i): return TAILLES[i].capitalize()], ["Relief", "relief", 0, 3, func(i): return RELIEFS[i]],
+			["Âge de départ", "age", 0, 9, func(i): return Donnees.ages[i]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize()],
+			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]]]:
+		var l := HBoxContainer.new()
+		l.add_theme_constant_override("separation", 6)
+		var t := Style.etiquette(x[0], 20, Style.GRIS)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		l.add_child(t)
+		var val: int = reseau.reglages[x[1]]
+		if reseau.hote:
+			l.add_child(Style.pas(x[4].call(val), func(d: int): reseau.changer_reglage(x[1], wrapi(val + d, x[2], x[3] + 1)), 310))
+		else:
+			var s := Style.etiquette(x[4].call(val), 20)
+			s.custom_minimum_size.y = 56
+			l.add_child(s)
+		q.add_child(l)
+	var a := HBoxContainer.new()
+	a.add_theme_constant_override("separation", 10)
+	v.add_child(a)
+	a.add_child(Style.bouton("Quitter", func():
+		reseau.fermer()
+		amis(), Vector2(220, 72)))
+	var go := Style.bouton("Lancer la partie" if reseau.hote else "L'hôte va lancer la partie…", func(): reseau.lancer(), Vector2(200, 72), true)
+	go.disabled = not reseau.hote or reseau.joueurs.size() < 2
+	if reseau.hote and reseau.joueurs.size() < 2:
+		go.text = "En attente d'un ami…"
+	go.size_flags_horizontal = SIZE_EXPAND_FILL
+	a.add_child(go)
 
 func campagne(choisie: int) -> void:
 	var m := _nouvelle_page("Campagne")
@@ -135,7 +506,7 @@ func campagne(choisie: int) -> void:
 	var d: Dictionary = missions[choisie]
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.OCRE, 2, 10, 20))
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 20))
 	h.add_child(p)
 	var f := VBoxContainer.new()
 	f.add_theme_constant_override("separation", 8)
@@ -210,7 +581,7 @@ func preparation() -> void:
 	var d: Dictionary = Donnees.civilisations[choix["civ"]]
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
-	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Color(d["couleur"]), 2, 10, 18))
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 20))
 	h.add_child(p)
 	var f := VBoxContainer.new()
 	f.add_theme_constant_override("separation", 7)
@@ -240,7 +611,7 @@ func preparation() -> void:
 	_reglage(l, "Ennemis", "ennemis", 1, 5, str)
 	_reglage(l, "Niveau", "niveau", 1, 5, func(x): return NIVEAUX[x])
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
-	_reglage(l, "Relief", "relief", 0, 3, func(x): return RELIEFS[x])
+	_reglage(l, "Relief", "relief", 0, 4, func(x): return RELIEFS[x])
 	_reglage(l, "Âge de départ", "age", 0, 9, func(x): return Donnees.ages[x]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize())
 	_reglage(l, "Avec un allié", "allie", 0, 1, func(x): return ["Non", "Oui"][x])
 	# Lancement
@@ -261,7 +632,7 @@ func _texte(s: String, taille: int, c: Color) -> Label:
 
 func _marquer(b: Button) -> void:
 	for e in ["normal", "hover"]:
-		b.add_theme_stylebox_override(e, Style.boite(Color("55452cf5"), Style.OCRE, 3))
+		b.add_theme_stylebox_override(e, Style.boite(Style.CHOISI, Style.OCRE, 2))
 
 func _reglage(parent: Control, nom: String, cle: String, mini_: int, maxi_: int, dire: Callable) -> void:
 	var h := HBoxContainer.new()
@@ -272,16 +643,12 @@ func _reglage(parent: Control, nom: String, cle: String, mini_: int, maxi_: int,
 	var changer := func(d: int):
 		choix[cle] = wrapi(choix[cle] + d, mini_, maxi_ + 1)
 		preparation()
-	h.add_child(Style.bouton("<", changer.bind(-1), Vector2(66, 66)))
-	var v := Style.etiquette(dire.call(choix[cle]), 21)
-	v.custom_minimum_size.x = 158
-	v.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	h.add_child(v)
-	h.add_child(Style.bouton(">", changer.bind(1), Vector2(66, 66)))
+	h.add_child(Style.pas(dire.call(choix[cle]), changer, 292))
 	parent.add_child(h)
 
 func _partir(o: Dictionary) -> void:
 	var c := ConfigFile.new()
+	c.set_value("choix", "pseudo", pseudo)
 	for k in choix:
 		c.set_value("choix", k, choix[k])
 	c.save("user://choix.cfg")
@@ -296,4 +663,4 @@ func _partir(o: Dictionary) -> void:
 		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
 	# La carte s'agrandit d'elle-même s'il y a trop de monde pour elle
 	var taille: int = maxi(o["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
-	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "relief": ["lac", "baies", "terres", ["lac", "baies", "terres"].pick_random()][o.get("relief", 0)]})
+	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})

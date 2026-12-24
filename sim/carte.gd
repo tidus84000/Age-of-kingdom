@@ -10,7 +10,7 @@ var rng := RandomNumberGenerator.new()
 var eau := {}
 var gisements := {}
 var mammouths: Array = []
-var relief := "terres"  # "terres", "lac" ou "baies"
+var relief := "terres"  # "terres", "lac", "baies" ou "iles"
 var departs: Array = []  # coin du foyer de chaque joueur
 
 static func generer(graine: int, taille: int, joueurs: int, p_relief := "terres") -> Carte:
@@ -33,7 +33,9 @@ func _remplir(joueurs: int) -> void:
 	for j in joueurs:
 		var a := deg_to_rad(angle0 + 360.0 * j / joueurs)
 		departs.append(Vector2i(n / 2 - 1 + roundi(cos(a) * rayon), n / 2 - 1 + roundi(sin(a) * rayon)))
-	if relief != "terres":
+	if relief == "iles":
+		_ilots(joueurs, angle0)
+	elif relief != "terres":
 		_creuser(joueurs, angle0)
 	var surface := n * n
 	for i in surface / 1000:
@@ -99,6 +101,52 @@ func _creuser(joueurs: int, angle0: int) -> void:
 				if bancs == 0:
 					break
 
+func _ilots(joueurs: int, angle0: int) -> void:
+	## Une île par camp, des îlots riches entre elles, la mer partout ailleurs.
+	var iles := []
+	var ecart := n
+	for i in joueurs:
+		for k in i:
+			var v: Vector2i = departs[i] - departs[k]
+			ecart = mini(ecart, int(sqrt(float(v.x * v.x + v.y * v.y))))
+	var r := clampi(ecart / 2 - 3, 10, 16)
+	for d in departs:
+		iles.append([d + Vector2i(1, 1), r])
+	if joueurs > 2 or n > 60:
+		iles.append([Vector2i(n / 2, n / 2), clampi(n * 38 / 100 - r - 5, 4, 12)])
+	for j in joueurs:
+		var a := deg_to_rad(angle0 + 360.0 * (j + 0.5) / joueurs)
+		var p := Vector2i(n / 2 + roundi(cos(a) * n * 0.42), n / 2 + roundi(sin(a) * n * 0.42))
+		if _loin(p, r + 7):
+			iles.append([p, 5])
+	var o := rng.randf_range(0, TAU)
+	for x in n:
+		for y in n:
+			var sec := false
+			for i in iles:
+				var v: Vector2i = Vector2i(x, y) - i[0]
+				var bord: float = i[1] * (1.0 + 0.09 * sin(atan2(v.y, v.x) * 3 + o))
+				if v.x * v.x + v.y * v.y < bord * bord:
+					sec = true
+					break
+			if not sec:
+				eau[Vector2i(x, y)] = true
+	for i in iles.slice(joueurs):
+		_amas(i[0], "filon", 4)
+		_amas(i[0] + Vector2i(2, -1), "minerai", 4)
+	var bancs := n * n / 230
+	for i in bancs * 8:
+		var p := _hasard(3)
+		var libre := true
+		for x in range(-1, 2):
+			for y in range(-1, 2):
+				libre = libre and eau.has(p + Vector2i(x, y)) and not gisements.has(p + Vector2i(x, y))
+		if libre:
+			gisements[p] = "poisson"
+			bancs -= 1
+			if bancs == 0:
+				break
+
 func _hasard(bord: int) -> Vector2i:
 	return Vector2i(rng.randi_range(bord, n - 1 - bord), rng.randi_range(bord, n - 1 - bord))
 
@@ -142,6 +190,16 @@ func _tache(p: Vector2i, combien: int, poser: Callable) -> void:
 				bord.append(q + v)
 
 func _reliee() -> bool:
+	if relief == "iles":
+		# Chacun doit pouvoir vivre sur la sienne
+		for d in departs:
+			var place := 0
+			for x in range(-8, 11):
+				for y in range(-8, 11):
+					place += 1 if _libre(d + Vector2i(x, y)) else 0
+			if place < 130 or not _libre(d + Vector2i(-1, -1)):
+				return false
+		return true
 	var pile: Array = [departs[0] + Vector2i(-1, -1)]
 	var vus := {pile[0]: true}
 	while not pile.is_empty():

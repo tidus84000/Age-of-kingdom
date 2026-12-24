@@ -45,6 +45,7 @@ var _nb_abrites := {}
 var _confirmations: Array = []  # ordres de récolte acceptés
 var _couche_sol := Node2D.new()
 var _couche := Node2D.new()
+var _couche_air := Node2D.new()
 var _sous := Node2D.new()
 var _sur := Node2D.new()
 var _fumees := Node2D.new()
@@ -102,6 +103,8 @@ func _ready() -> void:
 	_sous.draw.connect(_dessiner_dessous)
 	add_child(_couche)
 	_couche.y_sort_enabled = true
+	add_child(_couche_air)
+	_couche_air.y_sort_enabled = true
 	var feux := Node2D.new()
 	var mat := CanvasItemMaterial.new()
 	mat.blend_mode = CanvasItemMaterial.BLEND_MODE_ADD
@@ -123,6 +126,11 @@ func _plan(nom: String, marge: float) -> Node2D:
 	if nom == "sol":
 		m.set_shader_parameter("carte", _tex_terrain)
 		m.set_shader_parameter("voirie", _tex_voirie)
+		if sim.planete != "":
+			var monde_ := Conquete.fiche(sim.planete)
+			m.set_shader_parameter("autre_sol", Color(monde_["sol"]))
+			m.set_shader_parameter("autre", monde_["sec"] / 100.0)
+			m.set_shader_parameter("autre_eau", Color(monde_["eau"]))
 		for x in ["herbe", "terre", "sable", "paves"]:
 			m.set_shader_parameter(x, load("res://assets/sprites/t_%s.webp" % x))
 		var b := FastNoiseLite.new()
@@ -160,6 +168,8 @@ func celebrer() -> void:
 func _semer() -> Node2D:
 	## Touffes d'herbe, fleurs et cailloux, dessinés d'un seul bloc.
 	var n := Node2D.new()
+	if sim.planete != "":
+		return n  # pas un brin d'herbe là-haut
 	var rng := RandomNumberGenerator.new()
 	rng.seed = sim.graine
 	for v in 4:
@@ -335,6 +345,14 @@ func _process(dt: float) -> void:
 	_sous.queue_redraw()
 	_sur.queue_redraw()
 
+func remplacer(s: Simulation) -> void:
+	## Partie en réseau : l'hôte a renvoyé l'état exact, on redessine tout.
+	for id in vues.keys():
+		retirer(id)
+	sim = s
+	_dernier_id = 0
+	_nb_bat = -1
+
 func retirer(id: int) -> void:
 	if vues.has(id):
 		vues[id]["n"].queue_free()
@@ -349,7 +367,8 @@ func _creer_vue(e: Entite) -> Dictionary:
 		"arbre":
 			# Trois climats selon la carte : tempéré, doré ou méridional
 			var bois: Array = [[0, 1, 2, 0, 1], [7, 1, 8, 7, 0], [5, 1, 6, 5, 0]][sim.graine % 3]
-			nom = "arbre_%d" % (bois if (e.cx / 9 + e.cy / 9) % 3 != 0 else [3, 4, 3, 4, bois[2]])[(e.cx * 7 + e.cy * 13) % 5]
+			nom = "cristal_%d" % ((e.cx / 7 + e.cy / 7 + sim.graine) % 3) if sim.planete != "" else "arbre_%d" % (bois if (e.cx / 9 + e.cy / 9) % 3 != 0 else [3, 4, 3, 4, bois[2]])[(e.cx * 7 + e.cy * 13) % 5]
+		"baies": nom = "mousse" if sim.planete != "" else "baies"
 		"poisson":
 			return v  # dessiné à fleur d'eau, voir _dessiner_dessous
 		"rocher", "minerai", "filon": nom = "%s_%d" % [e.type, (e.cx + e.cy) % 2]
@@ -357,7 +376,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 		nom = ""
 		(_couche_sol if e.type == "champ" else _couche).add_child(n)
 	else:
-		_couche.add_child(n)
+		(_couche_air if e.type in Simulation.AVIATION else _couche).add_child(n)
 		if e.genre == Entite.GISEMENT or e.type == "mammouth":
 			_habiller(v, nom, e.joueur)
 		if e.genre == Entite.GISEMENT:
@@ -402,10 +421,19 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"villageois": return "villageois_%s_%d" % ["h" if id % 2 == 0 else "f", [0, 1, 1, 1, 1, 2, 2, 2, 3, 4][age]]
 		"mammouth": return "mammouth"
 		"heros": return "heros_0"
+		"tortue", "aigle", "ours", "dragon", "tigre", "renard": return type
 		"belier": return "belier_%d" % [1, 1, 1, 3, 3, 5, 6, 6, 6, 9][age]
 		"peche": return "peche_%d" % [0, 0, 0, 3, 3, 5, 5, 5, 8, 8][age]
 		"navire": return "navire_%d" % [1, 1, 1, 3, 4, 5, 6, 6, 8, 9][age]
 		"bombarde": return "bombarde_%d" % [3, 3, 3, 3, 4, 4, 6, 6, 8, 8][age]
+		"transport": return "transport_%d" % [1, 1, 1, 1, 4, 4, 6, 6, 8, 8][age]
+		"ballon": return "ballon_%d" % (4 if age < 6 else (6 if age < 8 else 8))
+		"chasseur": return "chasseur_%d" % (6 if age < 7 else (7 if age < 9 else 9))
+		"bombardier": return "bombardier_%d" % (5 if age < 6 else (6 if age < 8 else age))
+		"pretre": return "pretre_%d" % (2 if age < 5 else (5 if age < 8 else 8))
+		"paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai": return "%s_%d" % [type, 0 if age < 6 else 1]
+		"eglise", "universite": return "%s_%d" % [type, 3 if age < 5 else (5 if age < 8 else 8)]
+		"aerodrome": return "aerodrome_%d" % (4 if age < 6 else (6 if age < 9 else 9))
 		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
 		"chateau": return "chateau_%d" % maxi(age, 2)
 		"mur", "porte": return "%s_x_%d" % [type, age]
@@ -416,12 +444,19 @@ static func apparence(type: String, age: int, id := 0) -> String:
 
 const RANGS := [Vector2(-17, -6), Vector2(15, -9), Vector2(-3, 10)]
 
+static func dense(e: Entite) -> bool:
+	return troupes and Donnees.unites[e.type].get("famille", "") in ["infanterie", "tireurs"]
+
+static func hauteur(e: Entite) -> Vector2:
+	## Les engins volants sont dessinés au-dessus de leur case.
+	return Vector2(0, -80 if e.type in Simulation.AVIATION else 0)
+
 func _multiplier(v: Dictionary, e: Entite, nom: String) -> void:
 	## Dessine une petite troupe au lieu d'un seul soldat ; elle s'éclaircit avec les pertes.
 	for x in v.get("troupe", []):
 		x[0].queue_free()
 	v["troupe"] = []
-	if not troupes or not e.type in ["melee", "lance", "tir"]:
+	if not dense(e):
 		return
 	for i in 3:
 		var n := Node2D.new()
@@ -566,6 +601,8 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	if e.type in Simulation.MARINE:
 		n.position.y += 1.6 * sin(temps * 1.9 + v["phase"])
 		n.rotation = 0.018 * sin(temps * 1.3 + v["phase"])
+	elif e.type in Simulation.AVIATION:
+		n.position += hauteur(e) + Vector2(0, 4.0 * sin(temps * 1.6 + v["phase"]))
 	var col: int = fiches()[v["nom"]][4]
 	var cadre: int = (img if col == 7 else maxi(0, img - 5)) + v.get("ligne", 1) * col
 	v["base"].frame = cadre
@@ -634,7 +671,8 @@ func evenement(ev: Dictionary) -> void:
 					dernier_choc = sim.tour
 			if _visible[(ev["y2"] / 1000) * N + ev["x2"] / 1000] != 255:
 				return
-			var b := vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -18)
+			var vise: Entite = sim.ents.get(ev["vers"])
+			var b := vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -18) + (hauteur(vise) if vise else Vector2.ZERO)
 			var a := vers_ecran(ev["x"], ev["y"])
 			var son: String = ev["son"]
 			var proche := ecran.has_point(a) or ecran.has_point(b)
@@ -646,7 +684,7 @@ func evenement(ev: Dictionary) -> void:
 			if ev["t"] == "tir":
 				var de: Entite = sim.ents.get(ev["de"])
 				var h := 32.0 if de == null or de.genre == Entite.UNITE else (95.0 if de.type == "tour" else 70.0)
-				_projectiles.append({"a": a + Vector2(0, -h), "b": b, "t": 0.0, "g": son, "v": {"fusil": 9.0, "mitraille": 9.0, "laser": 7.0, "canon": 5.0, "roquette": 3.2, "catapulte": 1.8}.get(son, 4.5)})
+				_projectiles.append({"a": a + Vector2(0, -h) + (hauteur(de) if de else Vector2.ZERO), "b": b, "t": 0.0, "g": son, "v": {"fusil": 9.0, "mitraille": 9.0, "laser": 7.0, "canon": 5.0, "roquette": 3.2, "catapulte": 1.8}.get(son, 4.5)})
 			else:
 				eclats(b, 3, Color("d9c8a8"))
 		"mort":
@@ -676,6 +714,25 @@ func evenement(ev: Dictionary) -> void:
 					r.queue_free())
 			for i in ev["taille"] * 3:
 				eclats(p + Vector2(randf_range(-40, 40), randf_range(-40, 10)), 6, Color("a98a66"))
+		"priere":
+			if ev["cj"] == moi or ev["j"] == moi or _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
+				var vise: Entite = sim.ents.get(ev["vers"])
+				if vise:
+					_projectiles.append({"a": vers_ecran(ev["x"], ev["y"]) + Vector2(6, -46), "b": vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -26) + hauteur(vise), "t": 0.0, "g": "priere", "v": 1.5})
+					if ecran.has_point(vers_ecran(ev["x"], ev["y"])):
+						Son.jouer("soin", -12, 900)
+		"converti":
+			if vues.has(ev["id"]):
+				vues[ev["id"]]["nom"] = ""
+			eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -20), 16, Color("ffd97a"))
+		"eclair", "zone":
+			if _visible[(ev["y2"] / 1000) * N + ev["x2"] / 1000] == 255:
+				var touche: Entite = sim.ents.get(ev["vers"])
+				var ou := vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -18) + (hauteur(touche) if touche else Vector2.ZERO)
+				if ev["t"] == "eclair":
+					_projectiles.append({"a": vers_ecran(ev["x"], ev["y"]) + Vector2(0, -26), "b": ou, "t": 0.0, "g": "eclair", "v": 5.0})
+				else:
+					eclats(ou, 5, Color("ffb35a"))
 		"recolte_ok":
 			if ev["j"] == moi:
 				_confirmations.append({"u": ev["u"], "g": ev["g"], "t": 0.0})
@@ -711,7 +768,7 @@ func _avancer_effets(dt: float) -> void:
 				if ecran.has_point(p["b"]):
 					Son.varier("explosion", -9, 150)
 			else:
-				eclats(p["b"], 2, Color("7fe6ff") if p["g"] == "laser" else Color("cbbd9f"))
+				eclats(p["b"], 2, {"laser": Color("7fe6ff"), "priere": Color("ffd97a")}.get(p["g"], Color("cbbd9f")))
 	_projectiles = _projectiles.filter(func(p): return p["t"] < 1.0)
 	for p in _particules:
 		p["t"] -= dt
@@ -748,7 +805,13 @@ func losange(n: Node2D, cx: float, cy: float, t: float, c: Color, plein: bool) -
 		n.draw_polyline(pts, c, 3, true)
 
 func _dessiner_mer() -> void:
-	## Bancs de poissons et sillages des navires.
+	## Ombres des avions, bancs de poissons et sillages des navires.
+	for liste in sim.unites:
+		for u in liste:
+			if u.type in Simulation.AVIATION and est_visible(u):
+				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
+				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type == "bombardier" else 22.0, Color(0, 0, 0, 0.28))
+				_sous.draw_set_transform(Vector2.ZERO)
 	if sim.mers.is_empty():
 		return
 	for g in sim.gisements:
@@ -821,7 +884,7 @@ func _dessiner_dessous() -> void:
 		if e == null:
 			continue
 		if e.genre == Entite.UNITE:
-			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" else (34 if sim.carac(e).get("gros", false) else (28 if troupes and e.type in ["melee", "lance", "tir"] else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
+			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
 			if e.ralliement.x >= 0 and e.joueur == moi:
@@ -858,10 +921,10 @@ func _dessiner_dessus() -> void:
 		for e in l:
 			if (e.pv < e.pv_max or choisis.has(e.id)) and e.abri == 0 and est_visible(e):
 				var grand: bool = e.type == "mammouth" or sim.carac(e).get("gros", false)
-				_barre(pos(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else -54)), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
+				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else -54)), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
 	for l in sim.batiments:
 		for b in l:
-			if b.joueur == moi and b.type in ["foyer", "tour"] and _nb_abrites.get(b.id, 0) > 0:
+			if b.joueur == moi and sim.carac(b).has("abri") and _nb_abrites.get(b.id, 0) > 0:
 				var p := vers_ecran(b.x, b.y) + Vector2(-14, -52 - b.taille * 26)
 				_sur.draw_rect(Rect2(p + Vector2(-4, -15), Vector2(46, 20)), Color(0.08, 0.07, 0.05, 0.8))
 				_sur.draw_texture_rect(Style.image("i_ouvrier"), Rect2(p + Vector2(-2, -15), Vector2(19, 19)), false)
@@ -882,6 +945,17 @@ func _dessiner_dessus() -> void:
 			"laser":
 				_sur.draw_line(q0, q, Color(0.4, 0.9, 1, 0.5), 7)
 				_sur.draw_line(q0, q, Color(0.9, 1, 1), 2.5)
+			"eclair":
+				var pts := PackedVector2Array([p["a"]])
+				for k in range(1, 6):
+					pts.append(p["a"].lerp(p["b"], k / 6.0) + Vector2(randf_range(-9, 9), randf_range(-9, 9)))
+				pts.append(p["b"])
+				_sur.draw_polyline(pts, Color(0.5, 0.8, 1.0, 0.5 * (1.0 - t)), 8, true)
+				_sur.draw_polyline(pts, Color(0.95, 1.0, 1.0, 1.0 - t), 2.5, true)
+			"priere":
+				_sur.draw_circle(q, 9, Color(1, 0.85, 0.45, 0.25))
+				_sur.draw_circle(q, 4, Color(1, 0.93, 0.7, 0.95))
+				_sur.draw_arc(p["b"], 10 + 16 * t, 0, TAU, 22, Color(1, 0.85, 0.45, 0.6 * (1.0 - t)), 2.5, true)
 			"fusil", "mitraille": _sur.draw_line(q0, q, Color(1, 0.88, 0.55, 0.8), 1.6)
 			"arc": _sur.draw_line(q - (q - q0).normalized() * 13, q, Color("e6d9bd"), 2)
 			"roquette":

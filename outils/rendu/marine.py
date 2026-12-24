@@ -134,6 +134,27 @@ def bombarde(a, r, i):
         if i == 6: feu(t, (1.05, 0, .05), np.array((1, 0, 0)), "#7fe6ff", 3)
 
 
+def transport(a, r, i):
+    """Chaland à fond plat : large pont, rampe à l'avant."""
+    e = equipe(.64); bo = mat("#7a5232", .85, .28, 10, .25, motif="planche"); me = acier("#4b5056")
+    if a == 1:
+        coque(1.5, .74, .22, bo, r, .55, .85, .08); mat_(-.35, 1.0, r); voile(-.32, .42, .72, .48, e, r, .12); rames(np.linspace(-.1, .45, 4), .74, r)
+        boite(.1, 0, .16, .7, .5, .03, mat("#b98a52", .85, .25, 9, .2, motif="planche"), .005, 0, r); boite(.35, .2, .19, .14, .14, .12, mat("#94703f", .85), .01, .2, r)
+        for s in (-1, 1): [cylindre((-.2 + k * .16, s * .37, .22), (-.2 + k * .16, s * .39, .22), .065, e if k % 2 else bronze(), n=14, parent=r) for k in range(5)]
+    elif a == 4:
+        coque(1.75, .8, .34, mat("#6a4329", .8, .25, 10, .2, motif="planche"), r, .5, .85, .1)
+        for x, h in ((-.5, 1.25), (.15, 1.4)): mat_(x, h, r, .1, .028); voile(x + .03, .5, .82, .45, mat("#efe6d0", .9, .12, 20, .15), r, .13); voile(x + .03, .98, .6, .28, e, r, .1)
+        boite(-.65, 0, .36, .3, .56, .2, bo, .012, 0, r); boite(.5, 0, .3, .4, .5, .05, mat("#3a2a1c", .9), .01, 0, r); fanion(.15, 1.48, r)
+    elif a == 6:
+        g = mat("#6f7b72", .6, .12, 7, .08, .4)
+        for s in (-1, 1): boite(-.05, s * .33, 0, 1.6, .08, .34, g, .02, 0, r); boite(0, s * .375, .18, 1.1, .012, .1, e, 0, 0, r)
+        boite(-.05, 0, 0, 1.6, .66, .12, mat("#565f59", .7, .12, 7, .08, .3), .01, 0, r); q = boite(.8, 0, .02, .06, .66, .42, g, .01, 0, r); q.rotation_euler = (0, .35, 0); boite(-.68, 0, .1, .32, .5, .42, g, .02, 0, r); boite(-.51, 0, .38, .012, .4, .08, mat("#1b2a38", .1), 0, 0, r); boite(-.68, 0, .52, .24, .3, .02, e, .003, 0, r); cylindre((-.75, .1, .5), (-.75, .1, .95), .012, me, parent=r)
+    else:
+        b = mat("#dfe4e8", .35, .05, 5, .04, .2, motif="panneau"); lu = mat("#46d6ff", lueur=5)
+        boule(0, 0, .12, .5, mat("#2a2e33", .8, .1, 8, .1), 1.75, .85, .28, 3, parent=r); boite(0, 0, .16, 1.35, .6, .16, b, .05, 0, r); boite(.1, 0, .32, .8, .5, .1, mat("#59636c", .6), .02, 0, r); boite(-.5, 0, .3, .3, .46, .26, b, .05, 0, r); boite(-.34, 0, .42, .02, .36, .08, mat("#1b3a4c", .1), 0, 0, r); boite(-.5, 0, .56, .24, .34, .02, e, .004, 0, r)
+        for s in (-1, 1): boite(0, s * .305, .22, 1.2, .012, .03, lu, 0, 0, r); tour_de([(.15, 0), (.16, .03), (.15, .1), (.13, .1), (.13, .0)], me, 0, 0, 0, 20, parent=(q := vide(-.72, s * .18, .45, r))); q.rotation_euler = (0, math.pi / 2, 0)
+
+
 def belier(a, r, i):
     bo = mat("#7a5636", .85, .25, 12, .25); e = equipe(.62, .6); me = acier("#4b5056"); d = {5: -.16, 6: .2}.get(i, 0)
     if a in (1, 3):
@@ -175,7 +196,7 @@ def belier(a, r, i):
 
 
 if __name__ == "__main__":
-    P = {"peche": ((0, 3, 5, 8), (150, 130, 74, 92)), "navire": ((1, 3, 4, 5, 6, 8, 9), (230, 196, 114, 146)), "bombarde": ((3, 4, 6, 8), (240, 196, 118, 142)), "belier": ((1, 3, 5, 6, 9), (136, 112, 64, 78))}
+    P = {"peche": ((0, 3, 5, 8), (150, 130, 74, 92)), "navire": ((1, 3, 4, 5, 6, 8, 9), (230, 196, 114, 146)), "bombarde": ((3, 4, 6, 8), (240, 196, 118, 142)), "transport": ((1, 4, 6, 8), (230, 196, 114, 146)), "belier": ((1, 3, 5, 6, 9), (136, 112, 64, 78))}
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         ages, c = P[g]
         for a in ([int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else ages):

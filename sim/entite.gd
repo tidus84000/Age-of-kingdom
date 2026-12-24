@@ -3,7 +3,7 @@ extends RefCounted
 ## Unité, bâtiment ou gisement. Positions en millièmes de case (entiers).
 
 enum { UNITE, BATIMENT, GISEMENT }
-enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE }
+enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE, EMBARQUE, DEBARQUE }
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",

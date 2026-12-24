@@ -5,6 +5,7 @@ extends Node
 signal quitter
 signal mission_suivante(id: int)
 signal rejouer_mission(id: int)
+signal vers_espace
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
 const ZOOM_MIN := 0.42
@@ -16,12 +17,15 @@ var etat_vue := {}
 var moi := 0
 var monde := Monde.new()
 var hud := Hud.new()
+var reseau: Reseau  # nul hors d'une partie entre amis
+var _blocage := 0.0
 var pause := false
 var vitesse := 1
 var zoom := 1.15
 var centre := Vector2.ZERO  # point du monde au milieu de l'écran
 var elan := Vector2.ZERO
 var finie := false
+var _spectateur := false
 
 var _reste := 0.0
 var _doigts := {}
@@ -61,6 +65,9 @@ func _ready() -> void:
 	_cadrer()
 
 func ordre(c: Dictionary) -> void:
+	if reseau:
+		reseau.ordre(c)
+		return
 	c["j"] = moi
 	sim.commander(c)
 
@@ -68,15 +75,15 @@ func taille_ecran() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 func _process(dt: float) -> void:
-	if not pause and not finie:
+	if reseau:
+		_jouer_reseau(dt)
+	elif not pause and not finie:
 		_reste = minf(_reste + dt * vitesse, DT * 6)
 		while _reste >= DT:
 			_reste -= DT
 			sim.avancer()
-			_evenements()
-			monde.maj_brouillard()
-			if sim.gagnant != -2:
-				_terminer()
+			_apres_tour()
+			if finie:
 				break
 		monde.melange = clampf(_reste / DT, 0, 1)
 		_temps_sauve += dt
@@ -87,7 +94,7 @@ func _process(dt: float) -> void:
 		if (_temps_appui > 0.32 or hud.cadre) and monde.fantome.is_empty():
 			_mode = "lasso"
 			if not hud.cadre:
-				Input.vibrate_handheld(25)
+				Son.vibrer(25)
 			monde.lasso = Rect2(vers_monde(_depart), Vector2(1, 1))
 	var age: int = sim.joueurs[moi]["age"]
 	Son.musique("" if finie else "age_%d" % age)
@@ -96,6 +103,60 @@ func _process(dt: float) -> void:
 		centre -= elan * dt / zoom
 		elan *= pow(0.02, dt)
 	_cadrer()
+
+func _apres_tour() -> void:
+	_evenements()
+	monde.maj_brouillard()
+	if sim.gagnant != -2 and not finie:
+		_terminer()
+
+func _jouer_reseau(dt: float) -> void:
+	## L'hôte bat la mesure ; les autres jouent les tours reçus, un peu plus vite s'ils ont du retard.
+	if reseau.nouvel_etat:
+		sim = reseau.nouvel_etat
+		reseau.nouvel_etat = null
+		monde.remplacer(sim)
+		selectionner([])
+	var qui := reseau.attend(sim.tour) if sim.gagnant == -2 else ""
+	hud.patienter(qui)
+	if reseau.hote and qui != "":
+		_blocage += dt
+		if _blocage > 20:
+			_blocage = 0.0
+			reseau.exclure_lents(sim.tour)
+		return
+	_blocage = 0.0
+	var retard := reseau.tours.size()
+	_reste = minf(_reste + dt * (1.0 if reseau.hote or retard < 4 else 1.0 + 0.15 * retard), DT * 8)
+	while _reste >= DT and sim.gagnant == -2:
+		var l: Array
+		if reseau.hote:
+			l = reseau.composer_tour(sim.tour + 1)
+		elif reseau.tours.is_empty():
+			_reste = DT * 0.99
+			break
+		else:
+			l = reseau.tours.pop_front()[1]
+		_reste -= DT
+		for c in l:
+			sim.commander(c)
+		sim.avancer()
+		reseau.apres_tour(sim)
+		_apres_tour()
+		if reseau == null:
+			return
+		if reseau.hote and not reseau.a_resynchroniser.is_empty():
+			reseau.renvoyer_etat(reseau.a_resynchroniser.pop_front(), sim)
+	monde.melange = clampf(_reste / DT, 0, 1)
+
+func continuer_seul(raison: String) -> void:
+	## L'hôte est parti : la partie continue ici, des bots remplacent les absents.
+	reseau = null
+	hud.patienter("")
+	hud.message(raison + ". Des bots prennent la relève.", Style.OCRE)
+	for k in sim.joueurs.size():
+		if k != moi and sim.joueurs[k]["niveau"] == 0:
+			sim.commander({"j": k, "t": "relais", "niveau": 3})
 
 func _cadrer() -> void:
 	centre = centre.clamp(Vector2(-sim.n * 46, 40), Vector2(sim.n * 46, sim.n * 47))
@@ -117,7 +178,7 @@ func _evenements() -> void:
 					hud.alerte = Vector2(ev["x2"], ev["y2"])
 					hud.alerte_t = 6.0
 					Son.jouer("cor_alerte", 0, 8000)
-					Input.vibrate_handheld(120)
+					Son.vibrer(120)
 				elif ev["cj"] == moi and ev["j"] >= 0:
 					_alerte = maxi(_alerte, sim.tour - 180)
 			"fini":
@@ -167,9 +228,43 @@ func _evenements() -> void:
 					hud.message("La fusée est prête : protège-la 90 secondes !", Style.OCRE)
 			"decollage":
 				Son.jouer("decollage")
+				if not sim.ennemis(moi, ev["j"]) and reseau == null:
+					Conquete.decoller()
+			"tech":
+				if ev["j"] == moi:
+					Son.jouer("fini", -3)
+					var d: Dictionary = Donnees.technologies[ev["tech"]]
+					hud.message("%s : %s" % [d["nom"], d["texte"]], Style.OCRE)
+			"converti":
+				if ev["j"] == moi:
+					hud.message("%s : il est des nôtres !" % sim.stats[moi][ev["type"]]["nom"], Style.VERT)
+				elif ev["de"] == moi:
+					hud.message("%s : converti par l'ennemi !" % sim.stats[moi][ev["type"]]["nom"], Style.ROUGE)
+			"champion":
+				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
+				Son.jouer("cor_attaque")
+				if ev["j"] == moi:
+					hud.message("%s rejoint ton armée !" % qui, Style.OCRE)
+					monde.eclats(Monde.vers_ecran(ev["x"], ev["y"]) + Vector2(0, -30), 30, Style.OCRE)
+				elif sim.ennemis(moi, ev["j"]):
+					hud.message("%s a fait venir : %s !" % [nom(ev["j"]), qui], Style.ROUGE)
+			"debarque":
+				if ev["j"] == moi:
+					Son.jouer("pose")
+			"sans_rive":
+				if ev["j"] == moi:
+					hud.message("Impossible de débarquer ici : trop loin de la rive", Style.ROUGE)
+			"relais":
+				hud.message("%s est parti : un bot le remplace" % nom(ev["j"]), Style.GRIS)
 	sim.evenements.clear()
 	if sim.joueurs[moi]["elimine"] and sim.gagnant == -2:
-		sim.gagnant = -1
+		if reseau == null:
+			sim.gagnant = -1
+		elif not _spectateur:
+			# En réseau, les autres continuent : on peut regarder la suite
+			_spectateur = true
+			monde.tout_reveler()
+			hud.message("Ton peuple est vaincu. Tu peux regarder la fin.", Style.ROUGE)
 
 func nom(j: int) -> String:
 	return Donnees.civilisations[sim.joueurs[j]["civ"]]["nom"]
@@ -185,11 +280,13 @@ func _terminer() -> void:
 	Son.doser(0.0, -1)
 	if victoire() and not sim.mission.is_empty():
 		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
+	if victoire() and sim.planete != "":
+		Conquete.gagner(sim.planete)
 	hud.fin(victoire())
 
 func sauvegarder() -> void:
 	_temps_sauve = 0.0
-	if finie:
+	if finie or reseau:
 		return
 	# On écrit à côté puis on remplace : une coupure ne détruit pas la partie
 	var f := FileAccess.open("user://partie.tmp", FileAccess.WRITE)
@@ -226,6 +323,14 @@ func selectionner(ids: Array) -> void:
 func guerriers() -> Array:
 	return sim.unites[moi].filter(func(u): return sim.est_militaire(u)).map(func(u): return u.id)
 
+func tous_les(type: String) -> Array:
+	return sim.batiments[moi].filter(func(b): return b.type == type and b.fini).map(func(b): return b.id)
+
+func batiments_choisis() -> Array:
+	return monde.selection.filter(func(i):
+		var e: Entite = sim.ents.get(i)
+		return e and e.genre == Entite.BATIMENT and e.joueur == moi)
+
 func choix_militaires() -> Array:
 	return monde.selection.filter(func(i):
 		var e: Entite = sim.ents.get(i)
@@ -241,7 +346,7 @@ func _toucher(p: Vector2) -> Entite:
 			if u.abri > 0 or not monde.est_visible(u):
 				continue
 			var gros: bool = u.type == "mammouth"
-			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else -24)) - (28.0 if gros else 0.0)
+			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else -24) + Monde.hauteur(u)) - (28.0 if gros else 0.0)
 			# Un guerrier ou un ennemi est plus facile à toucher qu'un villageois au travail
 			if u.type == "villageois" and u.joueur == moi:
 				d += 9
@@ -287,6 +392,19 @@ func _tap(p: Vector2) -> void:
 			else:
 				armee.append(e.id)
 			selectionner(armee)
+		elif e.genre == Entite.BATIMENT and e.fini and sim.carac(e).has("forme"):
+			# Bâtiments du même type : on les ajoute un à un, ou tous d'un double toucher
+			var bats := batiments_choisis()
+			var meme: bool = not bats.is_empty() and sim.ents[bats[0]].type == e.type
+			if _dernier_tap["id"] == e.id and maintenant - _dernier_tap["t"] < 0.4:
+				selectionner(tous_les(e.type))
+			elif meme and e.id in bats and bats.size() > 1:
+				bats.erase(e.id)
+				selectionner(bats)
+			elif meme and not e.id in bats:
+				selectionner(bats + [e.id])
+			else:
+				selectionner([e.id])
 		else:
 			selectionner([e.id])
 		_agacement = _agacement + 1 if _dernier_tap["id"] == e.id and maintenant - _dernier_tap["t"] < 3.0 else 0
@@ -295,6 +413,15 @@ func _tap(p: Vector2) -> void:
 		return
 	if e and e.joueur == moi:
 		return
+	if hud.debarquement:
+		hud.debarquement = false
+		var bateaux := miennes.filter(func(i): return sim.ents[i].type == "transport")
+		if not bateaux.is_empty():
+			ordre({"t": "debarquer", "ids": bateaux, "x": int(but.x), "y": int(but.y)})
+			monde.marquer(m, Style.OCRE)
+			Son.jouer("clic")
+			hud.rafraichir()
+			return
 	if not miennes.is_empty():
 		if e and (e.type == "mammouth" or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
@@ -313,13 +440,17 @@ func _tap(p: Vector2) -> void:
 				hud.message("Ton peuple ne sait pas encore exploiter ça : il faut %s" % _article(Donnees.ages[Donnees.ressources["age"][Simulation._metier_de(e)]]["nom"]), Style.ROUGE)
 		else:
 			# Un ordre de marche va jusqu'au bout ; le mode combat s'arrête pour se battre
+			var case_but := Vector2i(int(but.x) / 1000, int(but.y) / 1000)
+			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
+				hud.message("La mer barre la route : il faut un transport (port)", Style.OCRE)
 			ordre({"t": "assaut" if hud.combat else "aller", "ids": miennes, "x": int(but.x), "y": int(but.y)})
 			monde.marquer(m, Style.VERT)
 			_crier(miennes, _ennemi_vers(but))
 		Son.jouer("clic")
 		return
-	if sel.size() == 1 and sim.ents[sel[0]].joueur == moi and sim.ents[sel[0]].type in ["camp", "atelier", "chateau", "port"] and e == null and hud.ralliement:
-		ordre({"t": "ralliement", "batiment": sel[0], "x": int(but.x), "y": int(but.y)})
+	if e == null and hud.ralliement and not batiments_choisis().is_empty():
+		for i in batiments_choisis():
+			ordre({"t": "ralliement", "batiment": i, "x": int(but.x), "y": int(but.y)})
 		hud.ralliement = false
 		monde.marquer(m, Color.WHITE)
 		hud.rafraichir()
@@ -388,6 +519,22 @@ func renforcer(g: Entite) -> void:
 		ordre({"t": "renfort", "cible": g.id})
 		monde.marquer(monde.pos(g), Style.OCRE)
 	selectionner([g.id])
+
+func embarquer(ids: Array) -> void:
+	## Vers les transports choisis, sinon vers les plus proches qui ont de la place.
+	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0)
+	if gens.is_empty():
+		return
+	var u0: Entite = sim.ents[gens[0]]
+	var bateaux: Array = sim.unites[moi].filter(func(u): return u.type == "transport" and sim.abrites(u) < sim.carac(u)["places"])
+	bateaux.sort_custom(func(a, b): return (a.id in ids and not b.id in ids) or ((a.id in ids) == (b.id in ids) and sim.distance(u0, a) < sim.distance(u0, b)))
+	if bateaux.is_empty():
+		hud.message("Aucun transport libre : forme-en un au port", Style.ROUGE)
+		return
+	bateaux = bateaux.slice(0, ceili(gens.size() / 10.0))
+	ordre({"t": "embarquer", "ids": gens, "cibles": bateaux.map(func(u): return u.id)})
+	hud.message("Tout le monde à bord !")
+	Son.jouer("clic")
 
 func _aider(ids: Array, b: Entite) -> bool:
 	var v := ids.filter(func(i): return sim.ents[i].type == "villageois")

@@ -385,7 +385,7 @@
     "Citadelle orbitale"
    ]
   ],
-  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois, forme fantassins et béliers. Trois au plus.",
+  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois et forme ton unité unique et ton champion. Trois au plus.",
   "cout_ages": [
    [
     2,
@@ -417,6 +417,12 @@
   "abri": 20,
   "limite": 3,
   "forme": [
+   "paladin",
+   "trappeur",
+   "droujinnik",
+   "repetition",
+   "elephant",
+   "samourai", "tortue", "aigle", "ours", "dragon", "tigre", "renard",
    "melee",
    "belier"
   ]
@@ -451,8 +457,112 @@
   "armure": 10,
   "forme": [
    "peche",
+   "transport",
    "navire",
    "bombarde"
+  ]
+ },
+ "eglise": {
+  "age": 2,
+  "noms": [
+   [
+    2,
+    "Église"
+   ],
+   [
+    5,
+    "Cathédrale"
+   ],
+   [
+    8,
+    "Sanctuaire de lumière"
+   ]
+  ],
+  "role": "Forme les prêtres, qui soignent les tiens et convertissent les ennemis",
+  "cout": {
+   "bois": 120,
+   "pierre": 120
+  },
+  "temps": 300,
+  "pv": 650,
+  "taille": 3,
+  "vision": 6,
+  "armure": 0,
+  "forme": [
+   "pretre"
+  ]
+ },
+ "universite": {
+  "age": 3,
+  "noms": [
+   [
+    3,
+    "Université"
+   ],
+   [
+    8,
+    "Campus"
+   ]
+  ],
+  "role": "Recherche les grandes améliorations : guerriers, récoltes, bâtiments",
+  "cout": {
+   "bois": 180,
+   "pierre": 120
+  },
+  "temps": 340,
+  "pv": 650,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0,
+  "limite": 1
+ },
+ "aerodrome": {
+  "age": 4,
+  "noms": [
+   [
+    4,
+    "Champ de ballons"
+   ],
+   [
+    6,
+    "Aérodrome"
+   ],
+   [
+    9,
+    "Astroport"
+   ]
+  ],
+  "role": "Forme ballons, chasseurs et bombardiers. L'aviation survole murs, forêts et mers.",
+  "cout_ages": [
+   [
+    4,
+    {
+     "bois": 200,
+     "or": 60
+    }
+   ],
+   [
+    6,
+    {
+     "bois": 80,
+     "metal": 200,
+     "or": 60
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 200,
+   "or": 60
+  },
+  "temps": 340,
+  "pv": 700,
+  "taille": 3,
+  "vision": 8,
+  "armure": 0,
+  "forme": [
+   "ballon",
+   "chasseur",
+   "bombardier"
   ]
  },
  "fusee": {

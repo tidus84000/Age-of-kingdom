@@ -8,6 +8,9 @@ uniform sampler2D herbe : filter_linear_mipmap, repeat_enable, source_color;
 uniform sampler2D terre : filter_linear_mipmap, repeat_enable, source_color;
 uniform sampler2D sable : filter_linear_mipmap, repeat_enable, source_color;
 uniform float n = 48.0;
+uniform vec3 autre_sol : source_color = vec3(0.6);  // couleur du monde visité
+uniform float autre = 0.0;  // 0 : la Terre
+uniform vec3 autre_eau : source_color = vec3(0.2);
 
 void fragment() {
 	vec2 p = UV;
@@ -17,8 +20,17 @@ void fragment() {
 	// Deux échelles d'herbe mêlées : on ne voit pas la répétition
 	vec3 h = mix(texture(herbe, p / 5.3).rgb, texture(herbe, p.yx / 8.9 + 0.3).rgb, 0.45);
 	h *= mix(vec3(0.80, 0.94, 0.70), vec3(1.24, 1.14, 0.86), smoothstep(0.32, 0.68, grand));
+	// Ailleurs que sur Terre : même relief de matière, autre couleur, et des cratères
+	float gris = dot(h, vec3(0.35, 0.5, 0.15));
+	h = mix(h, autre_sol * (0.45 + gris * 1.5), autre);
+	vec2 q = p / 7.0;
+	vec2 id = floor(q);
+	vec2 alea = fract(sin(vec2(dot(id, vec2(127.1, 311.7)), dot(id, vec2(269.5, 183.3)))) * 43758.5);
+	float dc = length(fract(q) - 0.3 - alea * 0.4) / (0.10 + 0.16 * alea.x);
+	h *= 1.0 + autre * step(0.45, alea.y) * (0.30 * smoothstep(0.25, 0.0, abs(dc - 1.0)) - 0.22 * smoothstep(1.0, 0.5, dc));
 	vec2 v = texture(voirie, p / n).rg;
 	vec3 t = texture(terre, p / 4.1).rgb;
+	t = mix(t, autre_sol * (0.30 + dot(t, vec3(0.5))), autre * 0.9);
 	float usure = smoothstep(0.30, 0.55, v.r + (moyen - 0.5) * 0.8);
 	float naturelle = smoothstep(0.63, 0.76, moyen) * 0.6;
 	vec3 c = mix(h, t, max(usure * 0.85, naturelle));
@@ -28,12 +40,14 @@ void fragment() {
 	c *= 1.0 - 0.35 * smoothstep(0.20, 0.42, v.g) * (1.0 - pave);
 	c = mix(c, dalle, pave);
 	float e = m.r + (moyen - 0.5) * 0.24;
-	c = mix(c, texture(sable, p / 3.7).rgb, smoothstep(0.14, 0.30, e));
+	vec3 plage = texture(sable, p / 3.7).rgb;
+	c = mix(c, mix(plage, autre_sol * plage * 1.25, autre), smoothstep(0.14, 0.30, e));
 	c *= 1.0 - 0.30 * smoothstep(0.30, 0.40, e);
 	// Eau : fond, reflets mouvants, écume au bord
 	float a = texture(bruit, p / 6.0 + vec2(TIME * 0.011, TIME * 0.017)).r;
 	float b = texture(bruit, p / 3.1 - vec2(TIME * 0.019, TIME * 0.008)).r;
 	vec3 eau = mix(vec3(0.22, 0.60, 0.58), vec3(0.06, 0.34, 0.45), smoothstep(0.42, 1.0, e));
+	eau = mix(eau, autre_eau * mix(1.5, 0.9, smoothstep(0.42, 1.0, e)), autre);
 	eau += vec3(0.07, 0.11, 0.12) * smoothstep(0.48, 0.70, (a + b) * 0.5);
 	eau += vec3(0.20, 0.23, 0.22) * smoothstep(0.70, 0.76, (a + b) * 0.5);
 	float ecume = smoothstep(0.035, 0.0, abs(e - 0.425 - (a - 0.5) * 0.10));

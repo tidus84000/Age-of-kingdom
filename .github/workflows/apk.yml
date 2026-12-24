@@ -19,7 +19,7 @@ env:
 jobs:
   apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
 
@@ -63,7 +63,10 @@ jobs:
           ~/godot/godot --headless --import
           ~/godot/godot --headless -s tests/simuler.gd
           ~/godot/godot --headless -- placement
-          timeout 300 ~/godot/godot --headless -- captures
+          timeout 480 ~/godot/godot --headless -- captures
+          ~/godot/godot --headless -- reseau hote & hote=$!
+          ~/godot/godot --headless -- reseau invite
+          wait $hote
 
       - name: Construire l'APK
         env:

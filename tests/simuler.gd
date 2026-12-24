@@ -17,6 +17,8 @@ func _init() -> void:
 		_duels(int(a[1]))
 	elif a[0] == "niveaux":
 		_niveaux(int(a[1]))
+	elif a[0] == "champions":
+		ok = _champions()
 	elif a[0] == "campagne":
 		_campagne(int(a[1]), int(a[2]))
 	elif a[0] == "voir":
@@ -290,6 +292,103 @@ func _verifier() -> bool:
 			for q in nb:
 				bat = maxi(bat, x.nombre(q, "peche") + x.nombre(q, "navire") + x.nombre(q, "bombarde"))
 			ok = _dire("carte « %s » à %d : %d cases navigables, jusqu'à %d bateaux par bot" % [relief, nb, x.mers.size(), bat], bat >= 3) and ok
+	# 4 sexies. Recherche, prêtres, aviation, transports, unités uniques
+	r = Simulation.nouvelle(6, camps(["japon", "russie"], [0, 0]), {"age": 6, "taille": 64})
+	r.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+	var base: Vector2i = r.departs[0]
+	var poser := func(type: String) -> Entite:
+		for d in range(4, 16):
+			for x in range(-d, d + 1):
+				for y in range(-d, d + 1):
+					if r.peut_placer(type, base.x + x, base.y + y, 1):
+						return r._creer_batiment(type, 0, base.x + x, base.y + y, true)
+		return null
+	var uni: Entite = poser.call("universite")
+	var att: int = r.stats[0]["melee"]["attaque"]
+	r.commander({"j": 0, "t": "rechercher", "tech": "metallurgie", "batiment": uni.id})
+	r.commander({"j": 0, "t": "rechercher", "tech": "metallurgie", "batiment": uni.id})
+	r.commander({"j": 0, "t": "rechercher", "tech": "lames", "batiment": uni.id})
+	r.avancer()
+	var file_ok := uni.file == ["@metallurgie"]
+	for i in 460:
+		r.avancer()
+	ok = _dire("une amélioration se paie une fois et renforce l'armée", file_ok and r.stats[0]["melee"]["attaque"] > att and "metallurgie" in r.joueurs[0]["techs"] and r.stats[1]["melee"]["attaque"] < r.stats[0]["melee"]["attaque"]) and ok
+	ok = _dire("unité unique réservée à sa civilisation", r.debloque(0, "samourai") and not r.debloque(0, "paladin") and not r.debloque(1, "samourai") and r.unique_de(1) == "droujinnik") and ok
+	var loin: Vector2i = r._places(Vector2i(32, 32), 1)[0]
+	var pr := r._creer_unite("pretre", 0, loin)
+	var vic := r._creer_unite("melee", 1, r._places(loin + Vector2i(4, 0), 1)[0])
+	vic.etat = Entite.MARCHE  # il ne se défend pas
+	r.commander({"j": 0, "t": "attaquer", "ids": [pr.id], "cible": vic.id})
+	for i in 90:
+		vic.dest = Vector2i(vic.x, vic.y)
+		vic.cible = 0
+		vic.recharge = 50
+		r.avancer()
+	ok = _dire("le prêtre convertit un soldat", vic.joueur == 0 and vic in r.unites[0] and not vic in r.unites[1]) and ok
+	vic.pv = vic.pv_max / 2
+	var pv0 := vic.pv
+	for i in 200:
+		r.avancer()
+	ok = _dire("puis il le soigne", vic.pv > pv0) and ok
+	var char_ := r._creer_unite("siege", 1, loin)
+	ok = _dire("pas d'engin converti sans Rédemption", not r.convertible(0, char_)) and ok
+	char_.pv = 0
+	var avion := r._creer_unite("bombardier", 1, loin)
+	var lancier := r._creer_unite("melee", 0, loin)
+	ok = _dire("les fantassins n'atteignent pas le ciel, les tireurs si", not r._peut_viser(lancier, avion) and r._peut_viser(r._creer_unite("tir", 0, loin), avion)) and ok
+	r = Simulation.nouvelle(6, camps(["japon", "russie"], [0, 0]), {"age": 7, "taille": 64})
+	var bombes := []
+	for i in 6:
+		bombes.append(r._creer_unite("bombardier", 0, r.departs[0]).id)
+	var cible_: Entite = r.batiments[1][0]
+	r.commander({"j": 0, "t": "attaquer", "ids": bombes, "cible": cible_.id})
+	for i in 900:
+		r.avancer()
+	ok = _dire("les bombardiers volent par-dessus tout (foyer à %d %%)" % (100 * maxi(0, cible_.pv) / cible_.pv_max), cible_.pv < cible_.pv_max * 7 / 10) and ok
+	r = Simulation.nouvelle(12, camps(["europe", "inde"], [0, 0]), {"age": 3, "relief": "iles", "taille": 64})
+	var sep: bool = r.ile(r.departs[0] + Vector2i(-1, -1)) != r.ile(r.departs[1] + Vector2i(-1, -1))
+	var bac := r._creer_unite("transport", 0, r._places(r.departs[0], 1, r._mer)[0])
+	var troupe_ := []
+	for i in 12:
+		troupe_.append(r._creer_unite("melee", 0, r._places(r.departs[0] + Vector2i(4, 4), 12)[i]).id)
+	r.commander({"j": 0, "t": "embarquer", "ids": troupe_, "cibles": [bac.id]})
+	for i in 500:
+		r.avancer()
+	var montes := r.abrites(bac)
+	r.commander({"j": 0, "t": "debarquer", "ids": [bac.id], "x": r.departs[1].x * 1000, "y": r.departs[1].y * 1000})
+	for i in 60:
+		r.avancer()
+	var r2 := Simulation.charger(bytes_to_var(var_to_bytes(r.sauver())))
+	for i in 700:
+		r.avancer()
+		r2.avancer()
+	var arrives := 0
+	for i in troupe_:
+		if r.ents.has(i) and r.ile(r.case_de(r.ents[i])) == r.ile(r.departs[1] + Vector2i(-1, -1)):
+			arrives += 1
+	ok = _dire("îles séparées ; %d embarqués, %d débarqués et au combat" % [montes, arrives], sep and montes == 10 and arrives >= 5 and r.empreinte() == r2.empreinte()) and ok
+	for nb in [2, 3, 4, 6]:
+		var x := Simulation.nouvelle(77 + nb, camps(["japon", "russie", "inde", "chine", "europe", "etats_unis"].slice(0, nb), [5, 5, 5, 5, 5, 5].slice(0, nb)), {"relief": "iles", "taille": [0, 0, 48, 64, 64, 84, 104][nb], "age": 4})
+		var ter := 0
+		var vus_ := {}
+		while x.tour < 15000 and x.gagnant == -2:
+			x.avancer()
+			for e in x.evenements:
+				if e["t"] in ["debarque", "converti", "tech"]:
+					vus_[e["t"]] = vus_.get(e["t"], 0) + 1
+			x.evenements.clear()
+		for q in nb:
+			ter += x.joueurs[q]["techs"].size()
+		ok = _dire("bots sur %d îles : gagnant %d à %d min, %s" % [nb, x.gagnant, x.tour / 600, vus_], vus_.get("debarque", 0) > 0 and ter > 5) and ok
+	for monde_ in Donnees.planetes:
+		var cs := [{"civ": "inde", "niveau": 0, "equipe": 0}]
+		for k in monde_["nombre"]:
+			cs.append({"civ": "russie", "niveau": monde_["niveau"], "equipe": 1})
+		var x := Simulation.nouvelle(5, cs, {"relief": monde_["relief"], "taille": monde_["taille"], "age": monde_["age"], "planete": monde_["id"], "regles": [monde_["effets"]]})
+		for k in 300:
+			x.avancer()
+		var y := Simulation.charger(bytes_to_var(var_to_bytes(x.sauver())))
+		ok = _dire("monde : " + monde_["nom"], y.empreinte() == x.empreinte() and not x.debloque(0, "fusee")) and ok
 	# 4 quinquies. Campagne : chaque mission démarre, se sauvegarde et se perd si le foyer tombe
 	var bonnes := 0
 	for i in Donnees.campagne["missions"].size():
@@ -312,6 +411,7 @@ func _verifier() -> bool:
 		else:
 			print("  mission ", i + 1, " : gagnant ", c.gagnant, " ", c.mission["perdu"], " empreintes ", c.empreinte() == d.empreinte())
 	ok = _dire("campagne : %d missions sur 10 saines" % bonnes, bonnes == 10) and ok
+	ok = _champions() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -415,3 +515,45 @@ func _campagne(niveau: int, difficulte: int) -> void:
 		for x in Donnees.campagne["missions"][i]["objectifs"]:
 			l.append(Mission.avancement(s, x))
 		print("%2d. %-22s %s à %2d:%02d  objectifs %s bonus %s  %s  unités %d (%d ms/100 tours)" % [i + 1, Donnees.campagne["missions"][i]["nom"], {0: "GAGNÉE", -1: "perdue", -2: "en cours"}.get(s.gagnant, "?"), s.tour / 600, s.tour / 10 % 60, l, s.mission["bonus"], s.mission["perdu"], s.unites[0].size(), (Time.get_ticks_msec() - t0) * 100 / s.tour])
+
+func _champions() -> bool:
+	## Un par civilisation, un seul à la fois, et de valeur comparable.
+	var ok := true
+	var civs: Array = Donnees.civilisations.keys()
+	for civ in civs:
+		var s := Simulation.nouvelle(77, [{"civ": civ, "niveau": 0}, {"civ": "europe" if civ != "europe" else "inde", "niveau": 0}], {"taille": 48, "age": 4, "relief": "terres"})
+		var type := s.champion_de(0)
+		var p: Vector2i = s._places(s.departs[0] + Vector2i(6, -6), 1)[0]
+		s._creer_batiment("chateau", 0, p.x, p.y, true)
+		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+		for i in 3:
+			s.commander({"j": 0, "t": "former", "type": type, "attendre": true})
+		for i in 950:
+			s.avancer()
+		var un: bool = s.nombre(0, type) == 1 and s.joueurs[0]["stock"][5] >= 9000 and s.joueurs[0]["stock"][4] <= 8700 and s.joueurs[0]["attente"].is_empty()
+		# Un groupe mêlé, d'un coût proche de la moitié du champion, doit perdre ; le double doit gagner souvent
+		var issues := []
+		for nb in [8, 16, 28]:
+			var d := Simulation.nouvelle(5, [{"civ": civ, "niveau": 0}, {"civ": "russie" if civ != "russie" else "japon", "niveau": 0}], {"taille": 48, "age": 4, "relief": "terres"})
+			var c: Vector2i = d._places(Vector2i(24, 24), 1)[0]
+			var h := d._creer_unite(type, 0, c)
+			var ids := []
+			var pl := d._places(c + Vector2i(7, 0), nb)
+			for i in nb:
+				ids.append(d._creer_unite(["melee", "tir", "lance", "tir"][i % 4], 1, pl[i]).id)
+			d.commander({"j": 0, "t": "assaut", "ids": [h.id], "x": c.x * 1000 + 7000, "y": c.y * 1000})
+			d.commander({"j": 1, "t": "assaut", "ids": ids, "x": c.x * 1000, "y": c.y * 1000})
+			for i in 900:
+				d.avancer()
+			issues.append("%d%%/%d" % [100 * maxi(0, h.pv) / h.pv_max, ids.filter(func(i): return d.ents.has(i) and d.ents[i].joueur == 1).size()])
+		# Perdu, il peut revenir
+		for u in s.unites[0]:
+			if u.type == type:
+				u.pv = 0
+		s._morts = true
+		s.avancer()
+		s.commander({"j": 0, "t": "former", "type": type})
+		s.avancer()
+		var revient: bool = s.batiments[0].any(func(b): return type in b.file)
+		ok = _dire("champion %s : unique %s, revient %s, contre 8/16/28 guerriers (vie/survivants) %s" % [s.stats[0][type]["nom"], un, revient, issues], un and revient) and ok
+	return ok
