@@ -47,7 +47,14 @@ func bouton(texte: String) -> void:
 	if b == null:
 		verifier("bouton « %s »" % texte, false)
 		return
+	# Temps suspendu le temps du toucher : sur une machine lente, le panneau se redessinait juste avant
+	var e: Partie = p.ecran as Partie
+	var gel: bool = e != null and not e.pause and e.reseau == null
+	if gel:
+		e.pause = true
 	await doigt(b.get_global_rect().get_center())
+	if gel and is_instance_valid(e) and p.ecran == e and e.hud._modale == null:
+		e.pause = false
 
 func _trouver(n: Node, texte: String) -> Button:
 	for c in n.get_children():
@@ -600,6 +607,11 @@ func nouveautes() -> void:
 	await bouton("Embarquer")
 	avancer(400)
 	var tr: Entite = e.sim.unites[0].filter(func(u): return u.type == "transport")[0]
+	if e.sim.abrites(tr) != 6:
+		print("  à bord : ", e.sim.abrites(tr), " graine ", e.sim.graine, " bateau ", e.sim.case_de(tr), " état ", tr.etat, " pv ", tr.pv, " choisis ", e.monde.selection, " fin ", e.sim.gagnant)
+		for i in gens:
+			if e.sim.ents.has(i):
+				print("    ", e.sim.ents[i].etat, " en ", e.sim.case_de(e.sim.ents[i]), " cible ", e.sim.ents[i].cible)
 	verifier("tous à bord", e.sim.abrites(tr) == 6)
 	e.selectionner([tr.id])
 	await attendre(0.3)
