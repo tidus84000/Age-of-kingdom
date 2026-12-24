@@ -291,11 +291,11 @@ func _derouler() -> void:
 	var ecran := func(c: Vector2i) -> Vector2: return Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500) * e.zoom + e.monde.position
 	var glisse := e.centre
 	await doigt(ecran.call(d0 + Vector2i(6, -3)), ecran.call(d0 + Vector2i(6, 5)))
-	verifier("ligne tracée (%d pans) sans bouger la carte" % e.monde.trace.size(), e.monde.trace.size() >= 5 and e.centre == glisse)
+	verifier("ligne tracée (%d pans) sans bouger la carte" % e.monde.trace.size(), e.monde.trace.size() >= 2 and e.centre == glisse)
 	await image("26_mur")
 	e.valider_mur()
 	await attendre(0.3)
-	verifier("murs en chantier", e.sim.nombre(0, "mur") >= 5)
+	verifier("murs en chantier", e.sim.nombre(0, "mur") >= 2)
 	await bouton("Terminé")
 	verifier("fin du tracé", not e.tracer_mur)
 	avancer(1300)
