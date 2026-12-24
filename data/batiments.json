@@ -1,0 +1,8 @@
+{
+  "foyer": {"nom": "Foyer", "role": "Cœur du clan : forme les villageois et reçoit les récoltes. S'il tombe, la partie est perdue.", "cout": {"bois": 350, "pierre": 250}, "temps": 900, "pv": 1500, "taille": 3, "vision": 8, "population": 10, "depot": true, "forme": ["villageois"], "attaque": 7, "portee": 5500, "cadence": 14},
+  "hutte": {"nom": "Hutte", "role": "+6 places de population", "cout": {"bois": 50}, "temps": 160, "pv": 320, "taille": 2, "vision": 4, "population": 6},
+  "depot": {"nom": "Dépôt", "role": "À poser près du bois, de la pierre ou de la nourriture", "cout": {"bois": 60}, "temps": 160, "pv": 320, "taille": 2, "vision": 5, "depot": true},
+  "champ": {"nom": "Champ", "role": "Nourriture sans fin pour 2 villageois", "cout": {"bois": 60}, "temps": 130, "pv": 160, "taille": 2, "vision": 3, "traversable": true, "places": 2},
+  "camp":  {"nom": "Camp de guerre", "role": "Forme les guerriers", "cout": {"bois": 120}, "temps": 260, "pv": 700, "taille": 3, "vision": 6, "forme": ["massier", "lancier", "frondeur"]},
+  "tour":  {"nom": "Tour de guet", "role": "Voit loin et tire sur les ennemis", "cout": {"bois": 50, "pierre": 90}, "temps": 260, "pv": 480, "taille": 1, "vision": 9, "attaque": 9, "portee": 6000, "cadence": 13}
+}

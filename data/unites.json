@@ -1,0 +1,7 @@
+{
+  "villageois": {"nom": "Villageois", "role": "Récolte et construit tout seul", "cout": {"nourriture": 50}, "temps": 100, "pv": 40, "attaque": 3, "portee": 900, "cadence": 15, "vitesse": 135, "vision": 5, "age": 0, "charge": 12, "bonus": {}},
+  "massier":    {"nom": "Massier", "role": "Fort contre frondeurs et bâtiments", "cout": {"nourriture": 55, "bois": 20}, "temps": 130, "pv": 90, "attaque": 8, "portee": 900, "cadence": 12, "vitesse": 150, "vision": 6, "age": 0, "militaire": true, "bonus": {"frondeur": 160, "batiment": 160}},
+  "lancier":    {"nom": "Lancier", "role": "Fort contre massiers et mammouths", "cout": {"nourriture": 45, "bois": 35}, "temps": 130, "pv": 80, "attaque": 7, "portee": 1200, "cadence": 12, "vitesse": 135, "vision": 6, "age": 0, "militaire": true, "bonus": {"massier": 160, "mammouth": 220}},
+  "frondeur":   {"nom": "Frondeur", "role": "Attaque à distance, fort contre lanciers", "cout": {"nourriture": 35, "pierre": 30}, "temps": 130, "pv": 48, "attaque": 7, "portee": 4300, "cadence": 15, "vitesse": 135, "vision": 7, "age": 0, "militaire": true, "distance": true, "bonus": {"lancier": 160, "batiment": 40}},
+  "mammouth":   {"nom": "Mammouth", "role": "Se défend si on l'attaque. Donne beaucoup de viande.", "cout": {}, "temps": 0, "pv": 420, "attaque": 16, "portee": 1300, "cadence": 18, "vitesse": 120, "vision": 5, "age": 0, "neutre": true, "bonus": {}}
+}

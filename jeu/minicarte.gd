@@ -1,0 +1,60 @@
+class_name Minicarte
+extends Control
+
+var partie: Partie
+var hud: Hud
+var _t := 0.0
+
+func _init() -> void:
+	custom_minimum_size = Vector2(236, 126)
+	mouse_filter = Control.MOUSE_FILTER_STOP
+
+func _process(dt: float) -> void:
+	_t += dt
+	if _t > 0.12:
+		_t = 0
+		queue_redraw()
+
+func _k() -> float:
+	return minf((size.x - 12) / (Monde.N * 96.0), (size.y - 12) / (Monde.N * 48.0))
+
+func _pt(p: Vector2) -> Vector2:
+	return Vector2(size.x / 2, 6) + p * _k()
+
+func _draw() -> void:
+	var n := Monde.N
+	var pts := PackedVector2Array()
+	var uv := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
+	for q in uv:
+		pts.append(_pt(Monde.vers_ecran(q.x * n * 1000, q.y * n * 1000)))
+	draw_colored_polygon(pts, Color("14100d"))
+	draw_polygon(pts, PackedColorArray([Color("8a9a55")]), uv, partie.monde._tex_vue)
+	pts.append(pts[0])
+	draw_polyline(pts, Style.BORD, 3, true)
+	var s := partie.sim
+	for g in s.gisements:
+		if partie.monde.a_explore(Vector2i(g.cx, g.cy)):
+			var c := Color("3d6b35")
+			if g.type == "rocher":
+				c = Color("c3c8cc")
+			elif g.type != "arbre":
+				c = Color("e8455c")
+			draw_rect(Rect2(_pt(Monde.vers_ecran(g.x, g.y)) - Vector2(1.5, 1), Vector2(3, 2)), c)
+	for l in [s.batiments[0], s.batiments[1], s.unites[0], s.unites[1], s.unites[2]]:
+		for e in l:
+			if partie.monde.est_visible(e):
+				var r: float = 2.0 if e.genre == Entite.UNITE else 1.5 + e.taille * 1.3
+				var p := _pt(Monde.vers_ecran(e.x, e.y))
+				draw_circle(p, r + 1, Color("1f1611"))
+				draw_circle(p, r, partie.monde.couleur(e.joueur) if e.joueur >= 0 else Color("7a4f33"))
+	var t := partie.taille_ecran() / partie.zoom
+	var rect := Rect2(_pt(partie.centre - t / 2), t * _k())
+	draw_rect(rect.intersection(Rect2(Vector2.ZERO, size)), Color.WHITE, false, 2)
+	if hud.alerte_t > 0:
+		draw_arc(_pt(Monde.vers_ecran(hud.alerte.x, hud.alerte.y)), 6 + fmod(hud.alerte_t, 1.0) * 14, 0, TAU, 20, Style.ROUGE, 3, true)
+
+func _gui_input(ev: InputEvent) -> void:
+	if (ev is InputEventScreenTouch and ev.pressed) or ev is InputEventScreenDrag:
+		partie.elan = Vector2.ZERO
+		partie.centre = (ev.position - Vector2(size.x / 2, 6)) / _k()
+		accept_event()

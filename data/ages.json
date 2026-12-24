@@ -1,0 +1,18 @@
+{
+  "ages": [
+    {"id": "pierre", "nom": "Âge de pierre", "jouable": true},
+    {"id": "bronze", "nom": "Âge du bronze", "jouable": true, "cout": {"nourriture": 450, "bois": 200, "pierre": 150}, "temps": 400,
+      "voies": {
+        "guerriere": {"nom": "Voie guerrière", "texte": "Guerriers : +15 % d'attaque et de vie", "effets": {"militaire.attaque": 15, "militaire.pv": 15}},
+        "savante":   {"nom": "Voie savante", "texte": "Récolte +18 %, construction +25 %", "effets": {"recolte": 18, "construction": 25}}
+      }},
+    {"id": "fer", "nom": "Âge du fer"},
+    {"id": "medieval", "nom": "Âge médiéval"},
+    {"id": "renaissance", "nom": "Renaissance"},
+    {"id": "industriel", "nom": "Âge industriel"},
+    {"id": "guerres", "nom": "Guerres mondiales"},
+    {"id": "atomique", "nom": "Âge atomique"},
+    {"id": "numerique", "nom": "Âge numérique"},
+    {"id": "spatial", "nom": "Âge spatial"}
+  ]
+}

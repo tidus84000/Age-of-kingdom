@@ -1,0 +1,41 @@
+config_version=5
+
+[application]
+
+config/name="Age of Kingdom"
+config/version="0.1.0"
+run/main_scene="res://jeu/principal.tscn"
+config/features=PackedStringArray("4.5", "GL Compatibility")
+config/icon="res://assets/icone.png"
+config/quit_on_go_back=false
+boot_splash/bg_color=Color(0.11, 0.08, 0.06, 1)
+boot_splash/show_image=false
+
+[display]
+
+window/size/viewport_width=1560
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=4
+
+[importer_defaults]
+
+texture={
+"compress/mode": 0,
+"mipmaps/generate": true,
+"process/fix_alpha_border": true
+}
+
+[input_devices]
+
+pointing/emulate_touch_from_mouse=false
+pointing/emulate_mouse_from_touch=true
+
+[rendering]
+
+renderer/rendering_method="gl_compatibility"
+renderer/rendering_method.mobile="gl_compatibility"
+textures/canvas_textures/default_texture_filter=3
+textures/vram_compression/import_etc2_astc=true
+environment/defaults/default_clear_color=Color(0.11, 0.08, 0.06, 1)

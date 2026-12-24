@@ -1,0 +1,56 @@
+class_name Entite
+extends RefCounted
+## Unité, bâtiment ou gisement. Positions en millièmes de case (entiers).
+
+enum { UNITE, BATIMENT, GISEMENT }
+enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT }
+
+const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
+	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t",
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite"]
+
+var id := 0
+var genre := UNITE
+var type := ""
+var joueur := -1
+var x := 0
+var y := 0
+var px := 0  # position au tour précédent, pour l'affichage fluide
+var py := 0
+var pv := 1
+var pv_max := 1
+# Unités
+var etat := REPOS
+var cible := 0
+var chemin := PackedInt32Array()
+var etape := 0
+var dest := Vector2i(-1, -1)  # but d'un assaut, ou poste à garder au repos
+var recharge := 0
+var metier := -1
+var charge := 0  # en millièmes
+var charge_type := -1
+var gisement := 0
+var vu_t := 0
+# Bâtiments et gisements
+var cx := 0
+var cy := 0
+var taille := 1
+var avance := 0
+var fini := true
+var file: Array = []
+var file_t := 0
+var ralliement := Vector2i(-1, -1)
+var quantite := 0
+
+func en_dico() -> Dictionary:
+	var d := {}
+	for c in CHAMPS:
+		d[c] = get(c)
+	return d.duplicate(true)
+
+static func depuis(d: Dictionary) -> Entite:
+	var e := Entite.new()
+	for c in CHAMPS:
+		if d.has(c):
+			e.set(c, d[c])
+	return e
