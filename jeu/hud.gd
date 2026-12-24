@@ -301,7 +301,7 @@ func _process(dt: float) -> void:
 			x[0].disabled = not x[2].call() or not (riche or attendre)
 			x[3].modulate.a = 0.45 if x[0].disabled else (1.0 if riche else 0.72)
 	var sig := _signer()
-	if sig != _signature:
+	if sig != _signature and not _doigt_pose():
 		rafraichir()
 	_suivre_objectif()
 	var c := ""
@@ -311,6 +311,14 @@ func _process(dt: float) -> void:
 	if c != _compte.text and c != "":
 		Son.jouer("compte", -10, 950)
 	_compte.text = c
+
+func _doigt_pose() -> bool:
+	## Redessiner un bouton pendant qu'on le touche ferait perdre le toucher.
+	for boite in [_contenu, _attente]:
+		for b in boite.get_children():
+			if b is Button and b.is_pressed():
+				return true
+	return _flottant != null and _flottant.find_children("*", "Button", true, false).any(func(b): return b.is_pressed())
 
 func _maj_age() -> void:
 	## Le bouton d'âge montre en permanence où l'on en est et ce qui manque.
