@@ -24,7 +24,7 @@ static func options(id: int, civ: String, difficulte: int) -> Array:
 
 static func preparer(s: Simulation, id: int, difficulte: int) -> void:
 	var m: Dictionary = Donnees.campagne["missions"][id]
-	s.mission = {"id": id, "difficulte": difficulte, "age_max": m.get("age_max", 9), "faits": [], "bonus": false, "tues": {},
+	s.mission = {"id": id, "difficulte": difficulte, "age_max": m.get("age_max", 9), "permis": m.get("permis", []), "faits": [], "bonus": false, "tues": {},
 		"vagues": [], "dits": [], "perdu": "", "lieu": Vector2i(-1, -1)}
 	for o in m["objectifs"]:
 		s.mission["faits"].append(false)

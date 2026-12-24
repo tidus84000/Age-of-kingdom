@@ -170,12 +170,17 @@
      "qui": "Ama",
      "texte": "Le métal coule comme de l'eau. Plus rien ne sera comme avant."
     }
+   ],
+   "permis": [
+    "mur",
+    "porte",
+    "tour"
    ]
   },
   {
    "nom": "La route de l'or",
-   "age": 1,
-   "age_max": 2,
+   "age": 2,
+   "age_max": 3,
    "taille": 64,
    "graine": 37,
    "temps_or": 900,
@@ -184,10 +189,10 @@
     {
      "equipe": 0,
      "stock": [
+      500,
       400,
-      350,
-      200,
-      150,
+      300,
+      250,
       0,
       0
      ]
@@ -222,8 +227,8 @@
    "objectifs": [
     {
      "type": "age",
-     "n": 2,
-     "texte": "Entrer dans l'âge du fer"
+     "n": 3,
+     "texte": "Entrer dans l'âge médiéval"
     },
     {
      "type": "nombre",
@@ -260,7 +265,7 @@
     {
      "t": 3,
      "qui": "Karo, marchande",
-     "texte": "L'or se trouve dans les mines, mais il faut savoir forger le fer pour l'en tirer."
+     "texte": "L'or dort dans les mines, mais il faut des mineurs aguerris pour l'en tirer. Prépare le prochain âge."
     },
     {
      "apres": 0,

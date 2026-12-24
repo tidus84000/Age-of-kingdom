@@ -215,10 +215,10 @@ func _choisir(s: Simulation, atelier: String) -> String:
 	var age: int = s.joueurs[j]["age"]
 	if atelier == "atelier":
 		var engins := s.nombre(j, "siege") + s.nombre(j, "belier")
-		if age >= 2 and engins < 1 + s.unites[j].size() / 14:
+		if s.debloque(j, "siege") and engins < 1 + s.unites[j].size() / 14:
 			return "belier" if s.nombre(j, "belier") * 2 < s.nombre(j, "siege") else "siege"
 		return "monte"
-	if age >= 3 and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
+	if s.debloque(j, "soin") and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
 		return "soin"
 	var n: Dictionary = memoire["ennemis"]
 	if s.rng.randi_range(0, 99) < r["contre"]:
@@ -226,9 +226,10 @@ func _choisir(s: Simulation, atelier: String) -> String:
 		for l in LIGNES:
 			if n[l] > n[pire]:
 				pire = l
-		if n[pire] > 0 and CONTRE[pire] in ["melee", "lance", "tir"]:
+		if n[pire] > 0 and CONTRE[pire] in ["melee", "lance", "tir"] and s.debloque(j, CONTRE[pire]):
 			return CONTRE[pire]
-	return ["melee", "lance", "tir"][s.rng.randi_range(0, 2)]
+	var x: String = ["melee", "lance", "tir"][s.rng.randi_range(0, 2)]
+	return x if s.debloque(j, x) else ["lance", "tir"][s.rng.randi_range(0, 1)]
 
 func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
 	## Répartit les villageois selon ce qui va manquer pour la suite.
@@ -278,6 +279,8 @@ func _echanger(s: Simulation, prix: Dictionary) -> void:
 
 func _batir(s: Simulation, type: String, pres: Entite, rmin: int) -> bool:
 	## Essaie de poser un bâtiment ; vrai si commandé, ou si on doit économiser pour.
+	if not s.debloque(j, type):
+		return false
 	if not s.peut_payer(j, s.cout(j, type)):
 		return type in ["hutte", "camp"]
 	var c := s.case_de(pres)
@@ -471,7 +474,7 @@ func _marine(s: Simulation) -> void:
 	if foyer == null or s.joueurs[j]["evolution"] > 0 and port == null:
 		return
 	if port == null:
-		if vill >= mini(12, r["villageois"]) and r["cadence"] < 60 and s.peut_payer(j, s.cout(j, "port")) and s.nombre(j, "camp") > 0:
+		if s.debloque(j, "port") and vill >= mini(12, r["villageois"]) and r["cadence"] < 60 and s.peut_payer(j, s.cout(j, "port")) and s.nombre(j, "camp") > 0:
 			var c := Vector2i(foyer.cx, foyer.cy)
 			for d in range(5, s.n / 2):
 				for x in range(-d, d + 1):

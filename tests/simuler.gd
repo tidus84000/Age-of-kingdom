@@ -193,7 +193,7 @@ func _verifier() -> bool:
 		if dedans < 0 and r.unites[1].any(func(u): return u.type == "melee" and maxi(absi(u.x - f0.x), absi(u.y - f0.y)) < 6500):
 			dedans = i
 	ok = _dire("les murs retiennent l'ennemi, puis cèdent (%d s)" % (dedans / 10), dedans > 120 and r.nombre(0, "mur") + r.nombre(0, "porte") < nb_murs + 4) and ok
-	r = Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]))
+	r = Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]), {"age": 1})
 	r.joueurs[0]["stock"] = [500, 500, 0, 0, 0, 0]
 	var ligne := []
 	for i in 8:
@@ -411,6 +411,7 @@ func _verifier() -> bool:
 		else:
 			print("  mission ", i + 1, " : gagnant ", c.gagnant, " ", c.mission["perdu"], " empreintes ", c.empreinte() == d.empreinte())
 	ok = _dire("campagne : %d missions sur 10 saines" % bonnes, bonnes == 10) and ok
+	ok = _paliers() and ok
 	ok = _champions() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
@@ -515,6 +516,32 @@ func _campagne(niveau: int, difficulte: int) -> void:
 		for x in Donnees.campagne["missions"][i]["objectifs"]:
 			l.append(Mission.avancement(s, x))
 		print("%2d. %-22s %s à %2d:%02d  objectifs %s bonus %s  %s  unités %d (%d ms/100 tours)" % [i + 1, Donnees.campagne["missions"][i]["nom"], {0: "GAGNÉE", -1: "perdue", -2: "en cours"}.get(s.gagnant, "?"), s.tour / 600, s.tour / 10 % 60, l, s.mission["bonus"], s.mission["perdu"], s.unites[0].size(), (Time.get_ticks_msec() - t0) * 100 / s.tour])
+
+func _paliers() -> bool:
+	## Peu de choses au début, un peu plus à chaque âge, et rien d'impossible à payer.
+	var ok := true
+	var total := 0
+	var detail := []
+	for age in 10:
+		var st := Donnees.calculer("inde", [], age)
+		var n := 0
+		for x in Donnees.batiments.keys() + Donnees.unites.keys():
+			if x in ["heros", "mammouth"] or st[x].get("age", 0) > age:
+				continue
+			n += 1
+			for k in st[x]["cout"]:
+				if Donnees.ressources["age"][Donnees.ressources["ordre"].find(k)] > age:
+					ok = false
+					print("  ", st[x]["nom"], " coûte ", k, " trop tôt (âge ", age, ")")
+		detail.append(n - total)
+		ok = ok and n - total <= 8
+		total = n
+	for x in Donnees.technologies:
+		var d: Dictionary = Donnees.technologies[x]
+		if Donnees.batiments[d["batiment"]].get("age", 0) > d["age"]:
+			ok = false
+			print("  ", d["nom"], " avant son bâtiment")
+	return _dire("nouveautés par âge %s" % str(detail), ok)
 
 func _champions() -> bool:
 	## Un par civilisation, un seul à la fois, et de valeur comparable.

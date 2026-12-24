@@ -45,12 +45,13 @@ var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier"]
+const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["tortue", "aigle", "ours", "dragon", "tigre", "renard", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "heros"]
 const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome"]], ["Défense", ["tour", "mur", "porte", "fusee"]]]
 const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier"]]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
 const ETAPES := ["Forme des villageois (bouton Former)", "Touche une ressource en haut pour y envoyer un villageois", "Construis une hutte pour loger ton peuple", "Construis un camp de guerre",
-	"Forme 5 guerriers", "Change d'âge : touche le bouton doré en haut", "Construis un atelier pour les montés", "Atteins l'âge du fer et bâtis un marché", "Détruis les foyers adverses, ou vise les étoiles"]
+	"Forme 5 guerriers", "Change d'âge : touche le bouton doré en haut", "Atteins l'âge du fer", "Construis un atelier pour les montés", "Bâtis un marché pour échanger tes surplus", "Détruis les foyers adverses, ou vise les étoiles"]
 
 func _ready() -> void:
 	theme = Style.theme()
@@ -443,7 +444,7 @@ func _suivre_objectif() -> void:
 	var a: int = s.joueurs[j]["age"]
 	var m_pierre: bool = s.par_metier(j)[2] > 0
 	var faits := [s.nombre(j, "villageois") >= 8, m_pierre, s.nombre(j, "hutte", true) > 0, s.nombre(j, "camp", true) > 0,
-		partie.guerriers().size() >= 5, a > 0, s.nombre(j, "atelier", true) > 0, s.nombre(j, "marche", true) > 0, false]
+		partie.guerriers().size() >= 5, a > 0, a > 1, s.nombre(j, "atelier", true) > 0, s.nombre(j, "marche", true) > 0, false]
 	if a > 0:
 		for i in 5:
 			faits[i] = true
@@ -709,7 +710,7 @@ func _panneau_former() -> void:
 	var aide := "Sans ressources, l'unité\nattend son tour"
 	if not camp:
 		aide = "Construis un camp\npour les fantassins"
-	elif s.joueurs[partie.moi]["age"] > 0 and not atelier:
+	elif s.debloque(partie.moi, "atelier") and not atelier:
 		aide = "Construis un atelier\npour les montés"
 	v.add_child(Style.etiquette(aide, 15, Style.GRIS))
 	if _contenu.get_child_count() < 9:
@@ -811,22 +812,47 @@ func _panneau_evoluer() -> void:
 			b.add_child(w)
 			hv.add_child(b)
 			_payants.append([b, a["cout"], func(): return true, w])
-	# Ce que l'âge débloque
+	# Ce que l'âge apporte : d'abord les nouveautés, nommées, puis ce qui se modernise
+	var suivant := Donnees.calculer(e["civ"], [], e["age"] + 1)
 	var neufs := []
-	for t in Donnees.batiments:
-		if Donnees.batiments[t].get("age", 0) == e["age"] + 1:
-			neufs.append(t)
-	for t in LIGNES:
-		neufs.append(t)
-	var hn := HBoxContainer.new()
-	hn.add_theme_constant_override("separation", 8)
-	for t in neufs:
-		if Donnees.unites.has(t) and (Donnees.unites[t]["formes"][0]["age"] > e["age"] + 1 or Donnees.unites[t].get("civ", e["civ"]) != e["civ"] or (Simulation.milieu(t) == 1 and not s.port_possible())):
+	var evolues := []
+	for t in Donnees.batiments.keys() + LIGNES + CHAMPIONS:
+		if t in evolues or t in neufs or suivant[t].get("age", 0) > e["age"] + 1 or (Donnees.unites.has(t) and Simulation.milieu(t) == 1 and not s.port_possible()) or (t == "port" and not s.port_possible()) or (t == "fusee" and s.planete != ""):
 			continue
-		hn.add_child(Style.portrait(t, 74 if neufs.size() < 14 else 58, partie.monde.couleur(partie.moi), e["age"] + 1))
-	v.add_child(Style.etiquette("Tes unités deviennent :", 18, Style.GRIS))
-	v.add_child(hn)
+		if suivant[t].get("age", 0) == e["age"] + 1:
+			neufs.append(t)
+		elif Donnees.unites.has(t) and suivant[t]["nom"] != s.stats[partie.moi][t]["nom"]:
+			evolues.append(t)
+	var res := []
+	for i in 6:
+		if Donnees.ressources["age"][i] == e["age"] + 1:
+			res.append(i)
+	for x in [["Nouveautés", neufs, true], ["Tes unités deviennent", evolues, false]]:
+		if x[1].is_empty() and not (x[2] and not res.is_empty()):
+			continue
+		v.add_child(Style.etiquette(x[0], 18, Style.OCRE if x[2] else Style.GRIS))
+		var hn := HBoxContainer.new()
+		hn.add_theme_constant_override("separation", 6)
+		if x[2]:
+			for i in res:
+				hn.add_child(_vignette_age(Style.icone("i_" + Donnees.ressources["ordre"][i], 58), Donnees.ressources["noms"][i]))
+		for t in x[1]:
+			hn.add_child(_vignette_age(Style.portrait(t, 62 if x[2] else 50, partie.monde.couleur(partie.moi), e["age"] + 1), suivant[t]["nom"]))
+		v.add_child(hn)
 	_centrer_flottant.call_deferred()
+
+func _vignette_age(image: Control, nom: String) -> Control:
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	image.size_flags_horizontal = SIZE_SHRINK_CENTER
+	v.add_child(image)
+	var l := Style.etiquette(nom, 13)
+	l.custom_minimum_size.x = 98
+	l.clip_text = true
+	l.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	v.add_child(l)
+	return v
 
 func _centrer_flottant() -> void:
 	if _flottant:

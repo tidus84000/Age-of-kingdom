@@ -366,6 +366,8 @@ func peut_reparer(j: int) -> bool:
 func debloque(j: int, type: String) -> bool:
 	if type == "fusee" and planete != "":
 		return false
+	if type in mission.get("permis", []):
+		return true
 	return stats[j][type].get("age", 0) <= joueurs[j]["age"]
 
 func age_max(j: int) -> int:
@@ -1114,7 +1116,7 @@ func _recalculer(j: int) -> void:
 func _revenus() -> void:
 	## Or des marchés et compte à rebours des fusées.
 	for j in joueurs.size():
-		if tour % 20 == 0 and joueurs[j]["age"] >= 2:
+		if tour % 20 == 0 and ressource_ouverte(j, 4):
 			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true)) * (1 + stats[j]["special"]["or_marche"])
 		if joueurs[j]["age"] < 9:
 			continue

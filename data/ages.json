@@ -76,10 +76,9 @@
    "nom": "Âge médiéval",
    "cout": {
     "nourriture": 750,
-    "bois": 300,
-    "pierre": 300,
-    "metal": 250,
-    "or": 100
+    "bois": 350,
+    "pierre": 350,
+    "metal": 350
    },
    "temps": 440,
    "voies": {
@@ -109,7 +108,7 @@
     "bois": 350,
     "pierre": 250,
     "metal": 300,
-    "or": 200
+    "or": 250
    },
    "temps": 460,
    "voies": {

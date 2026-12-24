@@ -303,6 +303,8 @@ func _derouler() -> void:
 	e = p.ecran
 	riche(e)
 	e.zoom = 1.2
+	age(0, 1)  # la palissade arrive avec le bronze
+	await attendre(0.2)
 	await bouton("Construire")
 	await bouton("Palissade")
 	verifier("mode tracé de mur", e.tracer_mur)

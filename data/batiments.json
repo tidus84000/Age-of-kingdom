@@ -173,10 +173,10 @@
   "armure": 0
  },
  "atelier": {
-  "age": 1,
+  "age": 2,
   "noms": [
    [
-    1,
+    2,
     "Atelier"
    ],
    [
@@ -230,7 +230,7 @@
  "tour": {
   "noms": [
    [
-    0,
+    1,
     "Tour de guet"
    ],
    [
@@ -251,12 +251,13 @@
   "portee": 6000,
   "cadence": 13,
   "armure": 0,
-  "abri": 5
+  "abri": 5,
+  "age": 1
  },
  "mur": {
   "noms": [
    [
-    0,
+    1,
     "Palissade"
    ],
    [
@@ -309,12 +310,13 @@
   "taille": 1,
   "vision": 2,
   "armure": 20,
-  "ligne": true
+  "ligne": true,
+  "age": 1
  },
  "porte": {
   "noms": [
    [
-    0,
+    1,
     "Porte"
    ]
   ],
@@ -347,15 +349,12 @@
   "pv": 700,
   "taille": 1,
   "vision": 3,
-  "armure": 20
+  "armure": 20,
+  "age": 1
  },
  "chateau": {
-  "age": 2,
+  "age": 3,
   "noms": [
-   [
-    2,
-    "Forteresse"
-   ],
    [
     3,
     "Château fort"
@@ -422,7 +421,13 @@
    "droujinnik",
    "repetition",
    "elephant",
-   "samourai", "tortue", "aigle", "ours", "dragon", "tigre", "renard",
+   "samourai",
+   "tortue",
+   "aigle",
+   "ours",
+   "dragon",
+   "tigre",
+   "renard",
    "melee",
    "belier"
   ]
@@ -430,7 +435,7 @@
  "port": {
   "noms": [
    [
-    0,
+    1,
     "Ponton"
    ],
    [
@@ -460,13 +465,14 @@
    "transport",
    "navire",
    "bombarde"
-  ]
+  ],
+  "age": 1
  },
  "eglise": {
-  "age": 2,
+  "age": 3,
   "noms": [
    [
-    2,
+    3,
     "Église"
    ],
    [
@@ -493,10 +499,10 @@
   ]
  },
  "universite": {
-  "age": 3,
+  "age": 4,
   "noms": [
    [
-    3,
+    4,
     "Université"
    ],
    [
@@ -517,10 +523,10 @@
   "limite": 1
  },
  "aerodrome": {
-  "age": 4,
+  "age": 5,
   "noms": [
    [
-    4,
+    5,
     "Champ de ballons"
    ],
    [

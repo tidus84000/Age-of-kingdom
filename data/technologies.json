@@ -47,7 +47,7 @@
  },
  "etages": {
   "batiment": "hutte",
-  "age": 2,
+  "age": 3,
   "nom": "Étages",
   "texte": "Huttes : +2 places",
   "icone": "i_population",
@@ -77,7 +77,7 @@
  },
  "pics": {
   "batiment": "depot",
-  "age": 1,
+  "age": 2,
   "nom": "Pics trempés",
   "texte": "Récolte de pierre et de métal : +12 %",
   "icone": "i_pierre",
@@ -137,7 +137,7 @@
  },
  "lames": {
   "batiment": "camp",
-  "age": 1,
+  "age": 2,
   "nom": "Lames forgées",
   "texte": "Fantassins et lanciers : +10 % d'attaque",
   "icone": "i_armee",
@@ -167,7 +167,7 @@
  },
  "viseurs": {
   "batiment": "camp",
-  "age": 2,
+  "age": 3,
   "nom": "Œil d'aigle",
   "texte": "Tireurs : portée +10 %, vision +1",
   "icone": "i_cadre",
@@ -214,7 +214,7 @@
  },
  "contrepoids": {
   "batiment": "atelier",
-  "age": 3,
+  "age": 4,
   "nom": "Contrepoids",
   "texte": "Engins : +20 % d'attaque",
   "icone": "i_batir",
@@ -229,7 +229,7 @@
  },
  "blindages": {
   "batiment": "atelier",
-  "age": 6,
+  "age": 7,
   "nom": "Blindage composite",
   "texte": "Montés et engins : armure +7",
   "icone": "i_metal",
@@ -245,7 +245,7 @@
  },
  "caravanes": {
   "batiment": "marche",
-  "age": 2,
+  "age": 3,
   "nom": "Caravanes",
   "texte": "Chaque marché rapporte deux fois plus d'or",
   "icone": "i_or",
@@ -274,7 +274,7 @@
  },
  "meurtrieres": {
   "batiment": "tour",
-  "age": 2,
+  "age": 3,
   "nom": "Meurtrières",
   "texte": "Tours : +25 % d'attaque, portée +10 %",
   "icone": "i_armee",
@@ -290,7 +290,7 @@
  },
  "mortier_chaux": {
   "batiment": "mur",
-  "age": 2,
+  "age": 3,
   "nom": "Mortier à la chaux",
   "texte": "Murs et portes : +50 % de vie",
   "icone": "i_pierre",
@@ -305,7 +305,7 @@
  },
  "garde": {
   "batiment": "chateau",
-  "age": 3,
+  "age": 4,
   "nom": "Garde d'élite",
   "texte": "Unité unique : +15 % de vie et d'attaque",
   "icone": "i_armee",
@@ -321,7 +321,7 @@
  },
  "douves": {
   "batiment": "chateau",
-  "age": 3,
+  "age": 4,
   "nom": "Douves et herses",
   "texte": "Châteaux : +25 % de vie et d'attaque",
   "icone": "i_pierre",
@@ -337,7 +337,7 @@
  },
  "filets": {
   "batiment": "port",
-  "age": 1,
+  "age": 2,
   "nom": "Grands filets",
   "texte": "Pêche : +12 de charge",
   "icone": "i_nourriture",
@@ -351,7 +351,7 @@
  },
  "calfatage": {
   "batiment": "port",
-  "age": 2,
+  "age": 3,
   "nom": "Coques doublées",
   "texte": "Navires : +20 % de vie, armure +5",
   "icone": "i_armee",
@@ -367,7 +367,7 @@
  },
  "moteurs": {
   "batiment": "aerodrome",
-  "age": 6,
+  "age": 7,
   "nom": "Moteurs gonflés",
   "texte": "Aviation : +12 % de vitesse et de vie",
   "icone": "i_energie",
@@ -383,7 +383,7 @@
  },
  "munitions": {
   "batiment": "aerodrome",
-  "age": 7,
+  "age": 8,
   "nom": "Munitions guidées",
   "texte": "Aviation : +18 % d'attaque",
   "icone": "i_armee",
@@ -399,7 +399,7 @@
  },
  "ferveur": {
   "batiment": "eglise",
-  "age": 2,
+  "age": 3,
   "nom": "Ferveur",
   "texte": "Conversion 25 % plus rapide",
   "icone": "i_evoluer",
@@ -413,7 +413,7 @@
  },
  "compassion": {
   "batiment": "eglise",
-  "age": 3,
+  "age": 4,
   "nom": "Compassion",
   "texte": "Soins doublés, prêtres : +30 % de vie",
   "icone": "i_plus",
@@ -429,7 +429,7 @@
  },
  "redemption": {
   "batiment": "eglise",
-  "age": 4,
+  "age": 5,
   "nom": "Rédemption",
   "texte": "On peut aussi convertir engins, navires et avions",
   "icone": "i_evoluer",
@@ -443,7 +443,7 @@
  },
  "metallurgie": {
   "batiment": "universite",
-  "age": 3,
+  "age": 4,
   "nom": "Métallurgie",
   "texte": "Tous les guerriers : +8 % d'attaque",
   "icone": "i_armee",
@@ -458,7 +458,7 @@
  },
  "armures": {
   "batiment": "universite",
-  "age": 3,
+  "age": 4,
   "nom": "Armures de plates",
   "texte": "Tous les guerriers : armure +4",
   "icone": "i_metal",
@@ -473,7 +473,7 @@
  },
  "medecine": {
   "batiment": "universite",
-  "age": 4,
+  "age": 5,
   "nom": "Médecine",
   "texte": "Tous les guerriers : +8 % de vie",
   "icone": "i_plus",
@@ -488,7 +488,7 @@
  },
  "balistique": {
   "batiment": "universite",
-  "age": 4,
+  "age": 5,
   "nom": "Balistique",
   "texte": "Tireurs, engins et tours : +12 % d'attaque",
   "icone": "i_cadre",
@@ -505,7 +505,7 @@
  },
  "charpenterie": {
   "batiment": "universite",
-  "age": 3,
+  "age": 4,
   "nom": "Architecture",
   "texte": "Bâtiments : +15 % de vie, construction +30 %",
   "icone": "i_batir",
@@ -521,7 +521,7 @@
  },
  "agronomie": {
   "batiment": "universite",
-  "age": 3,
+  "age": 4,
   "nom": "Agronomie",
   "texte": "Nourriture et bois : +10 %",
   "icone": "i_nourriture",
@@ -537,7 +537,7 @@
  },
  "geologie": {
   "batiment": "universite",
-  "age": 4,
+  "age": 5,
   "nom": "Géologie",
   "texte": "Pierre, métal et or : +12 %",
   "icone": "i_pierre",
@@ -554,7 +554,7 @@
  },
  "routes": {
   "batiment": "universite",
-  "age": 5,
+  "age": 6,
   "nom": "Logistique",
   "texte": "Toutes les unités : +7 % de vitesse",
   "icone": "i_repli",
@@ -569,7 +569,7 @@
  },
  "chimie": {
   "batiment": "universite",
-  "age": 5,
+  "age": 6,
   "nom": "Pétrochimie",
   "texte": "Récolte d'énergie : +25 %",
   "icone": "i_energie",
@@ -584,7 +584,7 @@
  },
  "imprimerie": {
   "batiment": "universite",
-  "age": 4,
+  "age": 5,
   "nom": "Imprimerie",
   "texte": "Améliorations : −20 % de coût",
   "icone": "i_evoluer",

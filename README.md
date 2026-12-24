@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.5.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.6.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -32,6 +32,20 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 **Ciel :** l'aérodrome forme des montgolfières (éclaireurs), puis des chasseurs et des bombardiers. Seuls les tireurs, les tours, les navires et les chasseurs touchent un appareil en vol.
 
 **Améliorations :** touche un bâtiment, puis « Améliorer ». L'université porte sur toute l'armée et sur les récoltes.
+
+**Ce qui arrive à chaque âge :**
+
+| Âge | Nouveautés |
+|---|---|
+| Pierre | Foyer, hutte, dépôt, champ, camp ; lanciers et frondeurs ; nourriture, bois, pierre |
+| Bronze | Métal ; tour, palissade, porte, ponton ; guerriers à la hache, pêche et chalands |
+| Fer | Atelier, marché ; cavaliers, béliers, galères |
+| Médiéval | Or ; château, église ; trébuchets, prêtres, unité unique |
+| Renaissance | Université ; chirurgiens, champion, galiotes |
+| Industriel | Énergie ; champ de ballons ; montgolfières et dirigeables |
+| Guerres mondiales | Chasseurs, chars |
+| Atomique et numérique | Les unités se modernisent, dernières améliorations |
+| Spatial | La fusée |
 
 **Champions :** le château forme aussi une créature ou une machine de légende, différente pour chaque peuple. Elle coûte très cher et il n'en existe qu'une à la fois.
 
