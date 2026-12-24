@@ -2,9 +2,9 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.4.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.5.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
-Les sauvegardes de la 0.3 ne se rechargent pas dans la 0.4.
+Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
 ## Jouer
 
@@ -40,6 +40,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 **Église :** les prêtres soignent les tiens et convertissent les unités adverses.
 
 **Système solaire :** il s'ouvre après un décollage réussi, ou à la fin de la campagne. Chaque monde a sa règle et donne un avantage permanent pour les suivants.
+
+**Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. On gagne en tenant 60 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
 
 **Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. Un bot remplace celui qui s'en va.
 
@@ -92,6 +94,7 @@ godot --headless -s tests/simuler.gd -- duels 12    # équilibrage des civilisat
 godot --headless -s tests/simuler.gd -- niveaux 24  # progression des bots
 godot --headless -s tests/simuler.gd -- campagne 4 1 # un bot joue les missions
 godot --headless -s tests/simuler.gd -- voir 1 104 3 3 3 3 3 3  # suivre une partie à six
+godot --headless -s tests/galaxie.gd -- 6            # course galactique : durées et niveaux
 godot -- captures                                   # essai tactile complet, avec images
 ```
 
@@ -119,8 +122,9 @@ Les musiques se refont avec `python3 outils/generer_musique.py`.
 
 1. Les dix âges et la course à l'espace : fait
 2. Campagne solo, remparts, marine : fait
-3. Système solaire, aviation, îles, améliorations, parties en Wi-Fi local : **version actuelle**
-4. Parties en ligne (à l'étude)
+3. Système solaire, aviation, îles, améliorations, parties en Wi-Fi local : fait
+4. Course galactique : **version actuelle**
+5. Parties en ligne (à l'étude)
 
 ## Licence
 

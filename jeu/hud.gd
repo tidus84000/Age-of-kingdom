@@ -473,7 +473,7 @@ func _suivre_objectif() -> void:
 		return
 	if s.planete != "":
 		var mo := Conquete.fiche(s.planete)
-		_objectif.text = "%s : détruis tous les foyers de la Cendre\n%s" % [mo["nom"], mo["regle"]]
+		_objectif.text = "Détruis tous les foyers adverses pour prendre ce monde" if partie.depuis_galaxie else "%s : détruis tous les foyers de la Cendre\n%s" % [mo["nom"], mo["regle"]]
 		_compte.position.y = _objectif.position.y + 60
 		return
 	_objectif.text = "Objectif : " + ETAPES[_etape]
@@ -1241,6 +1241,9 @@ func fin(victoire: bool) -> void:
 		for k in ["recolte", "formes", "tues", "perdus"]:
 			g.add_child(Style.etiquette(str(e["bilan"][k]), 21))
 	v.add_child(g)
+	if partie.depuis_galaxie:
+		v.add_child(Style.bouton("Retour à la galaxie", func(): partie.remonter.emit(victoire), Vector2(0, 76), true))
+		return
 	if s.planete != "":
 		var mo := Conquete.fiche(s.planete)
 		if victoire:

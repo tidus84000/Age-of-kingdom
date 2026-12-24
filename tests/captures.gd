@@ -659,6 +659,58 @@ func nouveautes() -> void:
 		await attendre(0.5)
 		await image("73_" + m["id"])
 	verifier("les huit mondes s'affichent", p.ecran.sim.planete == "pluton")
+	# Course galactique
+	Galactique.effacer()
+	p.menu()
+	await bouton("Course galactique")
+	await image("77_course")
+	await bouton("Partir")
+	verifier("course lancée", p.ecran is Galactique)
+	var x2: Galactique = p.ecran
+	var chez: int = x2.g.possede(0)[0]
+	var pres := range(x2.g.mondes.size()).filter(func(i): return x2.g.mondes[i]["j"] == -1 and x2.g.accessible(0, chez, i))
+	pres.sort_custom(func(a, b): return x2.g.mondes[a]["troupes"] < x2.g.mondes[b]["troupes"])
+	await bouton("100 %")
+	await doigt(x2._pos(chez))
+	verifier("monde choisi du doigt", x2.choisis == [chez])
+	await attendre(0.3)
+	await image("78_galaxie")
+	await doigt(x2._pos(pres[0]))
+	await attendre(0.6)
+	verifier("flotte partie", x2.g.flottes.any(func(f): return f["j"] == 0 and f["vers"] == pres[0]))
+	for i in 400:
+		if x2.g.gagnant < 0 and x2.g.debarquement.is_empty():
+			x2.g.avancer()
+	x2.g.empires[0]["science"] = 9000000
+	await attendre(0.5)
+	await image("79_galaxie")
+	if x2._fenetre == null:
+		await bouton("Évoluer")
+		await image("80_ere")
+		await bouton("Savoir : Recherche +20 %, défense +10 %")
+		await attendre(0.6)
+		verifier("nouvelle ère", x2.g.empires[0]["ere"] == 1)
+	# Un assaut commandé au sol
+	var adverse: int = x2.g.possede(1)[0] if not x2.g.possede(1).is_empty() else x2.g.possede(2)[0]
+	x2.g.debarquement = {"id": 0, "j": 0, "de": chez, "vers": adverse, "n": 40, "fait": 1, "total": 1}
+	x2._proposer()
+	await image("81_assaut")
+	await bouton("Descendre commander la bataille")
+	verifier("bataille au sol, armée débarquée", p.ecran is Partie and p.ecran.depuis_galaxie and p.ecran.guerriers().size() >= 13)
+	p.ecran.monde.tout_reveler()
+	avancer(30)
+	await attendre(0.5)
+	await image("81b_sol")
+	p.ecran.sauvegarder()
+	p.menu()
+	await bouton("Continuer la partie")
+	verifier("bataille reprise après fermeture", p.ecran is Partie and p.ecran.depuis_galaxie)
+	p.ecran.sim.gagnant = 0
+	await attendre(1.6)
+	await bouton("Retour à la galaxie")
+	verifier("monde pris au sol", p.ecran is Galactique and p.ecran.g.mondes[adverse]["j"] == 0)
+	await attendre(0.5)
+	await image("82_pris")
 	p.menu()
 	p.ecran.amis()
 	await attendre(0.2)

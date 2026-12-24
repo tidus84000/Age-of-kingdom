@@ -35,6 +35,7 @@ func menu() -> void:
 	var m := Menu.new()
 	m.reseau = reseau
 	m.planete.connect(planete)
+	m.galaxie.connect(galaxie)
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	m.mission.connect(mission)
@@ -46,6 +47,22 @@ func nouvelle(camps: Array, options: Dictionary) -> void:
 func mission(id: int) -> void:
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
+
+func galaxie(g: Galaxie) -> Galactique:
+	reseau.fermer()
+	var x := Galactique.new()
+	x.g = g
+	x.quitter.connect(menu)
+	x.descendre.connect(func(camps, options): _partie(Galactique.bataille(camps, options), {}, -1, true))
+	_changer(x)
+	return x
+
+func _remonter(victoire: bool) -> void:
+	var g := Galactique.lire()
+	if g == null:
+		menu()
+	else:
+		galaxie(g).revenir(victoire)
 
 func planete(id: String, civ: String) -> void:
 	var o := Conquete.partie(id, civ)
@@ -63,11 +80,13 @@ func reprendre() -> void:
 		return
 	_partie(s, d["vue"])
 
-func _partie(s: Simulation, vue: Dictionary, moi := -1) -> void:
+func _partie(s: Simulation, vue: Dictionary, moi := -1, depuis_galaxie := false) -> void:
 	Son.ambiance(true)
 	var p := Partie.new()
 	p.sim = s
 	p.etat_vue = vue
+	p.depuis_galaxie = depuis_galaxie or vue.get("galaxie", false)
+	p.remonter.connect(_remonter)
 	if moi >= 0:
 		p.moi = moi
 		p.reseau = reseau

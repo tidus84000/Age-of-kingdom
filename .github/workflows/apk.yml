@@ -62,6 +62,7 @@ jobs:
         run: |
           ~/godot/godot --headless --import
           ~/godot/godot --headless -s tests/simuler.gd
+          ~/godot/godot --headless -s tests/galaxie.gd -- 3
           ~/godot/godot --headless -- placement
           timeout 480 ~/godot/godot --headless -- captures
           ~/godot/godot --headless -- reseau hote & hote=$!

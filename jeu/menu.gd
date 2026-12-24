@@ -5,6 +5,7 @@ extends Control
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
 signal mission(id: int)
+signal galaxie(g: Galaxie)
 signal planete(id: String, civ: String)
 
 const NIVEAUX := ["", "Débutant", "Facile", "Normal", "Difficile", "Expert"]
@@ -115,15 +116,18 @@ func accueil() -> void:
 	g.size_flags_horizontal = SIZE_EXPAND_FILL
 	g.add_theme_constant_override("separation", 12)
 	h.add_child(g)
+	var galactique: Globe = Globe.creer(30, Color("8f7be0"), 11, true, true, 0.0)
 	var solaire: Globe = Globe.creer(33, Color("d3603c"), 21, false, false, 0.2)
 	var cartes := []
 	if suite:
 		cartes.append(["Campagne", "%d mission%s sur 10" % [faites, "s" if faites > 1 else ""], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
-	cartes.append(["Partie rapide", "Petite carte, un rival", Style.portrait("camp", 96, civ, 1), func(): _partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 1, "taille": 0, "relief": 4, "age": 0, "allie": 0})])
+	if not suite:
+		cartes.append(["Partie rapide", "Petite carte, un rival", Style.portrait("camp", 96, civ, 1), func(): _partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 1, "taille": 0, "relief": 4, "age": 0, "allie": 0})])
 	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
 	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
 		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0})])
 	cartes.append(["Système solaire", "%d monde%s sur %d" % [Conquete.conquis.size(), "s" if Conquete.conquis.size() > 1 else "", Donnees.planetes.size()] if Conquete.ouverte else "Après ta première fusée", _vignette(solaire), func(): espace()])
+	cartes.append(["Course galactique", "Course en cours" if Galactique.existe() else "Évolue vite, envahis tout", _vignette(galactique), func(): course()])
 	cartes.append(["Entre amis", "Sur le même Wi-Fi", Style.portrait("villageois", 96, civ, 2), func(): amis()])
 	# Deux rangées qui remplissent toute la largeur, qu'il y ait cinq ou six cartes
 	var haut_ := cartes.size() / 2
@@ -193,6 +197,57 @@ func _paire(a: Control, b: Control) -> HBoxContainer:
 	h.add_child(a)
 	h.add_child(b)
 	return h
+
+# ---------------------------------------------------------------- course galactique
+
+func course() -> void:
+	var m := _nouvelle_page("Course")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	m.add_child(v)
+	v.add_child(Style.etiquette("Course galactique", 44, Style.OCRE, Style.titre))
+	v.add_child(_texte("Chaque empire part d'un seul monde. Évolue plus vite que les autres : chaque ère porte tes flottes plus loin, plus vite et plus fort. Tiens %d %% des mondes, ou ouvre la Porte galactique, pour gagner." % Galaxie.SEUIL, 21, Style.CREME))
+	var p := PanelContainer.new()
+	v.add_child(p)
+	var q := VBoxContainer.new()
+	q.add_theme_constant_override("separation", 8)
+	p.add_child(q)
+	var civs: Array = Donnees.civilisations.keys()
+	for x in [["Ton empire", "civ", 0, civs.size() - 1, func(i): return Donnees.civilisations[civs[i]]["nom"]], ["Rivaux", "g_rivaux", 1, 5, str],
+			["Niveau", "g_niveau", 1, 5, func(i): return NIVEAUX[i]], ["Galaxie", "g_taille", 0, 2, func(i): return ["Petite", "Moyenne", "Grande"][i]],
+			["Durée", "g_duree", 0, 2, func(i): return ["Courte", "Normale", "Longue"][i]]]:
+		var l := HBoxContainer.new()
+		var t := Style.etiquette(x[0], 22, Style.GRIS)
+		t.size_flags_horizontal = SIZE_EXPAND_FILL
+		l.add_child(t)
+		var val: int = civs.find(choix["civ"]) if x[1] == "civ" else choix.get(x[1], {"g_rivaux": 2, "g_niveau": 2, "g_taille": 1, "g_duree": 1}[x[1]])
+		var change := func(d: int):
+			var w := wrapi(val + d, x[2], x[3] + 1)
+			choix[x[1]] = civs[w] if x[1] == "civ" else w
+			course()
+		l.add_child(Style.pas(x[4].call(val), change, 400))
+		q.add_child(l)
+	var vide := Control.new()
+	vide.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(vide)
+	var b := HBoxContainer.new()
+	b.add_theme_constant_override("separation", 10)
+	v.add_child(b)
+	b.add_child(Style.bouton("Retour", accueil, Vector2(180, 76)))
+	var garde := Galactique.lire()
+	if garde:
+		b.add_child(Style.bouton("Reprendre la course", func(): galaxie.emit(garde), Vector2(320, 76)))
+	var go := Style.bouton("Nouvelle course" if garde else "Partir", func():
+		var camps := [{"civ": choix["civ"], "niveau": 0}]
+		var autres := civs.filter(func(c): return c != choix["civ"])
+		autres.shuffle()
+		for i in choix.get("g_rivaux", 2):
+			camps.append({"civ": autres[i], "niveau": choix.get("g_niveau", 2)})
+		var g := Galaxie.nouvelle(randi() % 1000000, camps, choix.get("g_taille", 1), choix.get("g_duree", 1))
+		g.au_sol = 0
+		galaxie.emit(g), Vector2(200, 76), true)
+	go.size_flags_horizontal = SIZE_EXPAND_FILL
+	b.add_child(go)
 
 # ---------------------------------------------------------------- système solaire
 

@@ -6,6 +6,7 @@ signal quitter
 signal mission_suivante(id: int)
 signal rejouer_mission(id: int)
 signal vers_espace
+signal remonter(victoire: bool)
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
 const ZOOM_MIN := 0.42
@@ -19,6 +20,7 @@ var monde := Monde.new()
 var hud := Hud.new()
 var reseau: Reseau  # nul hors d'une partie entre amis
 var _blocage := 0.0
+var depuis_galaxie := false  # bataille d'une course galactique
 var pause := false
 var vitesse := 1
 var zoom := 1.15
@@ -280,7 +282,7 @@ func _terminer() -> void:
 	Son.doser(0.0, -1)
 	if victoire() and not sim.mission.is_empty():
 		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
-	if victoire() and sim.planete != "":
+	if victoire() and sim.planete != "" and not depuis_galaxie:
 		Conquete.gagner(sim.planete)
 	hud.fin(victoire())
 
@@ -292,7 +294,7 @@ func sauvegarder() -> void:
 	var f := FileAccess.open("user://partie.tmp", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_var({"sim": sim.sauver(), "vue": {"explore": monde.explore, "vus": monde.vus, "centre": centre, "zoom": zoom}})
+	f.store_var({"sim": sim.sauver(), "vue": {"explore": monde.explore, "vus": monde.vus, "centre": centre, "zoom": zoom, "galaxie": depuis_galaxie}})
 	f.close()
 	DirAccess.rename_absolute("user://partie.tmp", "user://partie.sav")
 
