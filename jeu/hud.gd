@@ -8,22 +8,37 @@ var alerte_t := 0.0
 var ralliement := false
 var onglet := ""  # "", batir, former, evoluer, repartition
 
+var combat := false  # avancer en combattant au lieu d'aller tout droit
+var cadre := false  # le prochain glissement dessine un cadre de sélection
+var groupes := [[], [], []]
 var _pastilles: Array = []
 var _pop: Label
+var _age: Button
+var _age_titre: Label
+var _age_detail: HBoxContainer
+var _age_barre: ProgressBar
+var _age_sig := ""
 var _bas := PanelContainer.new()
+var _attente := HBoxContainer.new()
 var _contenu := HBoxContainer.new()
-var _boite_repartition: PanelContainer
+var _flottant: PanelContainer  # priorités, évolution ou marché
 var _objectif: Label
+var _compte: Label
 var _messages := VBoxContainer.new()
 var _modale: Control
 var _vitesse: Button
+var _cadre: Button
+var _cloche: Button
+var _groupes: Array = []
 var _signature := ""
 var _t := 0.0
 var _etape := 0
-var _payants: Array = []  # [bouton, coût, condition]
+var _payants: Array = []  # [bouton, coût, condition, contenu]
+var _appui := {}
 
-const ETAPES := ["Forme des villageois (bouton Former)", "Construis une hutte pour loger ton clan", "Construis un camp de guerre",
-	"Forme 5 guerriers", "Chasse un mammouth pour sa viande", "Évolue vers l'âge du bronze", "Détruis le foyer adverse"]
+const LIGNES := ["melee", "lance", "tir", "monte", "siege", "soin"]
+const ETAPES := ["Forme des villageois (bouton Former)", "Touche une ressource en haut pour y envoyer un villageois", "Construis une hutte pour loger ton peuple", "Construis un camp de guerre",
+	"Forme 5 guerriers", "Change d'âge : touche le bouton doré en haut", "Construis un atelier pour les montés", "Atteins l'âge du fer et bâtis un marché", "Détruis les foyers adverses, ou vise les étoiles"]
 
 func _ready() -> void:
 	theme = Style.theme()
@@ -38,14 +53,15 @@ func _ready() -> void:
 	haut.mouse_filter = MOUSE_FILTER_IGNORE
 	haut.add_theme_constant_override("separation", 8)
 	add_child(haut)
-	for i in 3:
+	haut.add_theme_constant_override("separation", 6)
+	for i in 6:
 		haut.add_child(_pastille(i))
 	var pp := PanelContainer.new()
-	pp.custom_minimum_size.y = 64
+	pp.custom_minimum_size.y = 62
 	var h := HBoxContainer.new()
-	h.add_child(Style.icone("i_population", 36))
-	_pop = Style.etiquette("", 24)
-	_pop.custom_minimum_size.x = 74
+	h.add_child(Style.icone("i_population", 34))
+	_pop = Style.etiquette("", 22)
+	_pop.custom_minimum_size.x = 64
 	h.add_child(_pop)
 	pp.add_child(h)
 	haut.add_child(pp)
@@ -53,18 +69,78 @@ func _ready() -> void:
 	vide.size_flags_horizontal = SIZE_EXPAND_FILL
 	vide.mouse_filter = MOUSE_FILTER_IGNORE
 	haut.add_child(vide)
-	_vitesse = Style.bouton("x1", _changer_vitesse, Vector2(76, 64))
+	_age = Style.bouton("", func(): _basculer("evoluer"), Vector2(312, 62))
+	haut.add_child(_age)
+	var ha := HBoxContainer.new()
+	ha.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+	ha.mouse_filter = MOUSE_FILTER_IGNORE
+	_age.add_child(ha)
+	ha.add_child(Style.icone("i_evoluer", 46))
+	var va := VBoxContainer.new()
+	va.size_flags_horizontal = SIZE_EXPAND_FILL
+	va.alignment = BoxContainer.ALIGNMENT_CENTER
+	va.add_theme_constant_override("separation", -2)
+	va.mouse_filter = MOUSE_FILTER_IGNORE
+	ha.add_child(va)
+	_age_titre = Style.etiquette("", 18)
+	va.add_child(_age_titre)
+	_age_detail = HBoxContainer.new()
+	_age_detail.mouse_filter = MOUSE_FILTER_IGNORE
+	va.add_child(_age_detail)
+	_age_barre = ProgressBar.new()
+	_age_barre.show_percentage = false
+	_age_barre.custom_minimum_size = Vector2(0, 14)
+	_age_barre.mouse_filter = MOUSE_FILTER_IGNORE
+	_age_barre.add_theme_stylebox_override("background", Style.boite(Style.FOND, Style.BORD, 1, 4, 0))
+	_age_barre.add_theme_stylebox_override("fill", Style.boite(Style.OCRE, Style.OCRE, 0, 4, 0))
+	va.add_child(_age_barre)
+	_vitesse = Style.bouton("x1", _changer_vitesse, Vector2(66, 62))
 	haut.add_child(_vitesse)
-	var bp := Style.bouton("", func(): menu_pause(true), Vector2(76, 64))
-	bp.icon = Style.image("i_pause")
-	bp.expand_icon = true
-	bp.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var bp := Style.bouton("", func(): menu_pause(true), Vector2(66, 62))
+	_icone(bp, "i_pause")
 	haut.add_child(bp)
+	# Colonne de droite : cadre de sélection et groupes mémorisés
+	var col := VBoxContainer.new()
+	add_child(col)
+	col.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	col.grow_horizontal = GROW_DIRECTION_BEGIN
+	col.offset_top = m.y + 72
+	col.offset_right = -m.z
+	col.offset_left = -m.z - 78
+	col.add_theme_constant_override("separation", 8)
+	_cadre = Style.bouton("", func():
+		cadre = not cadre
+		if cadre:
+			message("Trace un cadre autour des unités à choisir"), Vector2(78, 72))
+	_icone(_cadre, "i_cadre")
+	col.add_child(_cadre)
+	_cloche = Style.bouton("", func():
+		var s := partie.sim
+		if s.unites[partie.moi].any(func(u): return u.abri > 0 or u.etat == Entite.VERS_ABRI):
+			partie.ordre({"t": "sortir", "cible": 0})
+			message("Fin de l'alerte : tout le monde au travail !")
+		else:
+			partie.ordre({"t": "alerte"})
+			Son.jouer("cor_alerte", -5)
+			message("Villageois, à l'abri !", Style.ROUGE), Vector2(78, 72))
+	_icone(_cloche, "i_cor")
+	col.add_child(_cloche)
+	for g in 3:
+		var b := Style.bouton(str(g + 1), func(): pass, Vector2(78, 66))
+		b.button_down.connect(func(): _appui[g] = Time.get_ticks_msec())
+		b.button_up.connect(_groupe.bind(g))
+		b.add_theme_font_size_override("font_size", 21)
+		_groupes.append(b)
+		col.add_child(b)
 
 	_objectif = Style.etiquette("", 20, Style.CREME)
 	_objectif.position = Vector2(m.x + 6, m.y + 72)
 	_ombre(_objectif)
 	add_child(_objectif)
+	_compte = Style.etiquette("", 30, Style.OCRE, Style.titre)
+	_ombre(_compte)
+	_compte.position = Vector2(m.x + 6, m.y + 100)
+	add_child(_compte)
 
 	_messages.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
 	_messages.offset_top = m.y + 104
@@ -82,6 +158,8 @@ func _ready() -> void:
 	mini.offset_right = -m.z
 	mini.offset_bottom = -m.w
 
+	add_child(_attente)
+	_attente.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_bas)
 	_bas.set_anchors_and_offsets_preset(PRESET_BOTTOM_LEFT)
 	_bas.grow_vertical = GROW_DIRECTION_BEGIN
@@ -90,28 +168,77 @@ func _ready() -> void:
 	_bas.offset_top = -m.w
 	_contenu.add_theme_constant_override("separation", 8)
 	_bas.add_child(_contenu)
-	_objectif.text = ""
 	rafraichir()
 
 func _ombre(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Style.FOND)
 	l.add_theme_constant_override("outline_size", 7)
 
+func _icone(b: Button, nom: String) -> void:
+	b.icon = Style.image(nom)
+	b.expand_icon = true
+	b.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+
+func valider_ressource(vers: int, de: int) -> void:
+	## Confirmation : le compteur choisi s'allume en vert avec un +1, l'autre perd 1 en rouge.
+	for x in [[vers, Style.VERT, "+1"], [de, Style.ROUGE, "−1"]]:
+		if x[0] < 0:
+			continue
+		var b: Button = _pastilles[x[0]][2]
+		b.self_modulate = x[1] * 2.2
+		b.create_tween().tween_property(b, "self_modulate", Color.WHITE, 1.2)
+		var l := Style.etiquette(x[2], 28, x[1])
+		_ombre(l)
+		add_child(l)
+		l.global_position = b.global_position + Vector2(b.size.x / 2 - 14, b.size.y - 4)
+		var t := l.create_tween()
+		t.tween_property(l, "position:y", l.position.y + 34, 1.1)
+		t.parallel().tween_property(l, "modulate:a", 0.0, 1.1).set_ease(Tween.EASE_IN)
+		t.tween_callback(l.queue_free)
+
+func _groupe(g: int) -> void:
+	## Appui court : rappelle le groupe. Appui long, ou groupe vide : mémorise la sélection.
+	var tous: Array = groupes[g].filter(func(i): return partie.sim.ents.has(i))
+	var choix := partie.choix_militaires()
+	if Time.get_ticks_msec() - _appui.get(g, 0) > 450 or tous.is_empty():
+		if choix.is_empty():
+			message("Choisis des guerriers, puis garde le doigt sur %d pour créer le groupe" % (g + 1))
+			return
+		groupes[g] = choix.duplicate()
+		message("Groupe %d : %d unités" % [g + 1, choix.size()], Style.OCRE)
+	elif tous == choix:
+		# Deuxième appui : la vue rejoint le groupe
+		partie.centre = partie.monde.pos(partie.sim.ents[tous[0]])
+	else:
+		partie.selectionner(tous)
+		partie._parler(partie.sim.ents[tous[0]], 0)
+
 func _pastille(i: int) -> Button:
 	var nom: String = Donnees.ressources["ordre"][i]
-	var b := Style.bouton("", func(): _basculer("repartition"), Vector2(172, 64))
+	# Appui court : un villageois de plus ici. Appui long : toutes les priorités.
+	var b := Style.bouton("", func(): pass, Vector2(124, 62))
+	b.button_down.connect(func(): _appui["r%d" % i] = Time.get_ticks_msec())
+	b.button_up.connect(func():
+		if Time.get_ticks_msec() - _appui.get("r%d" % i, 0) > 450:
+			_basculer("repartition")
+		else:
+			partie.ordre({"t": "renfort_ressource", "r": i}))
 	var h := HBoxContainer.new()
-	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+	h.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+	h.add_theme_constant_override("separation", 4)
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	b.add_child(h)
-	h.add_child(Style.icone("i_" + nom, 38))
-	var q := Style.etiquette("0", 25)
-	q.size_flags_horizontal = SIZE_EXPAND_FILL
-	h.add_child(q)
-	var v := Style.etiquette("0", 18, Style.GRIS)
+	h.add_child(Style.icone("i_" + nom, 40))
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.add_theme_constant_override("separation", -7)
+	v.mouse_filter = MOUSE_FILTER_IGNORE
 	h.add_child(v)
-	h.add_child(Style.icone("i_ouvrier", 22))
-	_pastilles.append([q, v])
+	var q := Style.etiquette("0", 23)
+	v.add_child(q)
+	var o := Style.etiquette("0", 15, Style.GRIS)
+	v.add_child(o)
+	_pastilles.append([q, o, b])
 	return b
 
 func _changer_vitesse() -> void:
@@ -123,6 +250,9 @@ func _basculer(o: String) -> void:
 	rafraichir()
 
 func message(s: String, c := Style.CREME) -> void:
+	for v in _messages.get_children():
+		if v.text == s:
+			return  # déjà affiché
 	while _messages.get_child_count() > 2:
 		var v := _messages.get_child(0)
 		_messages.remove_child(v)
@@ -147,49 +277,121 @@ func _process(dt: float) -> void:
 	var s := partie.sim
 	var j := partie.moi
 	var m := s.par_metier(j)
-	for i in 3:
+	for i in 6:
+		_pastilles[i][2].visible = s.ressource_ouverte(j, i)
 		_pastilles[i][0].text = str(s.joueurs[j]["stock"][i])
-		_pastilles[i][1].text = str(m[i])
+		_pastilles[i][1].text = "%d ouvr." % m[i]
 	var p := s.population(j)
 	var pm := s.population_max(j)
 	_pop.text = "%d/%d" % [p, pm]
-	_pop.add_theme_color_override("font_color", Style.ROUGE if p >= pm and pm < Simulation.POP_MAX else Style.CREME)
+	_pop.add_theme_color_override("font_color", Style.ROUGE if p >= pm and pm < s.pop_max else Style.CREME)
+	_maj_age()
+	_cadre.modulate = Style.OCRE if cadre else Color.WHITE
+	_cloche.modulate = Style.OCRE if s.unites[j].any(func(u): return u.abri > 0) else Color.WHITE
+	for g in 3:
+		var n: int = groupes[g].filter(func(i): return s.ents.has(i)).size()
+		_groupes[g].text = "%d\n(%d)" % [g + 1, n] if n > 0 else str(g + 1)
+		_groupes[g].modulate.a = 1.0 if n > 0 else 0.6
 	partie.monde.selection = partie.monde.selection.filter(func(i): return s.ents.has(i))
 	for x in _payants:
 		if is_instance_valid(x[0]):
-			x[0].disabled = not (s.peut_payer(j, x[1]) and x[2].call())
-			x[3].modulate.a = 0.45 if x[0].disabled else 1.0
+			# Les unités restent commandables sans ressources : elles passent en attente
+			var riche := s.peut_payer(j, x[1])
+			var attendre: bool = x.size() > 4 and x[4]
+			x[0].disabled = not x[2].call() or not (riche or attendre)
+			x[3].modulate.a = 0.45 if x[0].disabled else (1.0 if riche else 0.72)
 	var sig := _signer()
 	if sig != _signature:
 		rafraichir()
 	_suivre_objectif()
+	var c := ""
+	for k in s.joueurs.size():
+		if s.joueurs[k]["compte"] > 0:
+			c += "%s : décollage dans %d s\n" % ["Ta fusée" if k == j else "Fusée (%s)" % partie.nom(k), s.joueurs[k]["compte"] / 10]
+	if c != _compte.text and c != "":
+		Son.jouer("compte", -10, 950)
+	_compte.text = c
+
+func _maj_age() -> void:
+	## Le bouton d'âge montre en permanence où l'on en est et ce qui manque.
+	var s := partie.sim
+	var e: Dictionary = s.joueurs[partie.moi]
+	var a: int = e["age"]
+	var fini := a + 1 >= Donnees.ages.size()
+	var prix: Dictionary = {} if fini else Donnees.ages[a + 1]["cout"]
+	var pret: bool = not fini and e["evolution"] == 0 and s.peut_payer(partie.moi, prix)
+	_age_titre.text = Donnees.ages[a]["nom"]
+	_age_barre.visible = e["evolution"] > 0
+	_age_detail.visible = e["evolution"] == 0
+	if e["evolution"] > 0:
+		_age_titre.text = "Vers : %s (%d s)" % [Donnees.ages[a + 1]["nom"], e["evolution"] / 10]
+		_age_barre.max_value = Donnees.ages[a + 1]["temps"]
+		_age_barre.value = Donnees.ages[a + 1]["temps"] - e["evolution"]
+	var manques := []
+	for i in 6:
+		var r: String = Donnees.ressources["ordre"][i]
+		var m: int = prix.get(r, 0) - e["stock"][i]
+		if m > 0:
+			manques.append([r, m])
+	var sig := str(a, fini, pret, manques)
+	if sig != _age_sig:
+		_age_sig = sig
+		for c in _age_detail.get_children():
+			c.hide()
+			c.queue_free()
+		if fini:
+			_age_detail.add_child(Style.etiquette("Construis la fusée !", 16, Style.OCRE))
+		elif pret:
+			_age_detail.add_child(Style.etiquette("Touche pour évoluer !", 17, Style.OCRE))
+		else:
+			_age_detail.add_child(Style.etiquette("Manque", 15, Style.GRIS))
+			for x in manques.slice(0, 3):
+				_age_detail.add_child(Style.icone("i_" + x[0], 18))
+				_age_detail.add_child(Style.etiquette(str(x[1]), 15, Style.CREME))
+			if manques.size() > 3:
+				_age_detail.add_child(Style.etiquette("+%d" % (manques.size() - 3), 15, Style.GRIS))
+	# Il brille quand on peut évoluer
+	_age.self_modulate = Color(1, 1, 1).lerp(Color(2.4, 1.9, 0.9), 0.5 + 0.5 * sin(Time.get_ticks_msec() / 220.0)) if pret else Color.WHITE
 
 func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
-	var r := [onglet, s.joueurs[partie.moi]["age"], s.joueurs[partie.moi]["evolution"] / 10, ralliement]
+	var j := partie.moi
+	var r := [onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
 	var types := {}
 	for i in partie.monde.selection:
 		var e: Entite = s.ents[i]
 		types[e.type] = types.get(e.type, 0) + 1
 		if e.genre != Entite.UNITE:
+			if e.genre == Entite.BATIMENT and e.joueur == j:
+				r.append(s.abrites(e))
 			r.append([e.file.duplicate(), e.fini, e.file_t / 5, e.pv < e.pv_max, e.quantite / 1000])
 		elif partie.monde.selection.size() == 1:
-			r.append(e.pv / 100)
+			r.append([e.pv / 100, e.charge / 1000])
 	r.append(types)
+	if not partie.choix_militaires().is_empty():
+		for l in LIGNES:
+			r.append(s.nombre(j, l))
 	if onglet == "former":
-		r.append([s.en_file(partie.moi), s.nombre(partie.moi, "camp", true)])
+		r.append([s.en_file(j), s.nombre(j, "camp", true), s.nombre(j, "atelier", true)])
+	r.append(s.joueurs[j]["attente"].duplicate())
+	if onglet == "echange":
+		r.append(s.joueurs[j]["stock"].map(func(x): return x / 100))
 	return str(r)
 
 func _suivre_objectif() -> void:
 	var s := partie.sim
 	var j := partie.moi
-	var g := partie.guerriers().size()
-	var faits := [s.nombre(j, "villageois") >= 8, s.nombre(j, "hutte", true) > 0, s.nombre(j, "camp", true) > 0,
-		g >= 5, s.unites[2].size() < 4 or s.joueurs[j]["age"] > 0, s.joueurs[j]["age"] > 0, false]
+	var a: int = s.joueurs[j]["age"]
+	var m_pierre: bool = s.par_metier(j)[2] > 0
+	var faits := [s.nombre(j, "villageois") >= 8, m_pierre, s.nombre(j, "hutte", true) > 0, s.nombre(j, "camp", true) > 0,
+		partie.guerriers().size() >= 5, a > 0, s.nombre(j, "atelier", true) > 0, s.nombre(j, "marche", true) > 0, false]
+	if a > 0:
+		for i in 5:
+			faits[i] = true
 	while _etape < faits.size() - 1 and faits[_etape]:
 		_etape += 1
-	_objectif.visible = _boite_repartition == null
+	_objectif.visible = _flottant == null
 	_objectif.text = "Objectif : " + ETAPES[_etape]
 
 func rafraichir() -> void:
@@ -199,10 +401,10 @@ func rafraichir() -> void:
 		c.hide()
 		c.queue_free()
 	_payants.clear()
-	if _boite_repartition:
-		_boite_repartition.hide()
-		_boite_repartition.queue_free()
-		_boite_repartition = null
+	if _flottant:
+		_flottant.hide()
+		_flottant.queue_free()
+		_flottant = null
 	var s := partie.sim
 	var sel: Array = partie.monde.selection.filter(func(i): return s.ents.has(i))
 	if not partie.monde.fantome.is_empty():
@@ -213,10 +415,12 @@ func rafraichir() -> void:
 		match onglet:
 			"batir": _panneau_batir()
 			"former": _panneau_former()
-			"evoluer": _panneau_evoluer()
 			_: _panneau_principal()
-		if onglet == "repartition":
-			_panneau_repartition()
+	match onglet:
+		"evoluer": _panneau_evoluer()
+		"repartition": _panneau_repartition()
+		"echange": _panneau_echange()
+	_maj_attente()
 	_signature = _signer()
 	_caler_bas.call_deferred()
 
@@ -225,6 +429,7 @@ func _caler_bas() -> void:
 	for i in 2:
 		_bas.reset_size()
 		_bas.position.y = size.y - Style.marges().w - _bas.size.y
+		_attente.position = Vector2(_bas.position.x + 4, _bas.position.y - 76)
 		await get_tree().process_frame
 		if not is_inside_tree():
 			return
@@ -238,7 +443,10 @@ func _tuile(nom: String, img: Control, action: Callable, l := 118) -> Button:
 	v.mouse_filter = MOUSE_FILTER_IGNORE
 	img.size_flags_horizontal = SIZE_SHRINK_CENTER
 	v.add_child(img)
-	var t := Style.etiquette(nom, 17)
+	var t := Style.etiquette(nom, 15)
+	t.clip_text = true
+	t.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	t.custom_minimum_size.x = l - 12
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
 	b.add_child(v)
@@ -248,7 +456,7 @@ func _tuile(nom: String, img: Control, action: Callable, l := 118) -> Button:
 func _cout(c: Dictionary, taille := 18) -> HBoxContainer:
 	var h := HBoxContainer.new()
 	h.alignment = BoxContainer.ALIGNMENT_CENTER
-	h.add_theme_constant_override("separation", 2)
+	h.add_theme_constant_override("separation", 1)
 	h.mouse_filter = MOUSE_FILTER_IGNORE
 	for r in Donnees.ressources["ordre"]:
 		if c.has(r):
@@ -256,13 +464,13 @@ func _cout(c: Dictionary, taille := 18) -> HBoxContainer:
 			h.add_child(Style.etiquette(str(c[r]), taille, Style.GRIS))
 	return h
 
-func _tuile_payante(type: String, action: Callable, condition := func(): return true) -> void:
+func _tuile_payante(type: String, action: Callable, condition := func(): return true, attendre := false) -> void:
 	var s := partie.sim
 	var c := s.cout(partie.moi, type)
 	var d: Dictionary = s.stats[partie.moi][type]
-	var b := _tuile(d["nom"], Style.portrait(type, 60, partie.monde.couleur(partie.moi), s.joueurs[partie.moi]["age"]), action, 138)
-	b.get_child(0).add_child(_cout(c, 17))
-	_payants.append([b, c, condition, b.get_child(0)])
+	var b := _tuile(d["nom"], Style.portrait(type, 58, partie.monde.couleur(partie.moi), s.joueurs[partie.moi]["age"]), action, 116)
+	b.get_child(0).add_child(_cout(c, 14 if c.size() < 4 else 11))
+	_payants.append([b, c, condition, b.get_child(0), attendre])
 
 func _retour() -> void:
 	var b := Style.bouton("", func():
@@ -275,70 +483,175 @@ func _retour() -> void:
 	_contenu.add_child(b)
 
 func _panneau_principal() -> void:
-	_tuile("Construire", Style.icone("i_batir", 56), func(): _basculer("batir"))
-	_tuile("Former", Style.icone("i_ouvrier", 56), func(): _basculer("former"))
-	_tuile("Armée", Style.icone("i_armee", 56), func():
+	_tuile("Construire", Style.icone("i_batir", 60), func(): _basculer("batir"))
+	_tuile("Former", Style.icone("i_ouvrier", 60), func(): _basculer("former"))
+	_tuile("Toute l'armée", Style.icone("i_armee", 60), func():
 		var g := partie.guerriers()
 		if g.is_empty():
 			message("Aucun guerrier : construis un camp de guerre")
 		partie.selectionner(g))
-	if partie.sim.joueurs[partie.moi]["age"] == 0:
-		var e: int = partie.sim.joueurs[partie.moi]["evolution"]
-		if e > 0:
-			_tuile("Bronze : %d s" % (e / 10), Style.icone("i_evoluer", 56), func(): pass)
-		else:
-			_tuile("Évoluer", Style.icone("i_evoluer", 56), func(): _basculer("evoluer"))
+	_tuile("À l'écran", Style.icone("i_groupe", 60), func():
+		var g := partie.guerriers().filter(func(i): return partie.monde.ecran.has_point(partie.monde.pos(partie.sim.ents[i])))
+		if g.is_empty():
+			message("Aucun guerrier à l'écran")
+		partie.selectionner(g))
 
 func _panneau_batir() -> void:
 	_retour()
-	for t in ["hutte", "depot", "champ", "camp", "tour", "foyer"]:
-		_tuile_payante(t, func(): partie.commencer_placement(t))
+	for t in ["hutte", "depot", "champ", "camp", "tour", "atelier", "marche", "foyer", "fusee"]:
+		if partie.sim.debloque(partie.moi, t):
+			_tuile_payante(t, func(): partie.commencer_placement(t))
+	if partie.sim.peut_reparer(partie.moi):
+		var abimes: int = partie.sim.batiments[partie.moi].filter(func(b): return b.fini and b.pv < b.pv_max).size()
+		if abimes > 0:
+			_tuile("Tout réparer (%d)" % abimes, Style.icone("i_batir", 52), func():
+				partie.ordre({"t": "tout_reparer"})
+				Son.villageois(randi(), "batir"), 116)
 
 func _panneau_former() -> void:
 	_retour()
 	var s := partie.sim
-	_tuile_payante("villageois", func(): partie.ordre({"t": "former", "type": "villageois"}))
+	_tuile_payante("villageois", func(): _commander("villageois"), func(): return true, true)
 	var camp := s.nombre(partie.moi, "camp", true) > 0
-	for t in ["massier", "lancier", "frondeur"]:
-		_tuile_payante(t, func(): partie.ordre({"t": "former", "type": t}), func(): return camp)
+	var atelier := s.nombre(partie.moi, "atelier", true) > 0
+	for t in LIGNES:
+		if s.debloque(partie.moi, t):
+			var ok := atelier if t in ["monte", "siege"] else camp
+			_tuile_payante(t, func(): _commander(t), func(): return ok, true)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 190
-	v.add_child(Style.etiquette("En formation : %d" % s.en_file(partie.moi), 20))
-	var aide := Style.etiquette("Massier > Frondeur\nFrondeur > Lancier\nLancier > Massier" if camp else "Il faut un camp de guerre\npour former des guerriers", 17, Style.GRIS)
-	v.add_child(aide)
+	v.add_child(Style.etiquette("En formation : %d" % s.en_file(partie.moi), 18))
+	var aide := "Sans ressources, l'unité\nattend son tour"
+	if not camp:
+		aide = "Construis un camp\npour les fantassins"
+	elif s.joueurs[partie.moi]["age"] > 0 and not atelier:
+		aide = "Construis un atelier\npour les montés"
+	v.add_child(Style.etiquette(aide, 15, Style.GRIS))
 	_contenu.add_child(v)
 
+func _commander(type: String, batiment := 0) -> void:
+	var s := partie.sim
+	var pauvre := not s.peut_payer(partie.moi, s.cout(partie.moi, type))
+	if pauvre and s.joueurs[partie.moi]["attente"].size() >= Simulation.ATTENTE_MAX:
+		message("La liste d'attente est pleine", Style.ROUGE)
+		return
+	partie.ordre({"t": "former", "type": type, "batiment": batiment, "attendre": true})
+
+func _maj_attente() -> void:
+	## Bandeau des unités en attente de ressources ; en toucher une l'annule.
+	for c in _attente.get_children():
+		c.hide()
+		c.queue_free()
+	var l: Array = partie.sim.joueurs[partie.moi]["attente"]
+	_attente.visible = not l.is_empty()
+	if l.is_empty():
+		return
+	var titre := Style.etiquette("En attente\n(toucher\n= annuler)", 14, Style.GRIS)
+	_ombre(titre)
+	_attente.add_child(titre)
+	for i in l.size():
+		var b := Style.bouton("", func(): partie.ordre({"t": "annuler_attente", "i": i}), Vector2(62, 66))
+		var p := Style.portrait(l[i][0], 50, partie.monde.couleur(partie.moi), partie.sim.joueurs[partie.moi]["age"])
+		p.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 5)
+		b.add_child(p)
+		var x := Style.icone("i_fermer", 20)
+		x.position = Vector2(40, 2)
+		b.add_child(x)
+		_attente.add_child(b)
+
+func _flotter(titre: String) -> VBoxContainer:
+	var m := Style.marges()
+	_flottant = PanelContainer.new()
+	_flottant.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.OCRE, 2, 10, 14))
+	add_child(_flottant)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 8)
+	_flottant.add_child(v)
+	v.add_child(Style.etiquette(titre, 25, Style.OCRE, Style.titre))
+	_flottant.position = Vector2(m.x, m.y + 70)
+	return v
+
 func _panneau_evoluer() -> void:
-	_retour()
-	var a: Dictionary = Donnees.ages[1]
-	var v0 := VBoxContainer.new()
-	v0.alignment = BoxContainer.ALIGNMENT_CENTER
-	v0.add_child(Style.etiquette(a["nom"], 26, Style.OCRE, Style.titre))
-	v0.add_child(_cout(a["cout"], 20))
-	v0.add_child(Style.etiquette("Choix définitif", 17, Style.GRIS))
-	_contenu.add_child(v0)
-	for id in a["voies"]:
-		var d: Dictionary = a["voies"][id]
-		var b := Style.bouton("", func():
-			partie.ordre({"t": "evoluer", "voie": id})
-			onglet = ""
-			rafraichir(), Vector2(330, 112))
-		var v := VBoxContainer.new()
-		v.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 12)
-		v.alignment = BoxContainer.ALIGNMENT_CENTER
-		v.mouse_filter = MOUSE_FILTER_IGNORE
-		v.add_child(Style.etiquette(d["nom"], 24, Style.CREME, Style.titre))
-		var t := Style.etiquette(d["texte"], 18, Style.GRIS)
-		t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		v.add_child(t)
-		b.add_child(v)
-		_contenu.add_child(b)
-		_payants.append([b, a["cout"], func(): return true, v])
+	var s := partie.sim
+	var e: Dictionary = s.joueurs[partie.moi]
+	if e["age"] + 1 >= Donnees.ages.size():
+		var w := _flotter("Âge spatial")
+		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !", 20))
+		return
+	var a: Dictionary = Donnees.ages[e["age"] + 1]
+	var v := _flotter(a["nom"])
+	if e["evolution"] > 0:
+		v.add_child(Style.etiquette("Transition en cours, encore un peu de patience.", 20))
+	else:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 5)
+		v.add_child(h)
+		for i in 6:
+			var r: String = Donnees.ressources["ordre"][i]
+			if a["cout"].has(r):
+				h.add_child(Style.icone("i_" + r, 30))
+				var l := Style.etiquette("%d/%d  " % [e["stock"][i], a["cout"][r]], 20)
+				h.add_child(l)
+				_suivre_cout(l, i, a["cout"][r])
+		v.add_child(Style.etiquette("Choisis ta voie, c'est définitif :", 18, Style.GRIS))
+		var hv := HBoxContainer.new()
+		hv.add_theme_constant_override("separation", 10)
+		v.add_child(hv)
+		for id in a["voies"]:
+			var d: Dictionary = a["voies"][id]
+			var b := Style.bouton("", func():
+				partie.ordre({"t": "evoluer", "voie": id})
+				onglet = ""
+				rafraichir(), Vector2(350, 104))
+			var w := VBoxContainer.new()
+			w.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 10)
+			w.alignment = BoxContainer.ALIGNMENT_CENTER
+			w.mouse_filter = MOUSE_FILTER_IGNORE
+			w.add_child(Style.etiquette(d["nom"], 21, Style.CREME, Style.titre))
+			var t := Style.etiquette(d["texte"], 17, Style.GRIS)
+			t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			w.add_child(t)
+			b.add_child(w)
+			hv.add_child(b)
+			_payants.append([b, a["cout"], func(): return true, w])
+	# Ce que l'âge débloque
+	var neufs := []
+	for t in Donnees.batiments:
+		if Donnees.batiments[t].get("age", 0) == e["age"] + 1:
+			neufs.append(t)
+	for t in LIGNES:
+		neufs.append(t)
+	var hn := HBoxContainer.new()
+	hn.add_theme_constant_override("separation", 14)
+	for t in neufs:
+		if Donnees.unites.has(t) and Donnees.unites[t]["formes"][0]["age"] > e["age"] + 1:
+			continue
+		hn.add_child(Style.portrait(t, 74, partie.monde.couleur(partie.moi), e["age"] + 1))
+	v.add_child(Style.etiquette("Tes unités deviennent :", 18, Style.GRIS))
+	v.add_child(hn)
+	_centrer_flottant.call_deferred()
+
+func _centrer_flottant() -> void:
+	if _flottant:
+		_flottant.reset_size()
+		_flottant.position.x = (size.x - _flottant.size.x) / 2
+
+func _suivre_cout(l: Label, i: int, prix: int) -> void:
+	var m := Timer.new()
+	m.wait_time = 0.2
+	m.autostart = true
+	l.add_child(m)
+	var f := func():
+		var q: int = partie.sim.joueurs[partie.moi]["stock"][i]
+		l.text = "%d/%d  " % [q, prix]
+		l.add_theme_color_override("font_color", Style.VERT if q >= prix else Style.ROUGE)
+	f.call()
+	m.timeout.connect(f)
 
 func _panneau_placement() -> void:
 	var f: Dictionary = partie.monde.fantome
-	var d: Dictionary = Donnees.batiments[f["type"]]
+	var d: Dictionary = partie.sim.stats[partie.moi][f["type"]]
 	var non := Style.bouton("", partie.annuler_placement, Vector2(100, 96))
 	non.icon = Style.image("i_fermer")
 	var oui := Style.bouton("", partie.valider_placement, Vector2(140, 96))
@@ -359,36 +672,68 @@ func _panneau_placement() -> void:
 	_contenu.add_child(oui)
 
 func _panneau_repartition() -> void:
-	var m := Style.marges()
-	_boite_repartition = PanelContainer.new()
-	_boite_repartition.position = Vector2(m.x, m.y + 72)
-	var v := VBoxContainer.new()
-	_boite_repartition.add_child(v)
-	v.add_child(Style.etiquette("Priorités des villageois", 24, Style.OCRE, Style.titre))
-	var poids: Array = partie.sim.joueurs[partie.moi]["poids"].duplicate()
-	var somme := maxi(1, poids[0] + poids[1] + poids[2])
-	for i in 3:
-		var nom: String = Donnees.ressources["ordre"][i]
+	var v := _flotter("Priorités des villageois")
+	v.add_theme_constant_override("separation", 4)
+	var s := partie.sim
+	var poids: Array = s._poids_ouverts(partie.moi)
+	var somme := 0
+	for p in poids:
+		somme += p
+	for i in 6:
+		if not s.ressource_ouverte(partie.moi, i):
+			continue
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
-		h.add_child(Style.icone("i_" + nom, 40))
-		var l := Style.etiquette(nom.capitalize(), 21)
-		l.custom_minimum_size.x = 120
+		h.add_child(Style.icone("i_" + Donnees.ressources["ordre"][i], 42))
+		var l := Style.etiquette(Donnees.ressources["noms"][i], 20)
+		l.custom_minimum_size.x = 118
 		h.add_child(l)
-		h.add_child(Style.bouton("−", _poids.bind(i, -1), Vector2(76, 64)))
-		var p := Style.etiquette("%d %%" % roundi(100.0 * poids[i] / somme), 22)
+		h.add_child(Style.bouton("−", _poids.bind(i, -1), Vector2(76, 58)))
+		var p := Style.etiquette("%d %%" % roundi(100.0 * poids[i] / somme), 21)
 		p.custom_minimum_size.x = 70
 		p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		h.add_child(p)
-		h.add_child(Style.bouton("+", _poids.bind(i, 1), Vector2(76, 64)))
+		h.add_child(Style.bouton("+", _poids.bind(i, 1), Vector2(76, 58)))
 		v.add_child(h)
-	v.add_child(Style.bouton("Fermer", func(): _basculer("repartition"), Vector2(0, 60)))
-	add_child(_boite_repartition)
+	var bas := HBoxContainer.new()
+	bas.add_theme_constant_override("separation", 8)
+	bas.add_child(Style.bouton("Fermer", func(): _basculer("repartition"), Vector2(160, 54)))
+	if s.nombre(partie.moi, "marche", true) > 0:
+		bas.add_child(Style.bouton("Échanger au marché", func(): _basculer("echange"), Vector2(240, 54)))
+	v.add_child(bas)
+
+var _donne := -1
+func _panneau_echange() -> void:
+	var v := _flotter("Marché : 100 contre 55")
+	var s := partie.sim
+	for sens in 2:
+		v.add_child(Style.etiquette("Je donne 100 :" if sens == 0 else "Je reçois 55 :", 18, Style.GRIS))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		v.add_child(h)
+		for i in 6:
+			if not s.ressource_ouverte(partie.moi, i):
+				continue
+			var b := Style.bouton("", func():
+				if sens == 0:
+					_donne = i
+					rafraichir()
+				else:
+					partie.ordre({"t": "echanger", "de": _donne, "vers": i}), Vector2(84, 74))
+			_icone(b, "i_" + Donnees.ressources["ordre"][i])
+			if sens == 0:
+				b.disabled = s.joueurs[partie.moi]["stock"][i] < 100
+				if _donne == i:
+					b.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.OCRE, 3))
+			else:
+				b.disabled = _donne < 0 or _donne == i or s.joueurs[partie.moi]["stock"][_donne] < 100
+			h.add_child(b)
+	v.add_child(Style.bouton("Fermer", func(): _basculer("echange"), Vector2(160, 54)))
 
 func _poids(i: int, d: int) -> void:
 	var p: Array = partie.sim.joueurs[partie.moi]["poids"].duplicate()
 	p[i] = clampi(p[i] + d, 0, 10)
-	if p[0] + p[1] + p[2] == 0:
+	if p.max() == 0:
 		return
 	partie.sim.joueurs[partie.moi]["poids"] = p  # affichage immédiat
 	partie.ordre({"t": "repartition", "poids": p})
@@ -401,6 +746,9 @@ func _panneau_selection(sel: Array) -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 340
+	if not partie.choix_militaires().is_empty():
+		_panneau_armee()
+		return
 	if sel.size() > 1:
 		var types := {}
 		for i in sel:
@@ -412,19 +760,21 @@ func _panneau_selection(sel: Array) -> void:
 			_contenu.add_child(h)
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
-		_contenu.add_child(Style.portrait(e.type, 92, partie.monde.couleur(e.joueur), s.joueurs[e.joueur]["age"]) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
-		v.add_child(Style.etiquette(fiche["nom"], 25, Style.OCRE if e.joueur != 1 - partie.moi else Style.ROUGE, Style.titre))
+		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), s.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
+		v.add_child(Style.etiquette(fiche["nom"], 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
 		else:
-			v.add_child(Style.etiquette("Vie : %d / %d" % [ceili(e.pv / 100.0), e.pv_max / 100], 20))
+			v.add_child(_fiche(e))
 			if not e.fini:
 				v.add_child(Style.etiquette("En construction", 18, Style.GRIS))
 			else:
-				var r := Style.etiquette(fiche["role"], 17, Style.GRIS)
+				var r := Style.etiquette(fiche["role"], 14, Style.GRIS)
 				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				v.add_child(r)
 		_contenu.add_child(v)
+	if (e.genre == Entite.GISEMENT and s.ressource_ouverte(partie.moi, Simulation._metier_de(e))) or (e.type == "champ" and e.joueur == partie.moi and e.fini):
+		_tuile("+1 villageois", Style.icone("i_ouvrier", 56), func(): partie.renforcer(e))
 	if e.joueur != partie.moi:
 		return
 	if e.genre == Entite.UNITE:
@@ -436,25 +786,110 @@ func _panneau_selection(sel: Array) -> void:
 		return
 	if e.fini:
 		for t in s.stats[partie.moi][e.type].get("forme", []):
-			_tuile_payante(t, func(): partie.ordre({"t": "former", "type": t, "batiment": e.id}), func(): return e.file.size() < 5)
+			if s.debloque(partie.moi, t):
+				_tuile_payante(t, func(): _commander(t, e.id), func(): return true, true)
 		if not e.file.is_empty():
 			var q: int = 100 * e.file_t / s.stats[partie.moi][e.file[0]]["temps"]
 			var bloque: bool = q >= 100
 			_tuile("Plus de place" if bloque else "%d %%  (%d)" % [q, e.file.size()], Style.icone("i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": e.id}), 132)
-		if e.type == "camp":
-			_tuile("Touche la carte" if ralliement else "Ralliement", Style.icone("i_valider", 48), func():
+		if e.type == "marche":
+			_tuile("Échanger", Style.icone("i_echange", 52), func(): _basculer("echange"))
+		if e.type in ["camp", "atelier"]:
+			_tuile("Touche la carte" if ralliement else "Ralliement", Style.icone("i_drapeau", 52), func():
 				ralliement = true
 				message("Touche l'endroit où envoyer les nouveaux guerriers")
 				rafraichir(), 142)
-		if e.pv < e.pv_max:
+		if e.pv < e.pv_max and s.peut_reparer(partie.moi):
 			_tuile("Réparer", Style.icone("i_batir", 52), func(): partie.ordre({"t": "batir", "cible": e.id}))
+	if s.carac(e).has("abri") and s.abrites(e) > 0:
+		_tuile("Sortir (%d/%d)" % [s.abrites(e), s.carac(e)["abri"]], Style.icone("i_ouvrier", 52), func(): partie.ordre({"t": "sortir", "cible": e.id}))
 	if e.type != "foyer":
 		_tuile("Détruire", Style.icone("i_supprimer", 52), func(): _confirmer("Détruire ce bâtiment ?", "Détruire", func(): partie.ordre({"t": "detruire", "cible": e.id})))
+
+func _fiche(e: Entite) -> Control:
+	## Toutes les caractéristiques, bonus d'âge et de civilisation compris.
+	var s := partie.sim
+	var c := s.carac(e)
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 16)
+	g.add_theme_constant_override("v_separation", -3)
+	var l := [["Vie", "%d / %d" % [ceili(e.pv / 100.0), e.pv_max / 100]]]
+	if c.get("attaque", 0) > 0:
+		l.append(["Attaque", str(snappedf(c["attaque"] / 100.0, 0.1))])
+	if e.genre == Entite.UNITE:
+		l.append(["Armure", "%d %%" % c.get("armure", 0)])
+	if c.has("portee"):
+		l.append(["Portée", "contact" if c["portee"] < 1500 else "%.1f cases" % (c["portee"] / 1000.0)])
+	if c.has("cadence") and c.get("attaque", 0) > 0:
+		l.append(["Cadence", "%.1f coups/s" % (10.0 / c["cadence"])])
+	if c.has("vitesse"):
+		l.append(["Vitesse", "%.1f cases/s" % (c["vitesse"] / 100.0)])
+	l.append(["Vision", "%d cases" % c["vision"]])
+	if e.type == "villageois":
+		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"], "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
+	for x in l:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 6)
+		h.add_child(Style.etiquette(x[0], 15, Style.GRIS))
+		h.add_child(Style.etiquette(x[1], 16))
+		g.add_child(h)
+	return g
+
+static func bonus(c: Dictionary) -> String:
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "siège", "batiment": "bâtiments", "mammouth": "mammouths"}
+	var r := []
+	for k in c.get("bonus", {}):
+		if c["bonus"][k] > 100:
+			r.append("+%d %% contre %s" % [c["bonus"][k] - 100, noms[k]])
+	return ", ".join(r)
+
+func _panneau_armee() -> void:
+	## Une case par type de guerrier : la toucher l'ajoute ou le retire de la sélection.
+	var s := partie.sim
+	var j := partie.moi
+	var choix := partie.choix_militaires()
+	for l in LIGNES:
+		var tous: Array = s.unites[j].filter(func(u): return u.type == l).map(func(u): return u.id)
+		if tous.is_empty():
+			continue
+		var pris := tous.filter(func(i): return i in choix)
+		var b := _tuile(s.stats[j][l]["nom"], Style.portrait(l, 62, partie.monde.couleur(j), s.joueurs[j]["age"]), func():
+			var c := partie.choix_militaires()
+			if pris.is_empty():
+				partie.selectionner(c + tous)
+			else:
+				partie.selectionner(c.filter(func(i): return not i in tous)), 116)
+		var n := Style.etiquette("%d / %d" % [pris.size(), tous.size()], 18, Style.OCRE if not pris.is_empty() else Style.GRIS)
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		b.get_child(0).add_child(n)
+		if pris.is_empty():
+			b.modulate.a = 0.55
+		else:
+			b.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.OCRE, 3))
+			b.add_theme_stylebox_override("hover", Style.boite(Color("55452c"), Style.OCRE, 3))
+	if choix.size() == 1:
+		var e: Entite = s.ents[choix[0]]
+		var v := VBoxContainer.new()
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.custom_minimum_size.x = 340
+		v.add_child(_fiche(e))
+		var r := Style.etiquette(bonus(s.carac(e)) if bonus(s.carac(e)) != "" else s.stats[j][e.type]["role"], 14, Style.OCRE)
+		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(r)
+		_contenu.add_child(v)
+	var bc := _tuile("Combat : oui" if combat else "Combat : non", Style.icone("i_armee", 50), func():
+		combat = not combat
+		message("L'armée s'arrêtera pour se battre en chemin" if combat else "L'armée ira droit au but, puis se battra")
+		rafraichir(), 116)
+	if combat:
+		bc.add_theme_stylebox_override("normal", Style.boite(Color("55452c"), Style.ROUGE, 3))
+	_tuile("Repli", Style.icone("i_repli", 54), _repli)
 
 func _repli() -> void:
 	for b in partie.sim.batiments[partie.moi]:
 		if b.type == "foyer":
-			partie.ordre({"t": "aller", "ids": partie.monde.selection.duplicate(), "x": b.x + 1000, "y": b.y - 3500})
+			partie.ordre({"t": "aller", "ids": partie.monde.selection.duplicate(), "x": b.x + signi(partie.sim.n * 500 - b.x) * 3500, "y": b.y + signi(partie.sim.n * 500 - b.y) * 3500})
 			message("Repli vers le foyer")
 			return
 
@@ -496,6 +931,10 @@ func menu_pause(oui: bool) -> void:
 	v.add_child(Style.bouton("Reprendre", func(): menu_pause(false), Vector2(0, 76), true))
 	v.add_child(Style.bouton("Son : oui" if Son.actif else "Son : non", func():
 		Son.actif = not Son.actif
+		Son.ambiance(Son.actif)
+		menu_pause(true)))
+	v.add_child(Style.bouton("Répliques : oui" if Son.repliques else "Répliques : non", func():
+		Son.repliques = not Son.repliques
 		menu_pause(true)))
 	v.add_child(Style.bouton("Sauvegarder et quitter", func():
 		partie.sauvegarder()
@@ -517,14 +956,16 @@ func fin(victoire: bool) -> void:
 	var s := partie.sim
 	var t := s.tour / 10
 	var g := GridContainer.new()
-	g.columns = 3
-	g.add_theme_constant_override("h_separation", 36)
+	g.columns = 6
+	g.add_theme_constant_override("h_separation", 24)
 	g.size_flags_horizontal = SIZE_SHRINK_CENTER
-	for x in ["%d min %02d" % [t / 60, t % 60], "Toi", "Adversaire"]:
-		g.add_child(Style.etiquette(x, 20, Style.GRIS))
-	for ligne in [["Ressources récoltées", "recolte"], ["Unités formées", "formes"], ["Unités vaincues", "tues"], ["Unités perdues", "perdus"], ["Bâtiments construits", "batiments"]]:
-		g.add_child(Style.etiquette(ligne[0], 22))
-		for j in [partie.moi, 1 - partie.moi]:
-			g.add_child(Style.etiquette(str(s.joueurs[j]["bilan"][ligne[1]]), 22))
+	for x in ["%d min %02d" % [t / 60, t % 60], "Âge", "Récolté", "Formés", "Vaincus", "Perdus"]:
+		g.add_child(Style.etiquette(x, 18, Style.GRIS))
+	for j in s.joueurs.size():
+		var e: Dictionary = s.joueurs[j]
+		g.add_child(Style.etiquette("Toi (%s)" % partie.nom(j) if j == partie.moi else partie.nom(j), 21, partie.monde.couleur(j).lightened(0.25)))
+		g.add_child(Style.etiquette(Donnees.ages[e["age"]]["id"].capitalize(), 20))
+		for k in ["recolte", "formes", "tues", "perdus"]:
+			g.add_child(Style.etiquette(str(e["bilan"][k]), 21))
 	v.add_child(g)
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), true))

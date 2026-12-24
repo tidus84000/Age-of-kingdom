@@ -63,6 +63,7 @@ jobs:
           ~/godot/godot --headless --import
           ~/godot/godot --headless -s tests/simuler.gd
           ~/godot/godot --headless -- placement
+          timeout 300 ~/godot/godot --headless -- captures
 
       - name: Construire l'APK
         env:

@@ -1,10 +1,73 @@
 {
-  "ordre": ["nourriture", "bois", "pierre"],
-  "gisements": {
-    "baies":  {"nom": "Baies",  "donne": "nourriture", "quantite": 180},
-    "gibier": {"nom": "Viande de mammouth", "donne": "nourriture", "quantite": 600},
-    "arbre":  {"nom": "Arbre",  "donne": "bois",   "quantite": 120},
-    "rocher": {"nom": "Rocher", "donne": "pierre", "quantite": 260}
+ "ordre": [
+  "nourriture",
+  "bois",
+  "pierre",
+  "metal",
+  "or",
+  "energie"
+ ],
+ "noms": [
+  "Nourriture",
+  "Bois",
+  "Pierre",
+  "Métal",
+  "Or",
+  "Énergie"
+ ],
+ "age": [
+  0,
+  0,
+  0,
+  1,
+  2,
+  5
+ ],
+ "gisements": {
+  "baies": {
+   "nom": "Baies",
+   "donne": "nourriture",
+   "quantite": 220
   },
-  "vitesse": {"baies": 75, "gibier": 110, "arbre": 68, "rocher": 62, "champ": 58}
+  "gibier": {
+   "nom": "Viande de mammouth",
+   "donne": "nourriture",
+   "quantite": 700
+  },
+  "arbre": {
+   "nom": "Arbre",
+   "donne": "bois",
+   "quantite": 130
+  },
+  "rocher": {
+   "nom": "Rocher",
+   "donne": "pierre",
+   "quantite": 420
+  },
+  "minerai": {
+   "nom": "Minerai",
+   "donne": "metal",
+   "quantite": 500
+  },
+  "filon": {
+   "nom": "Mine d'or",
+   "donne": "or",
+   "quantite": 450
+  },
+  "petrole": {
+   "nom": "Nappe de pétrole",
+   "donne": "energie",
+   "quantite": 900
+  }
+ },
+ "vitesse": {
+  "baies": 75,
+  "gibier": 110,
+  "arbre": 68,
+  "rocher": 64,
+  "minerai": 62,
+  "filon": 58,
+  "petrole": 64,
+  "champ": 60
+ }
 }

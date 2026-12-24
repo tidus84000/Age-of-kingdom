@@ -10,13 +10,19 @@ extends RefCounted
 
 const TOURS_PAR_S := 10
 const CASE := 1000
-const N := Carte.N
-const POP_MAX := 60
+const NB_RES := 6
 const NEUTRE := -1
 const MELEE := 900
-const VERSION := 1
+const VERSION := 3
+const DUREE_FUSEE := 900  # 90 secondes à tenir
+const SECTEUR := 8000
+const AGE_REPARER := 2  # âge du fer
+const ATTENTE_MAX := 12
 
 var tour := 0
+var n := 48  # côté de la carte, en cases
+var pop_max := 60
+var departs: Array = []
 var graine := 0
 var rng := RandomNumberGenerator.new()
 var joueurs: Array = []  # dictionnaires : civ, stock, voie, age...
@@ -30,47 +36,83 @@ var evenements: Array = []  # pour l'affichage et le son uniquement
 var inaccessibles: Dictionary = {}
 
 var grille := AStarGrid2D.new()
-var unites: Array = [[], [], []]  # par joueur ; la dernière liste = animaux
-var batiments: Array = [[], []]
+var unites: Array = []  # par joueur ; la dernière liste = animaux
+var batiments: Array = []
 var gisements: Array = []
 var _commandes: Array = []
 var _morts := false
+var _proches: Array = []  # par joueur : gisements proches des dépôts, par ressource
+var _secteurs: Array = []  # par joueur : unités rangées par zone, pour chercher vite
+var _secteurs_bat: Array = []
+var _bat_change := true
+var _adversaires: Array = []
 
 # ---------------------------------------------------------------- création
 
-static func nouvelle(p_graine: int, civs: Array, niveaux: Array) -> Simulation:
-	## niveaux[j] : 0 = humain, 1 à 5 = bot
+static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
+	## camps : [{"civ": "europe", "niveau": 0, "equipe": 0}, ...] ; niveau 0 = humain, 1 à 5 = bot
+	## options : "taille" (cases), "age" (âge de départ)
 	var s := Simulation.new()
 	s.graine = p_graine
 	s.rng.seed = p_graine
-	var c := Carte.generer(p_graine)
-	s.eau = c["eau"]
-	s._creer_grille()
-	for p in c["gisements"]:
-		var g := s._creer(Entite.GISEMENT, c["gisements"][p], NEUTRE)
+	s.n = options.get("taille", 48)
+	s.pop_max = 70 if camps.size() == 2 else (60 if camps.size() <= 4 else 50)
+	var age: int = options.get("age", 0)
+	var c := Carte.generer(p_graine, s.n, camps.size())
+	s.eau = c.eau
+	s.departs = c.departs
+	s._preparer(camps.size())
+	for p in c.gisements:
+		var g := s._creer(Entite.GISEMENT, c.gisements[p], NEUTRE)
 		s._poser_gisement(g, p, Donnees.ressources["gisements"][g.type]["quantite"])
-	for j in 2:
-		s.joueurs.append({"civ": civs[j], "niveau": niveaux[j], "stock": [250, 200, 100], "voie": "", "age": 0,
-			"evolution": 0, "voie_en_cours": "", "poids": [5, 4, 1],
+	for j in camps.size():
+		var stock := [250, 200, 120, 0, 0, 0]
+		for i in NB_RES:
+			if Donnees.ressources["age"][i] <= age:
+				stock[i] += age * 90 + (100 if i > 2 else 0)
+		var voies := []
+		for i in age:
+			voies.append("a" if (p_graine + i + j) % 2 == 0 else "b")
+		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
+			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [],
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
-		s.stats.append(Donnees.calculer(civs[j], ""))
-		var d: Vector2i = Carte.DEPARTS[j]
+		s.stats.append(Donnees.calculer(camps[j]["civ"], voies, age))
+		var d: Vector2i = s.departs[j]
 		var f := s._creer_batiment("foyer", j, d.x, d.y, true)
-		for i in 5:
-			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(d.x + (3 if j == 0 else -1), d.y + i - 1)))
-	for p in c["mammouths"]:
+		for i in 5 + mini(age, 5):
+			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
+	for p in c.mammouths:
 		s._creer_unite("mammouth", NEUTRE, p)
-	s._creer_bots()
+	s._apres_joueurs()
 	return s
 
-func _creer_bots() -> void:
+func _preparer(nb: int) -> void:
+	for j in nb:
+		unites.append([])
+		batiments.append([])
+		_proches.append({})
+	unites.append([])
+	_creer_grille()
+
+func _apres_joueurs() -> void:
 	bots.clear()
+	_adversaires.clear()
 	for j in joueurs.size():
 		if joueurs[j]["niveau"] > 0:
 			bots.append(Bot.new(j, joueurs[j]["niveau"]))
+		_adversaires.append(range(joueurs.size()).filter(func(k): return joueurs[k]["equipe"] != joueurs[j]["equipe"]))
+
+func adversaires(j: int) -> Array:
+	return _adversaires[j]
+
+func ennemis(a: int, b: int) -> bool:
+	return a != b and (a < 0 or b < 0 or joueurs[a]["equipe"] != joueurs[b]["equipe"])
+
+func dedans(p: Vector2i) -> bool:
+	return p.x >= 0 and p.y >= 0 and p.x < n and p.y < n
 
 func _creer_grille() -> void:
-	grille.region = Rect2i(0, 0, N, N)
+	grille.region = Rect2i(0, 0, n, n)
 	grille.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	grille.default_compute_heuristic = AStarGrid2D.HEURISTIC_OCTILE
 	grille.default_estimate_heuristic = AStarGrid2D.HEURISTIC_OCTILE
@@ -91,8 +133,10 @@ func _creer(genre: int, type: String, j: int) -> Entite:
 
 func _ranger(e: Entite) -> void:
 	match e.genre:
-		Entite.UNITE: unites[e.joueur if e.joueur >= 0 else 2].append(e)
-		Entite.BATIMENT: batiments[e.joueur].append(e)
+		Entite.UNITE: unites[e.joueur].append(e)  # -1 : la dernière liste, celle des animaux
+		Entite.BATIMENT:
+			batiments[e.joueur].append(e)
+			_bat_change = true
 		Entite.GISEMENT: gisements.append(e)
 
 func _poser_gisement(g: Entite, p: Vector2i, quantite: int) -> void:
@@ -149,7 +193,13 @@ func _bloquer(e: Entite, oui: bool) -> void:
 # ---------------------------------------------------------------- lecture
 
 func carac(e: Entite) -> Dictionary:
-	return stats[e.joueur][e.type] if e.joueur >= 0 else Donnees.unites[e.type]
+	return stats[e.joueur][e.type] if e.joueur >= 0 else _neutre(e.type)
+
+static var _fiches_neutres := {}
+static func _neutre(type: String) -> Dictionary:
+	if _fiches_neutres.is_empty():
+		_fiches_neutres = Donnees.calculer("europe", [], 0)
+	return _fiches_neutres[type]
 
 func case_de(e: Entite) -> Vector2i:
 	return Vector2i(e.x / CASE, e.y / CASE)
@@ -165,7 +215,7 @@ func population_max(j: int) -> int:
 	for b in batiments[j]:
 		if b.fini:
 			n += stats[j][b.type].get("population", 0)
-	return mini(n, POP_MAX)
+	return mini(n, pop_max)
 
 func en_file(j: int) -> int:
 	var n := 0
@@ -184,23 +234,32 @@ func nombre(j: int, type: String, finis_seulement := false) -> int:
 	return n
 
 func par_metier(j: int) -> Array:
-	var n := [0, 0, 0, 0]  # le dernier : bâtisseurs et inoccupés
+	var n := [0, 0, 0, 0, 0, 0, 0]  # le dernier : bâtisseurs et inoccupés
 	for u in unites[j]:
 		if u.type == "villageois":
-			n[u.metier if u.metier >= 0 else 3] += 1
+			n[u.metier if u.metier >= 0 else NB_RES] += 1
 	return n
+
+func peut_reparer(j: int) -> bool:
+	return joueurs[j]["age"] >= AGE_REPARER
+
+func debloque(j: int, type: String) -> bool:
+	return stats[j][type].get("age", 0) <= joueurs[j]["age"]
+
+func ressource_ouverte(j: int, i: int) -> bool:
+	return Donnees.ressources["age"][i] <= joueurs[j]["age"]
 
 func cout(j: int, type: String) -> Dictionary:
 	return stats[j][type]["cout"]
 
 func peut_payer(j: int, c: Dictionary) -> bool:
-	for i in 3:
+	for i in NB_RES:
 		if joueurs[j]["stock"][i] < c.get(Donnees.ressources["ordre"][i], 0):
 			return false
 	return true
 
 func _payer(j: int, c: Dictionary, sens := -1) -> void:
-	for i in 3:
+	for i in NB_RES:
 		joueurs[j]["stock"][i] += sens * c.get(Donnees.ressources["ordre"][i], 0)
 
 func distance(a: Entite, b: Entite) -> int:
@@ -220,7 +279,7 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0) -> bool:
 	for x in range(cx - marge, cx + t + marge):
 		for y in range(cy - marge, cy + t + marge):
 			var p := Vector2i(x, y)
-			if not Carte.dedans(p) or grille.is_point_solid(p):
+			if not dedans(p) or grille.is_point_solid(p):
 				return false
 	# Les champs ne bloquent pas le passage : on les vérifie à part
 	for l in batiments:
@@ -250,11 +309,11 @@ func _anneau(e: Entite, r: int) -> Array:
 	var res := []
 	for x in range(e.cx - r, e.cx + e.taille + r):
 		for y in [e.cy - r, e.cy + e.taille + r - 1]:
-			if Carte.dedans(Vector2i(x, y)):
+			if dedans(Vector2i(x, y)):
 				res.append(Vector2i(x, y))
 	for y in range(e.cy - r + 1, e.cy + e.taille + r - 1):
 		for x in [e.cx - r, e.cx + e.taille + r - 1]:
-			if Carte.dedans(Vector2i(x, y)):
+			if dedans(Vector2i(x, y)):
 				res.append(Vector2i(x, y))
 	return res
 
@@ -270,7 +329,7 @@ func _executer(c: Dictionary) -> void:
 			_deplacer_groupe(j, c["ids"], Vector2i(c["x"], c["y"]), Entite.MARCHE if c["t"] == "aller" else Entite.ASSAUT)
 		"attaquer":
 			var v: Entite = ents.get(c["cible"])
-			if v == null or v.joueur == j or v.genre == Entite.GISEMENT:
+			if v == null or not ennemis(j, v.joueur) or v.genre == Entite.GISEMENT:
 				return
 			for u in _mes_unites(j, c["ids"]):
 				u.etat = Entite.ATTAQUE
@@ -283,10 +342,35 @@ func _executer(c: Dictionary) -> void:
 				return
 			for u in _mes_unites(j, c["ids"]):
 				if u.type == "villageois":
-					_envoyer_recolter(u, g)
+					if _envoyer_recolter(u, g):
+						evenements.append({"t": "recolte_ok", "j": j, "u": u.id, "g": g.id})
+		"renfort":  # un villageois de plus sur ce gisement
+			var g: Entite = ents.get(c["cible"])
+			if g:
+				_renforcer(j, _metier_de(g) if g.genre == Entite.GISEMENT else 0, g)
+		"renfort_ressource":  # un villageois de plus sur cette ressource, au meilleur endroit
+			_renforcer(j, c["r"], null)
+		"abriter":
+			var b: Entite = ents.get(c["cible"])
+			if b and b.joueur == j and places_abri(b) > 0:
+				for u in _mes_unites(j, c["ids"]).slice(0, places_abri(b)):
+					_envoyer_abri(u, b)
+		"alerte":  # tous les villageois courent se cacher
+			for u in unites[j]:
+				if u.type == "villageois" and u.abri == 0 and u.etat != Entite.VERS_ABRI:
+					var refuges: Array = batiments[j].filter(func(b): return places_abri(b) > 0)
+					refuges.sort_custom(func(a, b): return distance(u, a) < distance(u, b) or (distance(u, a) == distance(u, b) and a.id < b.id))
+					for b in refuges:
+						_envoyer_abri(u, b)
+						if u.etat == Entite.VERS_ABRI:
+							break
+		"sortir":  # cible 0 : fin de l'alerte, tout le monde retourne au travail
+			for u in unites[j]:
+				if u.type == "villageois" and (u.abri > 0 or u.etat == Entite.VERS_ABRI) and (c["cible"] == 0 or c["cible"] == u.abri):
+					_sortir(u)
 		"batir":  # aider un chantier ou réparer
 			var b: Entite = ents.get(c["cible"])
-			if b and b.joueur == j and b.genre == Entite.BATIMENT and (not b.fini or b.pv < b.pv_max):
+			if b and b.joueur == j and b.genre == Entite.BATIMENT and (not b.fini or (b.pv < b.pv_max and peut_reparer(j))):
 				var ids: Array = c.get("ids", [])
 				if ids.is_empty():
 					_appeler_batisseurs(b, 2)
@@ -295,14 +379,25 @@ func _executer(c: Dictionary) -> void:
 						_envoyer_batir(u, b)
 		"construire":
 			var type: String = c["type"]
-			if not Donnees.batiments.has(type) or not peut_placer(type, c["x"], c["y"]) or not peut_payer(j, cout(j, type)):
+			if not Donnees.batiments.has(type) or not debloque(j, type) or (stats[j][type].get("unique", false) and nombre(j, type) > 0) or not peut_placer(type, c["x"], c["y"]) or not peut_payer(j, cout(j, type)):
 				return
 			_payer(j, cout(j, type))
 			var b := _creer_batiment(type, j, c["x"], c["y"], false)
-			_appeler_batisseurs(b, 4 if type == "foyer" else 2)
+			_appeler_batisseurs(b, 6 if type == "fusee" else (4 if type == "foyer" else 2))
 			evenements.append({"t": "chantier", "j": j})
 		"former":
-			_former(j, c["type"], c.get("batiment", 0))
+			# Sans les ressources, l'unité est mise en attente au lieu d'être refusée
+			if not _former(j, c["type"], c.get("batiment", 0)) and c.get("attendre", false) and debloque(j, c["type"]):
+				if joueurs[j]["attente"].size() < ATTENTE_MAX:
+					joueurs[j]["attente"].append([c["type"], c.get("batiment", 0)])
+		"annuler_attente":
+			if c["i"] >= 0 and c["i"] < joueurs[j]["attente"].size():
+				joueurs[j]["attente"].remove_at(c["i"])
+		"tout_reparer":
+			if peut_reparer(j):
+				var abimes: Array = batiments[j].filter(func(b): return b.fini and b.pv < b.pv_max)
+				for b in abimes.slice(0, 4):
+					_appeler_batisseurs(b, 2)
 		"annuler":
 			var b: Entite = ents.get(c["batiment"])
 			if b and b.joueur == j and not b.file.is_empty():
@@ -315,19 +410,117 @@ func _executer(c: Dictionary) -> void:
 				b.ralliement = Vector2i(c["x"], c["y"])
 		"repartition":
 			joueurs[j]["poids"] = c["poids"].duplicate()
+		"echanger":
+			var de: int = c["de"]
+			var vers: int = c["vers"]
+			if de != vers and joueurs[j]["stock"][de] >= 100 and ressource_ouverte(j, vers) and nombre(j, "marche", true) > 0:
+				joueurs[j]["stock"][de] -= 100
+				joueurs[j]["stock"][vers] += 55
 		"evoluer":
-			var a: Dictionary = Donnees.ages[1]
-			if joueurs[j]["age"] == 0 and joueurs[j]["evolution"] == 0 and a["voies"].has(c["voie"]) and peut_payer(j, a["cout"]):
+			var s: Dictionary = joueurs[j]
+			if s["age"] + 1 >= Donnees.ages.size() or s["evolution"] > 0:
+				return
+			var a: Dictionary = Donnees.ages[s["age"] + 1]
+			if a["voies"].has(c["voie"]) and peut_payer(j, a["cout"]):
 				_payer(j, a["cout"])
-				joueurs[j]["evolution"] = a["temps"]
-				joueurs[j]["voie_en_cours"] = c["voie"]
+				s["evolution"] = a["temps"]
+				s["voie_en_cours"] = c["voie"]
 		"detruire":
 			var e: Entite = ents.get(c["cible"])
 			if e and e.joueur == j:
 				e.pv = 0
 				_morts = true
 		"abandonner":
-			gagnant = 1 - j
+			for l in [unites[j], batiments[j]]:
+				for e in l:
+					e.pv = 0
+			_morts = true
+
+func abrites(b: Entite) -> int:
+	var nb := 0
+	for u in unites[b.joueur]:
+		if u.abri == b.id:
+			nb += 1
+	return nb
+
+func places_abri(b: Entite) -> int:
+	## Places libres, en comptant ceux qui sont déjà en chemin.
+	if b.genre != Entite.BATIMENT or not b.fini or b.pv <= 0:
+		return 0
+	var nb: int = carac(b).get("abri", 0)
+	for u in unites[b.joueur]:
+		if u.abri == b.id or (u.etat == Entite.VERS_ABRI and u.cible == b.id):
+			nb -= 1
+	return nb
+
+func _retenir(u: Entite) -> void:
+	## Note le travail en cours pour le reprendre après l'ordre.
+	if u.type == "villageois" and u.metier >= 0:
+		u.ancien_metier = u.metier
+		u.ancien = u.gisement
+
+func _reprendre(u: Entite) -> void:
+	var m := u.ancien_metier
+	var g: Entite = ents.get(u.ancien)
+	u.ancien_metier = -1
+	u.ancien = 0
+	u.etat = Entite.REPOS
+	u.metier = -1
+	if m < 0:
+		return
+	if g == null or not _envoyer_recolter(u, g):
+		_chercher(u, m)
+
+func _envoyer_abri(u: Entite, b: Entite) -> void:
+	if u.type != "villageois" or u.abri > 0:
+		return
+	_retenir(u)
+	if _aller_vers(u, b):
+		u.etat = Entite.VERS_ABRI
+		u.cible = b.id
+		u.metier = -1
+		u.gisement = 0
+
+func _sortir(u: Entite) -> void:
+	var b: Entite = ents.get(u.abri)
+	if b:
+		var p := case_libre_autour(b, Vector2i(n / 2, n / 2))
+		u.x = p.x * CASE + CASE / 2
+		u.y = p.y * CASE + CASE / 2
+		u.px = u.x
+		u.py = u.y
+	u.abri = 0
+	u.cible = 0
+	u.chemin = PackedInt32Array()
+	_reprendre(u)
+
+func _renforcer(j: int, but: int, g: Entite) -> void:
+	## Le villageois est pris sur la ressource dont le joueur a le plus en stock.
+	if not ressource_ouverte(j, but):
+		return
+	var nb := par_metier(j)
+	var source := -1
+	for i in NB_RES:
+		if i != but and nb[i] > 0 and (source < 0 or joueurs[j]["stock"][i] > joueurs[j]["stock"][source]):
+			source = i
+	var choisi: Entite = null
+	for u in unites[j]:
+		if u.type == "villageois" and u.metier == source and u.etat != Entite.VERS_CHANTIER and u.etat != Entite.CONSTRUIT:
+			if choisi == null or (g != null and distance(u, g) < distance(choisi, g)):
+				choisi = u
+	if choisi == null:
+		evenements.append({"t": "renfort_non", "j": j, "vers": but, "plein": true})
+		return
+	if not (_envoyer_recolter(choisi, g) if g else _chercher(choisi, but)):
+		# Rien à récolter par là : il retourne à ce qu'il faisait
+		if source >= 0:
+			_chercher(choisi, source)
+		evenements.append({"t": "renfort_non", "j": j, "vers": but, "plein": false})
+		return
+	# Les priorités suivent ce choix, sinon il serait aussitôt rappelé
+	joueurs[j]["poids"] = par_metier(j).slice(0, NB_RES)
+	evenements.append({"t": "renfort", "j": j, "de": source, "vers": but, "u": choisi.id})
+	evenements.append({"t": "recolte_ok", "j": j, "u": choisi.id, "g": choisi.gisement})
 
 func _mes_unites(j: int, ids: Array) -> Array:
 	var res := []
@@ -337,9 +530,9 @@ func _mes_unites(j: int, ids: Array) -> Array:
 			res.append(u)
 	return res
 
-func _former(j: int, type: String, id_bat: int) -> void:
-	if not peut_payer(j, cout(j, type)):
-		return
+func _former(j: int, type: String, id_bat: int) -> bool:
+	if not debloque(j, type) or not peut_payer(j, cout(j, type)):
+		return false
 	var choix: Entite = null
 	for b in batiments[j]:
 		if b.fini and type in stats[j][b.type].get("forme", []) and b.file.size() < 5 and (id_bat == 0 or b.id == id_bat):
@@ -348,22 +541,47 @@ func _former(j: int, type: String, id_bat: int) -> void:
 	if choix:
 		_payer(j, cout(j, type))
 		choix.file.append(type)
+	return choix != null
+
+func _servir_attente(j: int) -> void:
+	## Dans l'ordre d'arrivée : la première unité garde la priorité sur les suivantes.
+	var file: Array = joueurs[j]["attente"]
+	while not file.is_empty():
+		if not _former(j, file[0][0], file[0][1] if ents.has(file[0][1]) else 0):
+			return
+		file.pop_front()
 
 func _deplacer_groupe(j: int, ids: Array, p: Vector2i, etat: int) -> void:
-	p = p.clamp(Vector2i.ZERO, Vector2i(N * CASE - 1, N * CASE - 1))
+	p = p.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
 	var groupe := _mes_unites(j, ids)
 	var places := _places(p / CASE, groupe.size())
+	var chef: Entite = null
 	for i in groupe.size():
 		var u: Entite = groupe[i]
 		var q: Vector2i = places[i] * CASE + Vector2i(CASE / 2, CASE / 2)
+		if u.abri > 0:
+			_sortir(u)
+		_retenir(u)
 		u.cible = 0
 		u.metier = -1
 		u.etat = etat
 		u.dest = q
+		# Les suivants reprennent la route du premier quand ils la voient
+		if chef and chef.chemin.size() > 1 and maxi(absi(chef.x - u.x), absi(chef.y - u.y)) < 7000 \
+				and _degage(case_de(u), _case(chef.chemin[0])) and _degage(_case(chef.chemin[-2]), places[i]):
+			u.etape = 0
+			u.chemin = chef.chemin.duplicate()
+			u.chemin[-1] = places[i].x * n + places[i].y
+			continue
 		_tracer(u, places[i])
+		if chef == null:
+			chef = u
 
-func _places(centre: Vector2i, n: int) -> Array:
-	## n cases libres et reliées entre elles autour du centre.
+func _case(c: int) -> Vector2i:
+	return Vector2i(c / n, c % n)
+
+func _places(centre: Vector2i, nb: int) -> Array:
+	## nb cases libres et reliées entre elles autour du centre.
 	if grille.is_point_solid(centre):
 		var f := Entite.new()
 		f.cx = centre.x
@@ -372,15 +590,15 @@ func _places(centre: Vector2i, n: int) -> Array:
 	var res := []
 	var vus := {centre: true}
 	var bord := [centre]
-	while res.size() < n and not bord.is_empty():
+	while res.size() < nb and not bord.is_empty():
 		var q: Vector2i = bord.pop_front()
 		res.append(q)
 		for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
 			var r: Vector2i = q + v
-			if Carte.dedans(r) and not vus.has(r) and not grille.is_point_solid(r):
+			if dedans(r) and not vus.has(r) and not grille.is_point_solid(r):
 				vus[r] = true
 				bord.append(r)
-	while res.size() < n:
+	while res.size() < nb:
 		res.append(centre)
 	return res
 
@@ -392,7 +610,7 @@ func _tracer(u: Entite, but: Vector2i) -> bool:
 	u.chemin = PackedInt32Array()
 	var ici := case_de(u)
 	if ici == but:
-		u.chemin.append(but.x * N + but.y)
+		u.chemin.append(but.x * n + but.y)
 		return true
 	var brut := grille.get_id_path(ici, but, true)
 	if brut.size() < 2:
@@ -403,17 +621,17 @@ func _tracer(u: Entite, but: Vector2i) -> bool:
 		var k := mini(i + 7, brut.size() - 1)
 		while k > i + 1 and not _degage(brut[i], brut[k]):
 			k -= 1
-		u.chemin.append(brut[k].x * N + brut[k].y)
+		u.chemin.append(brut[k].x * n + brut[k].y)
 		i = k
 	return brut[brut.size() - 1] == but
 
 func _degage(a: Vector2i, b: Vector2i) -> bool:
 	var d := b - a
-	var n := maxi(absi(d.x), absi(d.y)) * 3
-	for i in range(1, n):
+	var pas := maxi(absi(d.x), absi(d.y)) * 3
+	for i in range(1, pas):
 		# Deux points de part et d'autre de la ligne : évite de raser les coins
-		var x := a.x * CASE + 500 + d.x * CASE * i / n
-		var y := a.y * CASE + 500 + d.y * CASE * i / n
+		var x := a.x * CASE + 500 + d.x * CASE * i / pas
+		var y := a.y * CASE + 500 + d.y * CASE * i / pas
 		for v in [Vector2i(300, 300), Vector2i(-300, -300), Vector2i(300, -300), Vector2i(-300, 300)]:
 			if grille.is_point_solid(Vector2i((x + v.x) / CASE, (y + v.y) / CASE)):
 				return false
@@ -424,11 +642,11 @@ func _avancer(u: Entite) -> bool:
 	if u.etape >= u.chemin.size():
 		return true
 	var c := u.chemin[u.etape]
-	var p := Vector2i(c / N, c % N)
+	var p := _case(c)
 	if grille.is_point_solid(p) and u.etape < u.chemin.size():
 		# Un bâtiment est apparu sur la route
 		var but := u.chemin[u.chemin.size() - 1]
-		var pb := Vector2i(but / N, but % N)
+		var pb := _case(but)
 		if grille.is_point_solid(pb):
 			pb = _places(pb, 1)[0]
 		if not _tracer(u, pb):
@@ -448,19 +666,26 @@ func _avancer(u: Entite) -> bool:
 	u.y += dy * v / d
 	return false
 
+func _insister(u: Entite) -> bool:
+	## Arrêté en route (foule, chantier posé sur le chemin) : on repart tant qu'on peut se rapprocher.
+	if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) <= CASE:
+		return false
+	_tracer(u, u.dest / CASE)
+	return not u.chemin.is_empty() and _case(u.chemin[-1]) != case_de(u)
+
 func _ecarter() -> void:
 	## Les guerriers se poussent doucement au lieu de s'empiler.
 	var cases := {}
 	for l in unites:
 		for u in l:
 			if u.type != "villageois":
-				var k: int = (u.x / CASE) * N + u.y / CASE
+				var k: int = (u.x / CASE) * n + u.y / CASE
 				if cases.has(k):
 					cases[k].append(u)
 				else:
 					cases[k] = [u]
 	for k in cases:
-		for v in [0, 1, N, N + 1, N - 1]:
+		for v in [0, 1, n, n + 1, n - 1]:
 			if not cases.has(k + v):
 				continue
 			for a in cases[k]:
@@ -482,7 +707,7 @@ func _ecarter() -> void:
 
 func _pousser(u: Entite, dx: int, dy: int) -> void:
 	var p := Vector2i(u.x + dx, u.y + dy)
-	if p.x < 0 or p.y < 0 or p.x >= N * CASE or p.y >= N * CASE:
+	if p.x < 0 or p.y < 0 or p.x >= n * CASE or p.y >= n * CASE:
 		return
 	if not grille.is_point_solid(p / CASE):
 		u.x = p.x
@@ -498,13 +723,14 @@ func avancer() -> void:
 		for u in l:
 			u.px = u.x
 			u.py = u.y
+	_ranger_secteurs()
 	for b in bots:
 		b.reflechir(self)
 	var cs := _commandes
 	_commandes = []
 	for c in cs:
 		_executer(c)
-	for j in 3:
+	for j in unites.size():
 		for u in unites[j]:
 			if u.pv <= 0:
 				continue
@@ -512,6 +738,8 @@ func avancer() -> void:
 				u.recharge -= 1
 			if u.type == "villageois":
 				_villageois(u)
+			elif u.type == "soin":
+				_soigneur(u)
 			elif u.type == "mammouth":
 				_mammouth(u)
 			else:
@@ -521,14 +749,45 @@ func avancer() -> void:
 			_batiment(b)
 	if tour % 2 == 0:
 		_ecarter()
-	if tour % 5 == 0:
-		for j in joueurs.size():
+	for j in joueurs.size():
+		if tour % 60 == j * 7:
+			_proches[j] = {}
+		if tour % 5 == j % 5:
 			_repartir(j)
+			_servir_attente(j)
 	_evoluer()
+	_revenus()
 	if _morts:
 		_enterrer()
 	if tour % 10 == 0:
 		_verifier_fin()
+
+func _ranger_secteurs() -> void:
+	_secteurs.clear()
+	for j in joueurs.size():
+		var d := {}
+		for u in unites[j]:
+			if u.abri > 0:
+				continue
+			var k: int = (u.x / SECTEUR) * 64 + u.y / SECTEUR
+			if d.has(k):
+				d[k].append(u)
+			else:
+				d[k] = [u]
+		_secteurs.append(d)
+	if _bat_change:
+		_bat_change = false
+		_secteurs_bat.clear()
+		for j in joueurs.size():
+			var d := {}
+			for b in batiments[j]:
+				if b.type != "champ":
+					var k: int = (b.x / SECTEUR) * 64 + b.y / SECTEUR
+					if d.has(k):
+						d[k].append(b)
+					else:
+						d[k] = [b]
+			_secteurs_bat.append(d)
 
 func _evoluer() -> void:
 	for j in joueurs.size():
@@ -536,27 +795,66 @@ func _evoluer() -> void:
 		if s["evolution"] > 0:
 			s["evolution"] -= 1
 			if s["evolution"] == 0:
-				s["age"] = 1
-				s["voie"] = s["voie_en_cours"]
+				s["age"] += 1
+				s["voies"].append(s["voie_en_cours"])
 				var avant: Dictionary = stats[j]
-				stats[j] = Donnees.calculer(s["civ"], s["voie"])
+				stats[j] = Donnees.calculer(s["civ"], s["voies"], s["age"])
 				for l in [unites[j], batiments[j]]:
 					for e in l:
-						var plus: int = (stats[j][e.type]["pv"] - avant[e.type]["pv"]) * 100
-						e.pv_max += plus
-						e.pv += plus
-				evenements.append({"t": "age", "j": j})
+						# Chacun garde sa proportion de vie
+						var pm: int = stats[j][e.type]["pv"] * 100
+						e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
+						e.pv_max = pm
+				# La nouvelle ressource est exploitée d'office
+				for i in NB_RES:
+					if Donnees.ressources["age"][i] == s["age"]:
+						s["poids"][i] = maxi(s["poids"][i], 2)
+				evenements.append({"t": "age", "j": j, "age": s["age"]})
+
+func _revenus() -> void:
+	## Or des marchés et compte à rebours des fusées.
+	for j in joueurs.size():
+		if tour % 20 == 0 and joueurs[j]["age"] >= 2:
+			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true))
+		if joueurs[j]["age"] < 9:
+			continue
+		var prete := false
+		for b in batiments[j]:
+			if b.type == "fusee" and b.fini and b.pv > 0:
+				prete = true
+		if not prete:
+			joueurs[j]["compte"] = 0
+		elif joueurs[j]["compte"] == 0:
+			joueurs[j]["compte"] = DUREE_FUSEE
+			evenements.append({"t": "fusee", "j": j})
+		else:
+			joueurs[j]["compte"] -= 1
+			if joueurs[j]["compte"] == 1:
+				gagnant = j
+				evenements.append({"t": "decollage", "j": j})
 
 func _verifier_fin() -> void:
-	var vivants := []
+	var equipes := {}
 	for j in joueurs.size():
+		if joueurs[j]["elimine"]:
+			continue
+		var vivant := false
 		for b in batiments[j]:
-			if b.type == "foyer":
-				vivants.append(j)
+			if b.type == "foyer" and b.pv > 0:
+				vivant = true
 				break
-	if vivants.size() == 1:
-		gagnant = vivants[0]
-	elif vivants.is_empty():
+		if vivant:
+			equipes[joueurs[j]["equipe"]] = j
+		else:
+			joueurs[j]["elimine"] = true
+			for l in [unites[j], batiments[j]]:
+				for e in l:
+					e.pv = 0
+			_morts = true
+			evenements.append({"t": "elimine", "j": j})
+	if equipes.size() == 1:
+		gagnant = equipes.values()[0]
+	elif equipes.is_empty():
 		gagnant = -1
 
 func _enterrer() -> void:
@@ -568,8 +866,8 @@ func _enterrer() -> void:
 		ents.erase(id)
 		match e.genre:
 			Entite.UNITE:
-				unites[e.joueur if e.joueur >= 0 else 2].erase(e)
-				evenements.append({"t": "mort", "x": e.x, "y": e.y, "type": e.type, "j": e.joueur})
+				unites[e.joueur].erase(e)
+				evenements.append({"t": "mort", "id": e.id, "x": e.x, "y": e.y, "type": e.type, "j": e.joueur})
 				if e.joueur >= 0:
 					joueurs[e.joueur]["bilan"]["perdus"] += 1
 				elif e.type == "mammouth":
@@ -579,12 +877,22 @@ func _enterrer() -> void:
 						_poser_gisement(g, p, Donnees.ressources["gisements"]["gibier"]["quantite"])
 						_degager_case(p, g)
 			Entite.BATIMENT:
+				for u in unites[e.joueur]:
+					if u.abri == e.id:
+						var p := case_libre_autour(e, Vector2i(n / 2, n / 2))
+						u.x = p.x * CASE + CASE / 2
+						u.y = p.y * CASE + CASE / 2
+						u.abri = 0
+						_reprendre(u)
 				batiments[e.joueur].erase(e)
+				_bat_change = true
+				_proches[e.joueur] = {}
 				if not stats[e.joueur][e.type].get("traversable", false):
 					_bloquer(e, false)
-				evenements.append({"t": "ruine", "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
+				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
 			Entite.GISEMENT:
 				gisements.erase(e)
+				evenements.append({"t": "vide", "id": e.id})
 				grille.set_point_solid(Vector2i(e.cx, e.cy), false)
 
 func _degager_case(p: Vector2i, g: Entite) -> void:
@@ -600,12 +908,12 @@ func _degager_case(p: Vector2i, g: Entite) -> void:
 func _repartir(j: int) -> void:
 	## Les villageois s'organisent seuls selon les priorités du joueur.
 	var actifs := []
-	var n := [0, 0, 0]
+	var nb := [0, 0, 0, 0, 0, 0]
 	for u in unites[j]:
 		if u.type != "villageois":
 			continue
 		if u.metier >= 0:
-			n[u.metier] += 1
+			nb[u.metier] += 1
 			actifs.append(u)
 		elif u.etat == Entite.REPOS:
 			actifs.append(u)
@@ -620,36 +928,53 @@ func _repartir(j: int) -> void:
 			if not occupe:
 				_appeler_batisseurs(b, 2)
 				return
-	var buts := _objectifs(joueurs[j]["poids"], actifs.size())
+	var absents := 0
+	for u in unites[j]:
+		if u.type == "villageois" and u.ancien_metier >= 0 and u.metier < 0 and u.etat != Entite.REPOS:
+			nb[u.ancien_metier] += 1
+			absents += 1
+	var buts := _objectifs(_poids_ouverts(j), actifs.size() + absents)
 	for u in actifs:
 		if u.metier < 0:
-			var m := _plus_grand_manque(buts, n)
-			for essai in 3:
-				if _chercher(u, (m + essai) % 3):
-					n[u.metier] += 1
+			var m := _plus_grand_manque(buts, nb)
+			for essai in NB_RES:
+				var r := (m + essai) % NB_RES
+				if ressource_ouverte(j, r) and _chercher(u, r):
+					nb[u.metier] += 1
 					break
 	# Un seul changement de métier à la fois, pour éviter les va-et-vient
 	if tour % 10 == 0:
-		var m := _plus_grand_manque(buts, n)
-		if buts[m] > n[m]:
+		var m := _plus_grand_manque(buts, nb)
+		if buts[m] > nb[m]:
 			for u in actifs:
-				if u.metier >= 0 and n[u.metier] > buts[u.metier] and u.charge == 0:
+				if u.metier >= 0 and nb[u.metier] > buts[u.metier] and u.charge == 0:
 					var ancien: int = u.metier
 					if not _chercher(u, m):
 						_chercher(u, ancien)
 					break
 
+func _poids_ouverts(j: int) -> Array:
+	var p: Array = joueurs[j]["poids"].duplicate()
+	for i in NB_RES:
+		if not ressource_ouverte(j, i):
+			p[i] = 0
+	if p.max() == 0:
+		p[0] = 1
+	return p
+
 static func _objectifs(poids: Array, total: int) -> Array:
-	var somme := maxi(1, poids[0] + poids[1] + poids[2])
-	var buts := [0, 0, 0]
+	var somme := 0
+	for p in poids:
+		somme += p
+	var buts := []
 	var reste := total
-	for i in 3:
-		buts[i] = total * poids[i] / somme
+	for i in NB_RES:
+		buts.append(total * poids[i] / somme)
 		reste -= buts[i]
 	while reste > 0:
 		var mieux := 0
 		var manque := -(1 << 40)
-		for i in 3:
+		for i in NB_RES:
 			var m: int = total * poids[i] - buts[i] * somme
 			if poids[i] > 0 and m > manque:
 				manque = m
@@ -660,7 +985,7 @@ static func _objectifs(poids: Array, total: int) -> Array:
 
 static func _plus_grand_manque(buts: Array, n: Array) -> int:
 	var m := 0
-	for i in 3:
+	for i in NB_RES:
 		if buts[i] - n[i] > buts[m] - n[m]:
 			m = i
 	return m
@@ -676,30 +1001,54 @@ func depot_proche(j: int, e: Entite) -> Entite:
 				mieux = b
 	return mieux
 
+func _lister_proches(j: int) -> void:
+	## Pour chaque ressource, les gisements les plus proches d'un dépôt.
+	var depots := []
+	for b in batiments[j]:
+		if b.fini and stats[j][b.type].get("depot", false):
+			depots.append(b)
+	var listes := []
+	for i in NB_RES:
+		listes.append([])
+	for g in gisements:
+		if g.quantite <= 0:
+			continue
+		var dd := 1 << 40
+		for b in depots:
+			dd = mini(dd, distance(g, b))
+		if dd < 26 * CASE:
+			listes[_metier_de(g)].append([dd, g.id])
+	for i in NB_RES:
+		listes[i].sort()
+		_proches[j][i] = listes[i].slice(0, 45)
+
+static var _metiers := {}
+static func _metier_de(g: Entite) -> int:
+	if _metiers.is_empty():
+		for t in Donnees.ressources["gisements"]:
+			_metiers[t] = Donnees.ressources["ordre"].find(Donnees.ressources["gisements"][t]["donne"])
+	return _metiers[g.type]
+
 func _chercher(u: Entite, metier: int) -> bool:
 	## Trouve le meilleur gisement pour ce métier et y envoie le villageois.
-	var res: String = Donnees.ressources["ordre"][metier]
 	var occupes := {}
 	for v in unites[u.joueur]:
 		if v.gisement > 0 and v != u and v.metier >= 0:
 			occupes[v.gisement] = occupes.get(v.gisement, 0) + 1
 	var mieux: Entite = null
 	var md := 1 << 60
-	var depots := []
-	for b in batiments[u.joueur]:
-		if b.fini and stats[u.joueur][b.type].get("depot", false):
-			depots.append(b)
-	for g in gisements:
-		if Donnees.ressources["gisements"][g.type]["donne"] != res or g.quantite <= 0:
+	if _proches[u.joueur].is_empty():
+		_lister_proches(u.joueur)
+	for x in _proches[u.joueur][metier]:
+		if x[0] * 3 >= md:
+			break  # la liste est triée : plus rien de meilleur ensuite
+		var g: Entite = ents.get(x[1])
+		if g == null or g.quantite <= 0:
 			continue
-		if occupes.get(g.id, 0) >= (6 if g.type == "gibier" else 3) or inaccessibles.get(g.id, 0) > tour:
+		var pris: int = occupes.get(g.id, 0)
+		if pris >= (6 if g.type == "gibier" else 3) or inaccessibles.get(g.id, 0) > tour:
 			continue
-		var dd := 1 << 40
-		for b in depots:
-			dd = mini(dd, distance(g, b))
-		if dd > 16 * CASE:
-			continue
-		var d: int = distance(u, g) + dd * 3 + occupes.get(g.id, 0) * 700
+		var d: int = distance(u, g) + x[0] * 3 + pris * 700
 		if d < md:
 			md = d
 			mieux = g
@@ -721,7 +1070,9 @@ func _chercher(u: Entite, metier: int) -> bool:
 func _envoyer_recolter(u: Entite, g: Entite) -> bool:
 	var metier := 0
 	if g.genre == Entite.GISEMENT:
-		metier = Donnees.ressources["ordre"].find(Donnees.ressources["gisements"][g.type]["donne"])
+		metier = _metier_de(g)
+		if not ressource_ouverte(u.joueur, metier):
+			return false
 	elif g.type != "champ" or g.joueur != u.joueur or not g.fini:
 		return false
 	u.cible = 0
@@ -754,8 +1105,8 @@ func _aller_vers(u: Entite, e: Entite) -> bool:
 		var na := da.x * da.x + da.y * da.y
 		var nb := db.x * db.x + db.y * db.y
 		return na < nb or (na == nb and a < b))
-	for i in mini(cases.size(), 3):
-		if _tracer(u, cases[i * (cases.size() - 1) / 2 if cases.size() > 2 else i]):
+	for i in mini(cases.size(), 6):
+		if _tracer(u, cases[i * (cases.size() - 1) / 5 if cases.size() > 5 else i]):
 			return true
 	return false
 
@@ -772,7 +1123,7 @@ func _rapporter(u: Entite) -> void:
 func _appeler_batisseurs(b: Entite, n: int) -> void:
 	var dispo := []
 	for u in unites[b.joueur]:
-		if u.type == "villageois" and u.etat != Entite.VERS_CHANTIER and u.etat != Entite.CONSTRUIT:
+		if u.type == "villageois" and not u.etat in [Entite.VERS_CHANTIER, Entite.CONSTRUIT, Entite.MARCHE, Entite.ASSAUT, Entite.VERS_ABRI, Entite.ABRITE]:
 			dispo.append([distance(u, b), u.id])
 	dispo.sort()
 	for i in mini(n, dispo.size()):
@@ -788,8 +1139,30 @@ func _envoyer_batir(u: Entite, b: Entite) -> void:
 func _villageois(u: Entite) -> void:
 	match u.etat:
 		Entite.MARCHE, Entite.ASSAUT:
-			if _avancer(u):
-				u.etat = Entite.REPOS
+			# L'ordre d'abord ; une fois arrivé, on reprend son travail
+			if _avancer(u) and not _insister(u):
+				_reprendre(u)
+		Entite.VERS_ABRI:
+			var b: Entite = ents.get(u.cible)
+			if b == null or b.pv <= 0:
+				u.cible = 0
+				_reprendre(u)
+			elif _avancer(u):
+				if distance(u, b) <= 1500:
+					u.etat = Entite.ABRITE
+					u.abri = b.id
+					u.cible = 0
+					u.x = b.x
+					u.y = b.y
+				elif not _aller_vers(u, b):
+					_reprendre(u)
+		Entite.ABRITE:
+			var b: Entite = ents.get(u.abri)
+			if b == null or b.pv <= 0:
+				_reprendre(u)
+				u.abri = 0
+			elif tour % 10 == 0:
+				u.pv = mini(u.pv_max, u.pv + u.pv_max / 50)
 		Entite.ATTAQUE:
 			_combattre(u)
 		Entite.VERS_GISEMENT:
@@ -811,7 +1184,7 @@ func _villageois(u: Entite) -> void:
 					_chercher(u, u.metier)
 				return
 			var s: Dictionary = stats[u.joueur]
-			var pris: int = Donnees.ressources["vitesse"][g.type] * s["recolte"][Donnees.ressources["ordre"][u.metier]] / 100
+			var pris: int = Donnees.ressources["vitesse"][g.type] * s["recolte"][u.metier] / 100
 			if g.genre == Entite.GISEMENT:
 				pris = mini(pris, g.quantite)
 				g.quantite -= pris
@@ -852,6 +1225,8 @@ func _villageois(u: Entite) -> void:
 				u.cible = 0
 				if b and b.type == "champ":
 					_envoyer_recolter(u, b)
+				elif b and carac(b).get("depot", false):
+					_inaugurer(u, b)
 				return
 			var c := carac(b)
 			var total: int = c["temps"] * 100
@@ -863,16 +1238,43 @@ func _villageois(u: Entite) -> void:
 			b.pv = mini(b.pv_max, b.pv + b.pv_max * 9 / 10 * pas / total)
 			if b.avance >= total:
 				b.fini = true
+				if stats[b.joueur][b.type].get("depot", false):
+					_proches[b.joueur] = {}
 				b.pv = mini(b.pv_max, b.pv + 100)
 				joueurs[b.joueur]["bilan"]["batiments"] += 1
 				evenements.append({"t": "fini", "j": b.joueur, "type": b.type, "x": b.x, "y": b.y})
+
+func _inaugurer(u: Entite, b: Entite) -> void:
+	## Dépôt terminé : on y vide son sac, puis on exploite ce qu'il y a de plus près.
+	if u.charge > 0:
+		var gain := u.charge / CASE
+		joueurs[u.joueur]["stock"][u.charge_type] += gain
+		joueurs[u.joueur]["bilan"]["recolte"] += gain
+		u.charge = 0
+	var occupes := {}
+	for v in unites[u.joueur]:
+		if v.gisement > 0 and v != u and v.metier >= 0:
+			occupes[v.gisement] = occupes.get(v.gisement, 0) + 1
+	var liste := []
+	for g in gisements:
+		if g.quantite > 0 and occupes.get(g.id, 0) < 3 and inaccessibles.get(g.id, 0) <= tour and ressource_ouverte(u.joueur, _metier_de(g)):
+			var d := distance(g, b)
+			if d < 9 * CASE:
+				liste.append([d, g.id])
+	liste.sort()
+	for x in liste.slice(0, 6):
+		if _envoyer_recolter(u, ents[x[1]]):
+			u.ancien_metier = -1
+			if joueurs[u.joueur]["niveau"] == 0:
+				joueurs[u.joueur]["poids"] = par_metier(u.joueur).slice(0, NB_RES)
+			return
 
 # ---------------------------------------------------------------- combat
 
 func _guerrier(u: Entite) -> void:
 	match u.etat:
 		Entite.MARCHE:
-			if _avancer(u):
+			if _avancer(u) and not _insister(u):
 				u.etat = Entite.REPOS
 				u.dest = Vector2i(u.x, u.y)
 		Entite.ATTAQUE:
@@ -882,12 +1284,14 @@ func _guerrier(u: Entite) -> void:
 				var v: Entite = ents.get(u.cible)
 				if v == null or v.pv <= 0:
 					u.cible = 0
-				elif v.genre == Entite.BATIMENT and (tour + u.id) % 10 == 0:
+				elif v.genre == Entite.BATIMENT and u.type != "siege" and (tour + u.id) % 10 == 0:
 					var mieux := _ennemi_proche(u, carac(u)["vision"] * CASE, false)
 					if mieux:
 						u.cible = mieux.id
 			if u.cible == 0 and (tour + u.id) % 4 == 0:
-				var v := _ennemi_proche(u, carac(u)["vision"] * CASE, true)
+				var v := _batiment_proche(u) if u.type == "siege" else null
+				if v == null:
+					v = _ennemi_proche(u, carac(u)["vision"] * CASE, true)
 				if v:
 					u.cible = v.id
 					u.chemin = PackedInt32Array()
@@ -904,6 +1308,79 @@ func _guerrier(u: Entite) -> void:
 				u.chemin = PackedInt32Array()
 				if u.etat == Entite.ASSAUT:
 					u.etat = Entite.REPOS
+
+func _soigneur(u: Entite) -> void:
+	## Suit les ordres de marche, et le reste du temps soigne le blessé le plus proche.
+	if u.etat == Entite.MARCHE:
+		if _avancer(u) and not _insister(u):
+			u.etat = Entite.REPOS
+			u.dest = Vector2i(u.x, u.y)
+		return
+	if u.etat == Entite.ATTAQUE:
+		# Il ne se bat pas : il accompagne l'assaut
+		var v: Entite = ents.get(u.cible)
+		u.etat = Entite.ASSAUT
+		u.cible = 0
+		if v:
+			u.dest = Vector2i(v.x, v.y)
+			_tracer(u, _places(case_de(v), 1)[0])
+	var b: Entite = ents.get(u.cible)
+	if u.cible != 0 and (b == null or b.pv <= 0 or b.pv >= b.pv_max or ennemis(u.joueur, b.joueur)):
+		u.cible = 0
+		b = null
+		u.chemin = PackedInt32Array()
+	if b == null and (tour + u.id) % 4 == 0:
+		b = _blesse_proche(u)
+		if b:
+			u.cible = b.id
+			u.chemin = PackedInt32Array()
+	if b:
+		var c := carac(u)
+		if distance(u, b) <= c["portee"]:
+			u.chemin = PackedInt32Array()
+			if u.recharge == 0:
+				u.recharge = c["cadence"]
+				b.pv = mini(b.pv_max, b.pv + 300 + b.pv_max * 5 / 100)
+				evenements.append({"t": "soin", "x": b.x, "y": b.y, "j": u.joueur})
+		else:
+			if u.chemin.is_empty() or (tour + u.id) % 10 == 0:
+				_tracer(u, case_de(b))
+			if _avancer(u):
+				u.chemin = PackedInt32Array()
+	elif not u.chemin.is_empty():
+		if _avancer(u):
+			u.chemin = PackedInt32Array()
+			u.etat = Entite.REPOS
+			u.dest = Vector2i(u.x, u.y)
+	elif u.etat == Entite.ASSAUT:
+		if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) < 1500 or not _tracer(u, u.dest / CASE):
+			u.etat = Entite.REPOS
+
+func _blesse_proche(u: Entite) -> Entite:
+	var mieux: Entite = null
+	var md := 9 * CASE
+	for j in joueurs.size():
+		if ennemis(u.joueur, j):
+			continue
+		for v in unites[j]:
+			if v.pv < v.pv_max and v.pv > 0 and v != u and v.abri == 0 and absi(v.x - u.x) < md and absi(v.y - u.y) < md:
+				var d := distance(u, v)
+				if d < md:
+					md = d
+					mieux = v
+	return mieux
+
+func _batiment_proche(u: Entite) -> Entite:
+	var mieux: Entite = null
+	var md: int = 9 * CASE
+	for j in _adversaires[u.joueur]:
+		for b in batiments[j]:
+			if b.type != "champ" and absi(b.x - u.x) < 12 * CASE and absi(b.y - u.y) < 12 * CASE and b.pv > 0:
+				var d := distance(u, b)
+				if d < md:
+					md = d
+					mieux = b
+	return mieux
 
 func _mammouth(u: Entite) -> void:
 	if u.cible != 0:
@@ -923,34 +1400,49 @@ func _mammouth(u: Entite) -> void:
 			u.pv = mini(u.pv_max, u.pv + u.pv_max / 20)
 		if rng.randi_range(0, 3) == 0:
 			var p := u.dest / CASE + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2))
-			if Carte.dedans(p) and not grille.is_point_solid(p):
+			if dedans(p) and not grille.is_point_solid(p):
 				_tracer(u, p)
 
 func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 	var mieux: Entite = null
 	var md := rayon + 1
-	for j in joueurs.size():
-		if j == u.joueur:
-			continue
-		for v in unites[j]:
-			if absi(v.x - u.x) < md and absi(v.y - u.y) < md and v.pv > 0:
-				# À distance égale, les guerriers passent avant les villageois
-				var d := distance(u, v) + (1500 if v.type == "villageois" else 0)
-				if d < md:
-					md = d
-					mieux = v
-		if mieux == null and avec_batiments:
-			for b in batiments[j]:
-				if b.type != "champ":
-					var d := distance(u, b)
-					if d < md:
-						md = d
-						mieux = b
+	var x0 := maxi(0, u.x - rayon) / SECTEUR
+	var x1 := (u.x + rayon) / SECTEUR
+	var y0 := maxi(0, u.y - rayon) / SECTEUR
+	var y1 := (u.y + rayon) / SECTEUR
+	for j in _adversaires[u.joueur]:
+		var zone: Dictionary = _secteurs[j]
+		for sx in range(x0, x1 + 1):
+			for sy in range(y0, y1 + 1):
+				if not zone.has(sx * 64 + sy):
+					continue
+				for v in zone[sx * 64 + sy]:
+					if absi(v.x - u.x) < md and absi(v.y - u.y) < md and v.pv > 0:
+						# À distance égale, les guerriers passent avant les villageois
+						var d := distance(u, v) + (1500 if v.type == "villageois" else 0)
+						if d < md:
+							md = d
+							mieux = v
+	if mieux == null and avec_batiments:
+		x0 = maxi(0, u.x - rayon - 2000) / SECTEUR
+		x1 = (u.x + rayon + 2000) / SECTEUR
+		y0 = maxi(0, u.y - rayon - 2000) / SECTEUR
+		y1 = (u.y + rayon + 2000) / SECTEUR
+		for j in _adversaires[u.joueur]:
+			var zone: Dictionary = _secteurs_bat[j]
+			for sx in range(x0, x1 + 1):
+				for sy in range(y0, y1 + 1):
+					for b in zone.get(sx * 64 + sy, []):
+						if b.pv > 0:
+							var d := distance(u, b)
+							if d < md:
+								md = d
+								mieux = b
 	return mieux
 
 func _combattre(u: Entite) -> void:
 	var v: Entite = ents.get(u.cible)
-	if v == null or v.pv <= 0:
+	if v == null or v.pv <= 0 or v.abri > 0:
 		u.cible = 0
 		u.chemin = PackedInt32Array()
 		if u.etat == Entite.ATTAQUE:
@@ -976,19 +1468,21 @@ func _combattre(u: Entite) -> void:
 		u.chemin = PackedInt32Array()
 
 func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
-	var force: int = c["attaque"] if a.joueur >= 0 else c["attaque"] * 100
+	var force: int = c["attaque"]
 	var bonus: Dictionary = c.get("bonus", {})
+	if a.genre == Entite.BATIMENT:
+		force = force * (100 + 15 * abrites(a)) / 100  # les abrités aident à tirer
 	force = force * bonus.get("batiment" if v.genre == Entite.BATIMENT else v.type, 100) / 100
-	v.pv -= force
+	v.pv -= maxi(1, force * (100 - carac(v).get("armure", 0)) / 100)
 	v.vu_t = tour
-	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
+	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", "arc" if joueurs[maxi(0, a.joueur)]["age"] < 4 else "fusil"), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if v.pv <= 0:
 		_morts = true
 		if a.joueur >= 0 and v.joueur >= 0:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 	elif v.genre == Entite.UNITE and v.cible == 0 and a.genre == Entite.UNITE:
 		# On riposte, sauf si on a reçu l'ordre de se replier
-		if v.type == "mammouth" or (est_militaire(v) and v.etat != Entite.MARCHE):
+		if v.type == "mammouth" or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE):
 			v.cible = a.id
 			v.chemin = PackedInt32Array()
 
@@ -1035,40 +1529,36 @@ func sauver() -> Dictionary:
 		bs.append(b.memoire.duplicate(true))
 	# L'ordre des listes compte : il fait partie de l'état de la partie
 	var ordre := []
-	for l in [unites[0], unites[1], unites[2], batiments[0], batiments[1], gisements]:
+	for l in unites + batiments + [gisements]:
 		ordre.append(l.map(func(e): return e.id))
-	return {"version": VERSION, "tour": tour, "graine": graine, "rng": rng.state, "joueurs": joueurs.duplicate(true),
-		"ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs, "gagnant": gagnant,
-		"inaccessibles": inaccessibles.duplicate(), "commandes": _commandes.duplicate(true)}
+	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
+		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
 		return null
 	var s := Simulation.new()
 	d = d.duplicate(true)
-	s.tour = d["tour"]
-	s.graine = d["graine"]
+	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles"]:
+		s.set(k, d[k])
 	s.rng.seed = s.graine
 	s.rng.state = d["rng"]
-	s.joueurs = d["joueurs"]
-	s.eau = d["eau"]
-	s.prochain_id = d["prochain_id"]
-	s.gagnant = d["gagnant"]
-	s.inaccessibles = d["inaccessibles"]
+	s._preparer(s.joueurs.size())
+	s._proches = d["proches"]
 	s._commandes = d["commandes"]
-	s._creer_grille()
 	for j in s.joueurs:
-		s.stats.append(Donnees.calculer(j["civ"], j["voie"]))
+		s.stats.append(Donnees.calculer(j["civ"], j["voies"], j["age"]))
 	for x in d["ents"]:
 		var e := Entite.depuis(x)
 		s.ents[e.id] = e
 		if e.genre == Entite.GISEMENT or (e.genre == Entite.BATIMENT and not Donnees.batiments[e.type].get("traversable", false)):
 			s._bloquer(e, true)
-	var listes := [s.unites[0], s.unites[1], s.unites[2], s.batiments[0], s.batiments[1], s.gisements]
+	var listes := s.unites + s.batiments + [s.gisements]
 	for i in listes.size():
 		for id in d["ordre"][i]:
 			listes[i].append(s.ents[id])
-	s._creer_bots()
+	s._apres_joueurs()
 	for i in s.bots.size():
 		s.bots[i].memoire = d["bots"][i]
 	return s

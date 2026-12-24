@@ -21,14 +21,14 @@ func _changer(n: Node) -> void:
 	add_child(n)
 
 func menu() -> void:
+	Son.ambiance(false)
 	var m := Menu.new()
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	_changer(m)
 
-func nouvelle(civ: String, adverse: String, niveau: int) -> void:
-	var s := Simulation.nouvelle(randi() % 1000000, [civ, adverse], [0, niveau])
-	_partie(s, {})
+func nouvelle(camps: Array, options: Dictionary) -> void:
+	_partie(Simulation.nouvelle(randi() % 1000000, camps, options), {})
 
 func reprendre() -> void:
 	var f := FileAccess.open(SAUVEGARDE, FileAccess.READ)
@@ -43,6 +43,7 @@ func reprendre() -> void:
 	_partie(s, d["vue"])
 
 func _partie(s: Simulation, vue: Dictionary) -> void:
+	Son.ambiance(true)
 	var p := Partie.new()
 	p.sim = s
 	p.etat_vue = vue

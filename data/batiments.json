@@ -1,8 +1,278 @@
 {
-  "foyer": {"nom": "Foyer", "role": "Cœur du clan : forme les villageois et reçoit les récoltes. S'il tombe, la partie est perdue.", "cout": {"bois": 350, "pierre": 250}, "temps": 900, "pv": 1500, "taille": 3, "vision": 8, "population": 10, "depot": true, "forme": ["villageois"], "attaque": 7, "portee": 5500, "cadence": 14},
-  "hutte": {"nom": "Hutte", "role": "+6 places de population", "cout": {"bois": 50}, "temps": 160, "pv": 320, "taille": 2, "vision": 4, "population": 6},
-  "depot": {"nom": "Dépôt", "role": "À poser près du bois, de la pierre ou de la nourriture", "cout": {"bois": 60}, "temps": 160, "pv": 320, "taille": 2, "vision": 5, "depot": true},
-  "champ": {"nom": "Champ", "role": "Nourriture sans fin pour 2 villageois", "cout": {"bois": 60}, "temps": 130, "pv": 160, "taille": 2, "vision": 3, "traversable": true, "places": 2},
-  "camp":  {"nom": "Camp de guerre", "role": "Forme les guerriers", "cout": {"bois": 120}, "temps": 260, "pv": 700, "taille": 3, "vision": 6, "forme": ["massier", "lancier", "frondeur"]},
-  "tour":  {"nom": "Tour de guet", "role": "Voit loin et tire sur les ennemis", "cout": {"bois": 50, "pierre": 90}, "temps": 260, "pv": 480, "taille": 1, "vision": 9, "attaque": 9, "portee": 6000, "cadence": 13}
+ "foyer": {
+  "noms": [
+   [
+    0,
+    "Foyer"
+   ],
+   [
+    1,
+    "Grande demeure"
+   ],
+   [
+    2,
+    "Temple"
+   ],
+   [
+    3,
+    "Château"
+   ],
+   [
+    4,
+    "Palais"
+   ],
+   [
+    5,
+    "Hôtel de ville"
+   ],
+   [
+    6,
+    "Quartier général"
+   ],
+   [
+    7,
+    "Centre de commandement"
+   ],
+   [
+    8,
+    "Tour centrale"
+   ],
+   [
+    9,
+    "Dôme capital"
+   ]
+  ],
+  "role": "Cœur de ton peuple : forme les villageois et reçoit les récoltes. S'il n'en reste aucun, la partie est perdue.",
+  "cout": {
+   "bois": 350,
+   "pierre": 250
+  },
+  "temps": 900,
+  "pv": 2200,
+  "taille": 3,
+  "vision": 8,
+  "population": 10,
+  "depot": true,
+  "forme": [
+   "villageois"
+  ],
+  "attaque": 10,
+  "portee": 5500,
+  "cadence": 14,
+  "armure": 0,
+  "abri": 15
+ },
+ "hutte": {
+  "noms": [
+   [
+    0,
+    "Hutte"
+   ],
+   [
+    2,
+    "Maison"
+   ],
+   [
+    5,
+    "Maison ouvrière"
+   ],
+   [
+    8,
+    "Résidence"
+   ],
+   [
+    9,
+    "Habitat"
+   ]
+  ],
+  "role": "+6 places de population",
+  "cout": {
+   "bois": 50
+  },
+  "temps": 160,
+  "pv": 320,
+  "taille": 2,
+  "vision": 4,
+  "population": 6,
+  "armure": 0
+ },
+ "depot": {
+  "noms": [
+   [
+    0,
+    "Dépôt"
+   ],
+   [
+    5,
+    "Entrepôt"
+   ],
+   [
+    8,
+    "Plateforme logistique"
+   ]
+  ],
+  "role": "À poser près des ressources pour raccourcir les trajets",
+  "cout": {
+   "bois": 60
+  },
+  "temps": 160,
+  "pv": 320,
+  "taille": 2,
+  "vision": 5,
+  "depot": true,
+  "armure": 0
+ },
+ "champ": {
+  "noms": [
+   [
+    0,
+    "Champ"
+   ],
+   [
+    8,
+    "Serre"
+   ]
+  ],
+  "role": "Nourriture sans fin pour 2 villageois",
+  "cout": {
+   "bois": 60
+  },
+  "temps": 130,
+  "pv": 160,
+  "taille": 2,
+  "vision": 3,
+  "traversable": true,
+  "places": 2,
+  "armure": 0
+ },
+ "camp": {
+  "noms": [
+   [
+    0,
+    "Camp de guerre"
+   ],
+   [
+    2,
+    "Caserne"
+   ]
+  ],
+  "role": "Forme les fantassins, lanciers, tireurs et soigneurs",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 260,
+  "pv": 700,
+  "taille": 3,
+  "vision": 6,
+  "forme": [
+   "melee",
+   "lance",
+   "tir",
+   "soin"
+  ],
+  "armure": 0
+ },
+ "atelier": {
+  "age": 1,
+  "noms": [
+   [
+    1,
+    "Atelier"
+   ],
+   [
+    5,
+    "Usine"
+   ],
+   [
+    9,
+    "Hangar"
+   ]
+  ],
+  "role": "Forme les montés, puis les blindés et les engins de siège",
+  "cout": {
+   "bois": 150,
+   "pierre": 60
+  },
+  "temps": 300,
+  "pv": 750,
+  "taille": 3,
+  "vision": 6,
+  "forme": [
+   "monte",
+   "siege"
+  ],
+  "armure": 0
+ },
+ "marche": {
+  "age": 2,
+  "noms": [
+   [
+    2,
+    "Marché"
+   ],
+   [
+    6,
+    "Centre commercial"
+   ]
+  ],
+  "role": "Rapporte de l'or et échange des ressources",
+  "cout": {
+   "bois": 130,
+   "pierre": 50
+  },
+  "temps": 240,
+  "pv": 500,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0
+ },
+ "tour": {
+  "noms": [
+   [
+    0,
+    "Tour de guet"
+   ],
+   [
+    5,
+    "Tourelle"
+   ]
+  ],
+  "role": "Voit loin, tire sur les ennemis et abrite 5 villageois",
+  "cout": {
+   "bois": 50,
+   "pierre": 80
+  },
+  "temps": 260,
+  "pv": 480,
+  "taille": 1,
+  "vision": 9,
+  "attaque": 9,
+  "portee": 6000,
+  "cadence": 13,
+  "armure": 0,
+  "abri": 5
+ },
+ "fusee": {
+  "age": 9,
+  "noms": [
+   [
+    9,
+    "Fusée"
+   ]
+  ],
+  "role": "Construis-la puis protège-la 90 secondes : c'est la victoire spatiale !",
+  "cout": {
+   "nourriture": 800,
+   "pierre": 600,
+   "metal": 1500,
+   "or": 900,
+   "energie": 1200
+  },
+  "temps": 3000,
+  "pv": 2200,
+  "taille": 4,
+  "vision": 7,
+  "unique": true,
+  "armure": 0
+ }
 }

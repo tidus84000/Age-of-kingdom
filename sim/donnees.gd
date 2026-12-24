@@ -27,29 +27,59 @@ static func _entiers(v):
 			v[i] = _entiers(v[i])
 	return v
 
-## Caractéristiques finales d'un joueur : base + civilisation + voie choisie.
-static func calculer(civ: String, voie: String) -> Dictionary:
+## Caractéristiques finales d'un joueur : base + âge + civilisation + voies choisies.
+static func calculer(civ: String, voies: Array, age: int) -> Dictionary:
 	var effets := {}
-	for source in [civilisations[civ]["effets"], ages[1]["voies"][voie]["effets"] if voie != "" else {}]:
+	var sources: Array = [civilisations[civ]["effets"]]
+	for i in voies.size():
+		if voies[i] != "":
+			sources.append(ages[i + 1]["voies"][voies[i]]["effets"])
+	for source in sources:
 		for k in source:
 			effets[k] = effets.get(k, 0) + source[k]
-	var res := {"recolte": {}, "construction": 100 + effets.get("construction", 0)}
+	var puissance: int = lire_puissance()[age]
+	var res := {"recolte": [], "construction": 100 + effets.get("construction", 0) + age * 8}
 	for r in ressources["ordre"]:
-		res["recolte"][r] = 100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0)
+		res["recolte"].append(100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0) + age * 5)
 	for t in unites:
 		var u: Dictionary = unites[t].duplicate(true)
+		var forme := {}
+		for f in u["formes"]:
+			if f["age"] <= age or forme.is_empty():
+				forme = f
+		u.erase("formes")
+		u["age"] = unites[t]["formes"][0]["age"]
+		for k in forme:
+			if k != "age":
+				u[k] = forme[k]
+		u["pv"] = u["pv"] * puissance / 100
 		var familles := ["unite", t]
 		if u.get("militaire", false):
 			familles.append("militaire")
+			u["attaque"] = u["attaque"] * puissance
+		else:
+			u["attaque"] = u["attaque"] * 100
 		_appliquer(u, familles, effets)
 		res[t] = u
 	for t in batiments:
 		var b: Dictionary = batiments[t].duplicate(true)
+		for n in b["noms"]:
+			if n[0] <= age or not b.has("nom"):
+				b["nom"] = n[1]
+		b["pv"] = b["pv"] * puissance / 100
+		if b.has("attaque"):
+			b["attaque"] = b["attaque"] * puissance
 		_appliquer(b, ["batiment", t], effets)
 		if effets.has(t + ".population"):
 			b["population"] += effets[t + ".population"]
 		res[t] = b
 	return res
+
+static var _puissance: Array = []
+static func lire_puissance() -> Array:
+	if _puissance.is_empty():
+		_puissance = _lire("ages")["puissance"]
+	return _puissance
 
 static func _appliquer(d: Dictionary, familles: Array, effets: Dictionary) -> void:
 	for champ in ["pv", "attaque", "vitesse", "temps"]:
@@ -57,8 +87,7 @@ static func _appliquer(d: Dictionary, familles: Array, effets: Dictionary) -> vo
 		for f in familles:
 			p += effets.get(f + "." + champ, 0)
 		if d.has(champ):
-			# L'attaque est gardée en centièmes pour que +5 % compte vraiment.
-			d[champ] = d[champ] * p if champ == "attaque" else d[champ] * p / 100
+			d[champ] = d[champ] * p / 100
 	var pc := 100
 	for f in familles:
 		pc += effets.get(f + ".cout", 0)

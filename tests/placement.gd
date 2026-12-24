@@ -4,9 +4,9 @@ func _ready() -> void:
 	var rates := 0
 	for g in 25:
 		var p := Partie.new()
-		p.sim = Simulation.nouvelle(g, ["japon", "europe"], [0, 1])
+		p.sim = Simulation.nouvelle(g, [{"civ": "japon", "niveau": 0}, {"civ": "europe", "niveau": 1}])
 		add_child(p)
-		p.sim.joueurs[0]["stock"] = [9000, 9000, 9000]
+		p.sim.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
 		for t in ["hutte", "camp", "tour", "depot", "champ", "hutte", "hutte", "hutte"]:
 			p.commencer_placement(t)
 			if not p.monde.fantome["ok"]:

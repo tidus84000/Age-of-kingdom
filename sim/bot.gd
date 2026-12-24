@@ -6,17 +6,18 @@ extends RefCounted
 
 const REGLAGES := [
 	{},
-	{"nom": "Débutant",  "cadence": 60, "villageois": 9,  "camps": 1, "vague": 5,  "debut": 5400, "contre": 0,   "evolue": 0,    "tours": 0, "repli": 0,  "chasse": 0, "armee": 7,  "groupe": false},
-	{"nom": "Facile",    "cadence": 45, "villageois": 11, "camps": 1, "vague": 6,  "debut": 4500, "contre": 0,   "evolue": 7500, "tours": 0, "repli": 0,  "chasse": 0, "armee": 9,  "groupe": false},
-	{"nom": "Normal",    "cadence": 32, "villageois": 14, "camps": 1, "vague": 9,  "debut": 3900, "contre": 30,  "evolue": 6000, "tours": 1, "repli": 0,  "chasse": 0, "armee": 14, "groupe": false},
-	{"nom": "Difficile", "cadence": 24, "villageois": 15, "camps": 1, "vague": 12, "debut": 3800, "contre": 35,  "evolue": 5400, "tours": 1, "repli": 0,  "chasse": 10, "armee": 17, "groupe": true},
-	{"nom": "Expert",    "cadence": 7,  "villageois": 20, "camps": 2, "vague": 12, "debut": 3300, "contre": 60,  "evolue": 4600, "tours": 1, "repli": 30, "chasse": 0,  "armee": 34, "groupe": true},
+	{"nom": "Débutant",  "cadence": 60, "villageois": 10, "camps": 1, "vague": 5,  "debut": 6600, "contre": 0,  "evolue": 4800, "tours": 0, "repli": 0,  "chasse": 0,  "armee": 8,  "groupe": false},
+	{"nom": "Facile",    "cadence": 45, "villageois": 14, "camps": 1, "vague": 7,  "debut": 6000, "contre": 0,  "evolue": 3300, "tours": 0, "repli": 0,  "chasse": 0,  "armee": 13, "groupe": false},
+	{"nom": "Normal",    "cadence": 32, "villageois": 18, "camps": 1, "vague": 9,  "debut": 5400, "contre": 30, "evolue": 2400, "tours": 1, "repli": 0,  "chasse": 0,  "armee": 19, "groupe": false},
+	{"nom": "Difficile", "cadence": 20, "villageois": 22, "camps": 2, "vague": 12, "debut": 4800, "contre": 45, "evolue": 1800, "tours": 2, "repli": 25, "chasse": 10, "armee": 27, "groupe": true},
+	{"nom": "Expert",    "cadence": 7,  "villageois": 26, "camps": 2, "vague": 13, "debut": 4500, "contre": 65, "evolue": 1300, "tours": 3, "repli": 30, "chasse": 0,  "armee": 42, "groupe": true},
 ]
-const CONTRE := {"massier": "lancier", "lancier": "frondeur", "frondeur": "massier"}
+const LIGNES := ["melee", "lance", "tir", "monte", "siege"]
+const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lance", "siege": "monte"}
 
 var j := 0
 var r: Dictionary
-var memoire := {"vus": {}, "ennemis": {"massier": 0, "lancier": 0, "frondeur": 0}, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0}
+var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0}
 
 func _init(joueur: int, niveau: int) -> void:
 	j = joueur
@@ -30,8 +31,7 @@ func reflechir(s: Simulation) -> void:
 	_armee(s)
 
 func _observer(s: Simulation) -> void:
-	## Retient les bâtiments vus et la composition de l'armée adverse visible.
-	var e := 1 - j
+	## Retient les bâtiments vus et la composition des armées adverses visibles.
 	var yeux := {}
 	for l in [s.unites[j], s.batiments[j]]:
 		for u in l:
@@ -46,17 +46,30 @@ func _observer(s: Simulation) -> void:
 	for id in memoire["vus"].keys():
 		if not s.ents.has(id):
 			memoire["vus"].erase(id)
-	for b in s.batiments[e]:
-		if vois.call(b.x, b.y):
-			memoire["vus"][b.id] = true
-	var n := {"massier": 0, "lancier": 0, "frondeur": 0}
+	var n := {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}
 	var total := 0
-	for u in s.unites[e]:
-		if s.est_militaire(u) and vois.call(u.x, u.y):
-			n[u.type] += 1
-			total += 1
+	for e in s.adversaires(j):
+		for b in s.batiments[e]:
+			if not memoire["vus"].has(b.id) and vois.call(b.x, b.y):
+				memoire["vus"][b.id] = true
+		for u in s.unites[e]:
+			if s.est_militaire(u) and vois.call(u.x, u.y):
+				n[u.type] += 1
+				total += 1
 	if total >= 2:
 		memoire["ennemis"] = n
+	# L'adversaire à attaquer : le plus proche encore en vie, ou parfois un autre
+	var c: int = memoire["cible"]
+	if c < 0 or s.joueurs[c]["elimine"]:
+		var choix := []
+		for e in s.adversaires(j):
+			if not s.joueurs[e]["elimine"]:
+				var v: Vector2i = s.departs[e] - s.departs[j]
+				choix.append([v.x * v.x + v.y * v.y, e])
+		choix.sort()
+		if not choix.is_empty():
+			memoire["cible"] = choix[s.rng.randi_range(0, mini(1, choix.size() - 1))][1]
+			memoire["ronde"] = 0
 
 func _ordre(s: Simulation, c: Dictionary) -> void:
 	c["j"] = j
@@ -81,24 +94,13 @@ func _economie(s: Simulation) -> void:
 	var guerriers := s.population(j) - vill
 	var age: int = s.joueurs[j]["age"]
 
-	# Priorités de récolte
-	var poids := [6, 4, 0]
-	if vill >= 8:
-		poids = [6, 3, 2] if r["groupe"] else [5, 4, 2]
-	if stock[1] > 400:
-		poids[1] = 2
-	if stock[2] > 350:
-		poids[2] = 1
-	if stock[0] > 600:
-		poids[0] = 3
-	if poids != s.joueurs[j]["poids"]:
-		_ordre(s, {"t": "repartition", "poids": poids})
+	_priorites(s, vill, stock, age)
 
 	if foyer.file.size() < (2 if r["cadence"] > 30 else 1) and vill + foyer.file.size() < r["villageois"]:
 		_ordre(s, {"t": "former", "type": "villageois"})
 
 	var marge := 3 if r["cadence"] > 20 else 5
-	if pop + marge >= pmax and pmax < Simulation.POP_MAX and chantiers.get("hutte", 0) < (1 if pop < 30 else 2):
+	if pop + marge >= pmax and pmax < s.pop_max and chantiers.get("hutte", 0) < (1 if pop < 30 else 2):
 		if _batir(s, "hutte", foyer, 5):
 			return
 	var camps := s.nombre(j, "camp")
@@ -106,13 +108,16 @@ func _economie(s: Simulation) -> void:
 	if camps < camps_voulus:
 		if _batir(s, "camp", foyer, 6) or camps == 0:
 			return
+	# Réparations, quand tout est calme
+	if s.peut_reparer(j) and s.tour % 200 < r["cadence"] and _menace(s, foyer) == null:
+		_ordre(s, {"t": "tout_reparer"})
 	# Nourriture : des champs avant que les baies ne manquent
 	var reste := 0
 	for g in s.gisements:
-		if g.type in ["baies", "gibier"] and s.distance(g, foyer) < 11000 and s.inaccessibles.get(g.id, 0) <= s.tour:
+		if Simulation._metier_de(g) == 0 and s.distance(g, foyer) < 11000 and s.inaccessibles.get(g.id, 0) <= s.tour:
 			reste += g.quantite / 1000
 	var champs := s.nombre(j, "champ")
-	var besoin: int = clampi((vill / 2 + 1) / 2, 0, 6)
+	var besoin: int = clampi((vill * 45 / 100 + 1) / 2, 0, 8)
 	if reste < 500 and champs < besoin and chantiers.get("champ", 0) == 0:
 		if _batir(s, "champ", foyer, 4):
 			return
@@ -125,16 +130,28 @@ func _economie(s: Simulation) -> void:
 					if _batir(s, "depot", u, 1):
 						return
 					break
-	if s.nombre(j, "tour") < r["tours"] and guerriers >= 5:
+	if age >= 1 and guerriers >= 4 and s.nombre(j, "atelier") < (1 if age < 6 or r["cadence"] > 20 else 2) and vill >= 9 and r["cadence"] < 60:
+		if _batir(s, "atelier", foyer, 6):
+			return
+	if age >= 2 and s.nombre(j, "marche") < (1 if r["cadence"] > 20 else 2) and vill >= 10:
+		if _batir(s, "marche", foyer, 6):
+			return
+	if age == 9 and s.nombre(j, "fusee") == 0 and guerriers >= r["vague"] and r["cadence"] < 40:
+		if _batir(s, "fusee", foyer, 7):
+			return
+	if s.nombre(j, "tour") < r["tours"] + age / 3 and guerriers >= 5:
 		if _batir(s, "tour", foyer, 5):
 			return
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
-	if r["evolue"] > 0 and age == 0 and s.joueurs[j]["evolution"] == 0 and s.tour > r["evolue"]:
-		if s.peut_payer(j, Donnees.ages[1]["cout"]):
-			_ordre(s, {"t": "evoluer", "voie": "guerriere" if s.graine % 2 == 0 or r["cadence"] < 10 else "savante"})
+	if age < 9 and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
+		var prix: Dictionary = Donnees.ages[age + 1]["cout"]
+		if s.peut_payer(j, prix):
+			memoire["age_t"] = s.tour
+			_ordre(s, {"t": "evoluer", "voie": "a" if (s.graine + age + j) % 2 == 0 else "b"})
 			return
-		if guerriers >= mini(r["vague"], 14) and not danger:
+		_echanger(s, prix)
+		if guerriers >= 5 + mini(age, 6) and not danger:
 			return
 	# Les bons joueurs font grandir leur économie avant leur armée
 	if r["groupe"] and not danger and foyer.file.is_empty() and vill < r["villageois"] and guerriers >= maxi(vill / 3, s.tour / 210):
@@ -142,19 +159,70 @@ func _economie(s: Simulation) -> void:
 	if guerriers + s.en_file(j) - foyer.file.size() < r["armee"]:
 		# Jamais de longue file : ce serait bloquer des ressources pour rien
 		for b in s.batiments[j]:
-			if b.type == "camp" and b.fini and (b.file.is_empty() or (b.file.size() < 2 and (danger or not r["groupe"]))):
-				_ordre(s, {"t": "former", "type": _choisir(s), "batiment": b.id})
+			if b.type in ["camp", "atelier"] and b.fini and (b.file.is_empty() or (b.file.size() < 2 and (danger or not r["groupe"]))):
+				_ordre(s, {"t": "former", "type": _choisir(s, b.type), "batiment": b.id})
 
-func _choisir(s: Simulation) -> String:
+func _choisir(s: Simulation, atelier: String) -> String:
+	var age: int = s.joueurs[j]["age"]
+	if atelier == "atelier":
+		return "siege" if age >= 2 and s.nombre(j, "siege") < 1 + s.unites[j].size() / 14 else "monte"
+	if age >= 3 and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
+		return "soin"
 	var n: Dictionary = memoire["ennemis"]
 	if s.rng.randi_range(0, 99) < r["contre"]:
-		var pire := "massier"
-		for t in n:
-			if n[t] > n[pire]:
-				pire = t
-		if n[pire] > 0:
+		var pire := "melee"
+		for l in LIGNES:
+			if n[l] > n[pire]:
+				pire = l
+		if n[pire] > 0 and CONTRE[pire] in ["melee", "lance", "tir"]:
 			return CONTRE[pire]
-	return ["massier", "lancier", "frondeur"][s.rng.randi_range(0, 2)]
+	return ["melee", "lance", "tir"][s.rng.randi_range(0, 2)]
+
+func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
+	## Répartit les villageois selon ce qui va manquer pour la suite.
+	var ordre: Array = Donnees.ressources["ordre"]
+	var besoin := [260, 340, 60, 0, 0, 0]
+	if age < 9:
+		for i in 6:
+			besoin[i] += Donnees.ages[age + 1]["cout"].get(ordre[i], 0)
+	else:
+		for i in 6:
+			besoin[i] += s.cout(j, "fusee").get(ordre[i], 0)
+	for l in LIGNES:
+		if s.debloque(j, l):
+			for i in 6:
+				besoin[i] += 3 * s.cout(j, l).get(ordre[i], 0)
+	var poids := []
+	for i in 6:
+		poids.append(clampi(maxi(0, besoin[i] - stock[i]) / 60 + 1, 1, 20) if s.ressource_ouverte(j, i) else 0)
+	if vill < 8:
+		poids = [6, 4, 0, 0, 0, 0]
+	else:
+		poids[0] = maxi(poids[0], 4)
+	# On ne change d'avis que si l'écart est net, pour éviter les va-et-vient
+	var ecart := 0
+	for i in 6:
+		ecart += absi(poids[i] - s.joueurs[j]["poids"][i])
+	if ecart >= 5:
+		_ordre(s, {"t": "repartition", "poids": poids})
+
+func _echanger(s: Simulation, prix: Dictionary) -> void:
+	if s.nombre(j, "marche", true) == 0:
+		return
+	var ordre: Array = Donnees.ressources["ordre"]
+	var stock: Array = s.joueurs[j]["stock"]
+	var trop := -1
+	var manque := -1
+	for i in 6:
+		if not s.ressource_ouverte(j, i):
+			continue
+		var d: int = stock[i] - prix.get(ordre[i], 0)
+		if d > 350 and (trop < 0 or d > stock[trop] - prix.get(ordre[trop], 0)):
+			trop = i
+		if d < 0 and (manque < 0 or d < stock[manque] - prix.get(ordre[manque], 0)):
+			manque = i
+	if trop >= 0 and manque >= 0:
+		_ordre(s, {"t": "echanger", "de": trop, "vers": manque})
 
 func _batir(s: Simulation, type: String, pres: Entite, rmin: int) -> bool:
 	## Essaie de poser un bâtiment ; vrai si commandé, ou si on doit économiser pour.
@@ -210,9 +278,10 @@ func _armee(s: Simulation) -> void:
 		var but := Vector2i(menace.x, menace.y)
 		if r["cadence"] <= 35:
 			var intrus := 0
-			for v in s.unites[1 - j]:
-				if s.est_militaire(v) and s.distance(v, foyer) < 18000:
-					intrus += 1
+			for e in s.adversaires(j):
+				for v in s.unites[e]:
+					if s.est_militaire(v) and s.distance(v, foyer) < 18000:
+						intrus += 1
 			if s.distance(menace, foyer) > 5500 and tous.size() * 10 < intrus * 16:
 				# On attend l'ennemi groupés, sous la protection du foyer
 				var cote := but - Vector2i(foyer.x, foyer.y)
@@ -226,7 +295,7 @@ func _armee(s: Simulation) -> void:
 	if memoire["assaut"]:
 		if r["repli"] > 0 and tous.size() * 100 < memoire["effectif"] * r["repli"]:
 			memoire["assaut"] = false
-			_ordre(s, {"t": "aller", "ids": tous, "x": foyer.x + (3500 if j == 0 else -3500), "y": foyer.y + (-3500 if j == 0 else 3500)})
+			_ordre(s, {"t": "aller", "ids": tous, "x": foyer.x + signi(s.n * 500 - foyer.x) * 3500, "y": foyer.y + signi(s.n * 500 - foyer.y) * 3500})
 			return
 		if tous.size() <= 1:
 			memoire["assaut"] = false
@@ -278,9 +347,10 @@ func _armee(s: Simulation) -> void:
 			_ordre(s, {"t": "attaquer", "ids": libres, "cible": proie.id})
 
 func _menace(s: Simulation, foyer: Entite) -> Entite:
-	for v in s.unites[1 - j]:
-		if s.distance(v, foyer) < 10000:
-			return v
+	for e in s.adversaires(j):
+		for v in s.unites[e]:
+			if absi(v.x - foyer.x) < 11000 and absi(v.y - foyer.y) < 11000 and s.distance(v, foyer) < 10000:
+				return v
 	return null
 
 func _objectif(s: Simulation, centre: Vector2i) -> Vector2i:
@@ -292,17 +362,25 @@ func _objectif(s: Simulation, centre: Vector2i) -> Vector2i:
 			var d := absi(b.x - centre.x) + absi(b.y - centre.y)
 			if b.type == "foyer":
 				d -= 6000
-			if b.type == "champ":
+			elif b.type == "fusee":
+				d -= 60000
+			elif b.type == "champ":
 				d += 20000
+			if b.joueur != memoire["cible"]:
+				d += 9000
 			if d < md:
 				md = d
 				mieux = Vector2i(b.x, b.y)
 	if mieux.x >= 0:
 		return mieux
-	# Rien de connu : le camp adverse est en face, puis on fouille la carte
-	var points := [Carte.DEPARTS[1 - j] + Vector2i(1, 1), Vector2i(24, 24), Vector2i(8, 8), Vector2i(40, 40), Vector2i(24, 6), Vector2i(24, 42), Vector2i(6, 24), Vector2i(42, 24)]
+	# Rien de connu : on part vers le camp de départ adverse, puis on fouille la carte
+	var c: int = memoire["cible"]
+	var points := [s.departs[c] + Vector2i(1, 1)] if c >= 0 else []
+	for q in [[50, 50], [17, 17], [83, 83], [50, 12], [50, 88], [12, 50], [88, 50], [83, 17], [17, 83]]:
+		points.append(Vector2i(q[0], q[1]) * s.n / 100)
 	var p: Vector2i = points[memoire["ronde"] % points.size()] * 1000
 	if absi(p.x - centre.x) + absi(p.y - centre.y) < 6000:
 		memoire["ronde"] += 1
 		p = points[memoire["ronde"] % points.size()] * 1000
 	return p
+

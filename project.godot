@@ -3,7 +3,7 @@ config_version=5
 [application]
 
 config/name="Age of Kingdom"
-config/version="0.1.0"
+config/version="0.2.0"
 run/main_scene="res://jeu/principal.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icone.png"
@@ -22,7 +22,8 @@ window/handheld/orientation=4
 [importer_defaults]
 
 texture={
-"compress/mode": 0,
+"compress/mode": 1,
+"compress/lossy_quality": 0.86,
 "mipmaps/generate": true,
 "process/fix_alpha_border": true
 }
@@ -38,4 +39,4 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=3
 textures/vram_compression/import_etc2_astc=true
-environment/defaults/default_clear_color=Color(0.11, 0.08, 0.06, 1)
+environment/defaults/default_clear_color=Color(0.045, 0.045, 0.05, 1)

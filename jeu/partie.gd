@@ -5,7 +5,7 @@ extends Node
 signal quitter
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
-const ZOOM_MIN := 0.55
+const ZOOM_MIN := 0.42
 const ZOOM_MAX := 2.2
 const SEUIL := 16.0  # au-delà, le doigt glisse au lieu de toucher
 
@@ -30,6 +30,8 @@ var _dernier_tap := {"t": -1.0, "id": 0}
 var _alerte := -1000
 var _temps_sauve := 0.0
 var _prise := Vector2.ZERO
+var _agacement := 0
+var _dernier_cor := -20000
 
 func _ready() -> void:
 	monde.sim = sim
@@ -46,8 +48,7 @@ func _ready() -> void:
 		monde.vus = etat_vue["vus"]
 		centre = etat_vue["centre"]
 		zoom = etat_vue["zoom"]
-	for i in 12:
-		monde.maj_brouillard()
+	monde._ready_brouillard()
 	var c := CanvasLayer.new()
 	add_child(c)
 	hud.partie = self
@@ -78,9 +79,10 @@ func _process(dt: float) -> void:
 			sauvegarder()
 	if _doigts.size() == 1 and _mode == "" and not finie:
 		_temps_appui += dt
-		if _temps_appui > 0.32 and monde.fantome.is_empty():
+		if (_temps_appui > 0.32 or hud.cadre) and monde.fantome.is_empty():
 			_mode = "lasso"
-			Input.vibrate_handheld(25)
+			if not hud.cadre:
+				Input.vibrate_handheld(25)
 			monde.lasso = Rect2(vers_monde(_depart), Vector2(1, 1))
 	if _doigts.is_empty() and elan.length() > 8:
 		centre -= elan * dt / zoom
@@ -88,9 +90,10 @@ func _process(dt: float) -> void:
 	_cadrer()
 
 func _cadrer() -> void:
-	centre = centre.clamp(Vector2(-Monde.N * 46, 40), Vector2(Monde.N * 46, Monde.N * 47))
+	centre = centre.clamp(Vector2(-sim.n * 46, 40), Vector2(sim.n * 46, sim.n * 47))
 	monde.scale = Vector2(zoom, zoom)
 	monde.position = taille_ecran() / 2 - centre * zoom
+	monde.ecran = Rect2(centre - taille_ecran() / 2 / zoom, taille_ecran() / zoom)
 
 func vers_monde(p: Vector2) -> Vector2:
 	return (p - monde.position) / zoom
@@ -100,36 +103,68 @@ func _evenements() -> void:
 		monde.evenement(ev)
 		match ev["t"]:
 			"tir", "coup":
-				if ev["cj"] == moi and ev["j"] >= 0 and sim.tour - _alerte > 200:
+				if ev["cj"] == moi and ev["j"] >= 0 and sim.tour - _alerte > 250:
 					_alerte = sim.tour
-					hud.message("On nous attaque !", Style.ROUGE)
+					hud.message("On nous attaque ! (%s)" % nom(ev["j"]), Style.ROUGE)
 					hud.alerte = Vector2(ev["x2"], ev["y2"])
 					hud.alerte_t = 6.0
-					Son.jouer("alerte")
+					Son.jouer("cor_alerte", 0, 8000)
 					Input.vibrate_handheld(120)
 				elif ev["cj"] == moi and ev["j"] >= 0:
-					_alerte = maxi(_alerte, sim.tour - 150)
+					_alerte = maxi(_alerte, sim.tour - 180)
 			"fini":
 				if ev["j"] == moi:
-					Son.jouer("fini", -4)
-					hud.message(Donnees.batiments[ev["type"]]["nom"] + " : construction terminée")
+					Son.jouer("fini", -6)
+					hud.message(sim.stats[moi][ev["type"]]["nom"] + " : construction terminée")
+					if randi() % 3 == 0:
+						Son.villageois(randi(), "fini", 9000)
 			"forme":
 				if ev["j"] == moi:
-					Son.jouer("forme", -6)
+					Son.jouer("forme", -8)
 			"age":
-				Son.jouer("age")
+				var a: String = Donnees.ages[ev["age"]]["nom"]
 				if ev["j"] == moi:
-					hud.message("Ton clan entre dans l'âge du bronze !", Style.OCRE)
+					Son.jouer("age")
+					hud.message("Ton peuple entre dans une nouvelle ère : %s !" % a, Style.OCRE)
+					monde.celebrer()
 				else:
-					hud.message("L'adversaire entre dans l'âge du bronze.", Style.ROUGE)
+					hud.message("%s : %s" % [nom(ev["j"]), a], Style.GRIS)
+			"renfort":
+				if ev["j"] == moi:
+					var noms: Array = Donnees.ressources["noms"]
+					hud.valider_ressource(ev["vers"], ev["de"])
+					hud.message("Un villageois part pour : %s%s" % [noms[ev["vers"]].to_lower(), "" if ev["de"] < 0 else " (il quitte : %s)" % noms[ev["de"]].to_lower()])
+					Son.villageois(ev["u"], Donnees.ressources["ordre"][ev["vers"]], 4000)
+			"renfort_non":
+				if ev["j"] == moi:
+					var r: String = Donnees.ressources["noms"][ev["vers"]].to_lower()
+					hud.message("Aucun villageois disponible" if ev["plein"] else "Aucun gisement accessible (%s) : construis un dépôt plus près" % r, Style.ROUGE)
+			"elimine":
+				hud.message("Peuple vaincu : %s" % nom(ev["j"]), Style.OCRE)
+			"fusee":
+				Son.jouer("cor_attaque")
+				if sim.ennemis(moi, ev["j"]):
+					hud.message("Fusée ennemie prête (%s) : détruis-la avant 90 secondes !" % nom(ev["j"]), Style.ROUGE)
+				else:
+					hud.message("La fusée est prête : protège-la 90 secondes !", Style.OCRE)
+			"decollage":
+				Son.jouer("decollage")
 	sim.evenements.clear()
+	if sim.joueurs[moi]["elimine"] and sim.gagnant == -2:
+		sim.gagnant = -1
+
+func nom(j: int) -> String:
+	return Donnees.civilisations[sim.joueurs[j]["civ"]]["nom"]
+
+func victoire() -> bool:
+	return sim.gagnant >= 0 and not sim.ennemis(moi, sim.gagnant) or sim.gagnant == moi
 
 func _terminer() -> void:
 	finie = true
 	monde.tout_reveler()
 	DirAccess.remove_absolute("user://partie.sav")
-	Son.jouer("victoire" if sim.gagnant == moi else "defaite")
-	hud.fin(sim.gagnant == moi)
+	Son.jouer("victoire" if victoire() else "defaite")
+	hud.fin(victoire())
 
 func sauvegarder() -> void:
 	_temps_sauve = 0.0
@@ -179,7 +214,7 @@ func _toucher(p: Vector2) -> Entite:
 	var md := maxf(30.0, 40.0 / zoom)
 	for l in sim.unites:
 		for u in l:
-			if not monde.est_visible(u):
+			if u.abri > 0 or not monde.est_visible(u):
 				continue
 			var gros: bool = u.type == "mammouth"
 			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else -24)) - (28.0 if gros else 0.0)
@@ -192,7 +227,7 @@ func _toucher(p: Vector2) -> Entite:
 	if mieux:
 		return mieux
 	var c := Vector2i((Monde.vers_carte(m) / 1000.0).floor())
-	for j in 2:
+	for j in sim.batiments.size():
 		for b in sim.batiments[j]:
 			if monde.est_visible(b):
 				var haut := 0 if b.type == "champ" else 1
@@ -216,29 +251,47 @@ func _tap(p: Vector2) -> void:
 	var maintenant := Time.get_ticks_msec() / 1000.0
 	if e and e.joueur == moi and not (e.genre == Entite.BATIMENT and not miennes.is_empty() and _aider(miennes, e)):
 		Son.jouer("clic")
+		var armee := choix_militaires()
 		if e.genre == Entite.UNITE and _dernier_tap["id"] == e.id and maintenant - _dernier_tap["t"] < 0.4:
 			# Double tap : toutes les unités du même type à l'écran
 			var r := Rect2(vers_monde(Vector2.ZERO), taille_ecran() / zoom)
 			selectionner(sim.unites[moi].filter(func(u): return u.type == e.type and r.has_point(monde.pos(u))).map(func(u): return u.id))
+		elif e.genre == Entite.UNITE and sim.est_militaire(e) and not armee.is_empty() and not armee == [e.id]:
+			# Une armée est déjà choisie : on ajoute ou on retire cette unité
+			if e.id in armee:
+				armee.erase(e.id)
+			else:
+				armee.append(e.id)
+			selectionner(armee)
 		else:
 			selectionner([e.id])
+		_agacement = _agacement + 1 if _dernier_tap["id"] == e.id and maintenant - _dernier_tap["t"] < 3.0 else 0
 		_dernier_tap = {"t": maintenant, "id": e.id}
+		_parler(e, _agacement)
 		return
 	if e and e.joueur == moi:
 		return
 	if not miennes.is_empty():
-		if e and (e.joueur == 1 - moi or e.type == "mammouth"):
+		if e and (e.type == "mammouth" or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
+			_crier(miennes, true)
 		elif e and e.genre == Entite.GISEMENT and miennes.any(func(i): return sim.ents[i].type == "villageois"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
+			var res: String = Donnees.ressources["gisements"][e.type]["donne"]
+			if sim.ressource_ouverte(moi, Simulation._metier_de(e)):
+				Son.villageois(miennes[0], res if randi() % 2 == 0 else "ordre")
+			else:
+				hud.message("Ton peuple ne sait pas encore exploiter ça : il faut %s" % _article(Donnees.ages[Donnees.ressources["age"][Simulation._metier_de(e)]]["nom"]), Style.ROUGE)
 		else:
-			ordre({"t": "assaut", "ids": miennes, "x": int(but.x), "y": int(but.y)})
+			# Un ordre de marche va jusqu'au bout ; le mode combat s'arrête pour se battre
+			ordre({"t": "assaut" if hud.combat else "aller", "ids": miennes, "x": int(but.x), "y": int(but.y)})
 			monde.marquer(m, Style.VERT)
+			_crier(miennes, _ennemi_vers(but))
 		Son.jouer("clic")
 		return
-	if sel.size() == 1 and sim.ents[sel[0]].joueur == moi and sim.ents[sel[0]].type == "camp" and e == null and hud.ralliement:
+	if sel.size() == 1 and sim.ents[sel[0]].joueur == moi and sim.ents[sel[0]].type in ["camp", "atelier"] and e == null and hud.ralliement:
 		ordre({"t": "ralliement", "batiment": sel[0], "x": int(but.x), "y": int(but.y)})
 		hud.ralliement = false
 		monde.marquer(m, Color.WHITE)
@@ -250,17 +303,88 @@ func _tap(p: Vector2) -> void:
 	else:
 		selectionner([])
 
+func _article(age: String) -> String:
+	return ("l'" + age.to_lower()) if age.begins_with("Â") else ("la " + age if age == "Renaissance" else "les " + age)
+
+func _ennemi_vers(but: Vector2) -> bool:
+	for j in sim.adversaires(moi):
+		for l in [sim.unites[j], sim.batiments[j]]:
+			for v in l:
+				if absf(v.x - but.x) < 7000 and absf(v.y - but.y) < 7000 and monde.est_visible(v):
+					return true
+	return false
+
+func _parler(e: Entite, agace: int) -> void:
+	if e.genre != Entite.UNITE:
+		return
+	if e.type == "villageois":
+		Son.villageois(e.id, "agace" if agace >= 3 else "choisi", 600 if agace >= 3 else 2500)
+		return
+	Son.guerrier(e.type, sim.joueurs[moi]["age"], false)
+	_monture(e.type)
+
+func _monture(type: String) -> void:
+	var age: int = sim.joueurs[moi]["age"]
+	if type == "monte":
+		Son.jouer("galop" if age < 6 else ("mecha" if age == 9 else "moteur"), -7, 900)
+
+func _crier(ids: Array, attaque: bool) -> void:
+	## Voix et bruits de l'unité la plus nombreuse ; le cor sonne pour une vraie armée.
+	var n := {}
+	for i in ids:
+		n[sim.ents[i].type] = n.get(sim.ents[i].type, 0) + 1
+	var chef := ""
+	for t in n:
+		if chef == "" or n[t] > n[chef]:
+			chef = t
+	if chef == "villageois":
+		Son.villageois(ids[0], "ordre")
+		return
+	_monture(chef if not n.has("monte") else "monte")
+	if not attaque:
+		if randi() % 2 == 0:
+			Son.guerrier(chef, sim.joueurs[moi]["age"], false)
+		return
+	if ids.size() >= 5 and Time.get_ticks_msec() - _dernier_cor > 15000:
+		_dernier_cor = Time.get_ticks_msec()
+		Son.jouer("cor_attaque")
+		get_tree().create_timer(1.6).timeout.connect(func(): Son.jouer("voix/clameur_%d" % (randi() % 3), -3))
+	else:
+		Son.guerrier(chef, sim.joueurs[moi]["age"], true)
+
+func renforcer(g: Entite) -> void:
+	## Bouton « +1 villageois » d'un gisement choisi sur la carte.
+	Son.jouer("clic")
+	if g.genre == Entite.GISEMENT and not sim.ressource_ouverte(moi, Simulation._metier_de(g)):
+		hud.message("Ton peuple ne sait pas encore exploiter ça : il faut %s" % _article(Donnees.ages[Donnees.ressources["age"][Simulation._metier_de(g)]]["nom"]), Style.ROUGE)
+	else:
+		ordre({"t": "renfort", "cible": g.id})
+		monde.marquer(monde.pos(g), Style.OCRE)
+	selectionner([g.id])
+
 func _aider(ids: Array, b: Entite) -> bool:
 	var v := ids.filter(func(i): return sim.ents[i].type == "villageois")
 	if v.is_empty():
 		return false
+	if b.fini and b.pv < b.pv_max and not sim.peut_reparer(moi):
+		hud.message("On apprend à réparer à partir de l'âge du fer", Style.GRIS)
+		return true
 	if not b.fini or b.pv < b.pv_max:
 		ordre({"t": "batir", "ids": v, "cible": b.id})
+	elif sim.carac(b).has("abri") and b.fini:
+		if sim.places_abri(b) == 0:
+			hud.message("Il n'y a plus de place ici", Style.ROUGE)
+			return true
+		ordre({"t": "abriter", "ids": v, "cible": b.id})
+		hud.message("À l'abri !")
+		monde.marquer(monde.pos(b), Style.OCRE)
+		return true
 	elif b.type == "champ":
 		ordre({"t": "recolter", "ids": v, "cible": b.id})
 	else:
 		return false
 	monde.marquer(monde.pos(b), Style.OCRE)
+	Son.villageois(v[0], "batir" if b.type != "champ" else "nourriture")
 	return true
 
 # ---------------------------------------------------------------- construction
@@ -299,7 +423,7 @@ func _libre(type: String, x: int, y: int) -> bool:
 func _placer_fantome(m: Vector2) -> void:
 	var f: Dictionary = monde.fantome
 	var c := Vector2i((Monde.vers_carte(m) / 1000.0 - Vector2.ONE * (f["taille"] - 1) / 2.0).floor())
-	c = c.clamp(Vector2i.ZERO, Vector2i.ONE * (Monde.N - f["taille"]))
+	c = c.clamp(Vector2i.ZERO, Vector2i.ONE * (sim.n - f["taille"]))
 	if c != Vector2i(f["x"], f["y"]):
 		f["x"] = c.x
 		f["y"] = c.y
@@ -316,6 +440,8 @@ func valider_placement() -> void:
 		return
 	ordre({"t": "construire", "type": f["type"], "x": f["x"], "y": f["y"]})
 	Son.jouer("pose")
+	if randi() % 2 == 0:
+		Son.villageois(randi(), "batir", 7000)
 	monde.fantome = {}
 	hud.onglet = ""
 	hud.rafraichir()
@@ -376,7 +502,10 @@ func _glisser(ev: InputEventScreenDrag) -> void:
 		return
 	match _mode:
 		"":
-			if ev.position.distance_to(_depart) > SEUIL:
+			if hud.cadre:
+				_mode = "lasso"
+				monde.lasso = Rect2(vers_monde(_depart), vers_monde(ev.position) - vers_monde(_depart))
+			elif ev.position.distance_to(_depart) > SEUIL:
 				_mode = "glisse"
 				centre -= (ev.position - _depart) / zoom
 		"glisse":
@@ -397,12 +526,20 @@ func zoomer(k: float, p: Vector2) -> void:
 func _finir_lasso() -> void:
 	var r := monde.lasso.abs()
 	monde.lasso = Rect2()
+	hud.cadre = false
 	var ids := []
 	var vill := []
 	for u in sim.unites[moi]:
-		if r.has_point(monde.pos(u) + Vector2(0, -14)):
+		if u.abri == 0 and r.has_point(monde.pos(u) + Vector2(0, -14)):
 			(ids if sim.est_militaire(u) else vill).append(u.id)
+	# Un nouveau cadre complète l'armée déjà choisie
+	if not ids.is_empty():
+		for i in choix_militaires():
+			if not i in ids:
+				ids.append(i)
 	selectionner(ids if not ids.is_empty() else vill)
+	if not ids.is_empty():
+		_parler(sim.ents[ids[0]], 0)
 
 func _centre_fantome() -> Vector2:
 	var f: Dictionary = monde.fantome

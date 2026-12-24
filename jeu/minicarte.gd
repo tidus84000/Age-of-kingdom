@@ -16,31 +16,29 @@ func _process(dt: float) -> void:
 		queue_redraw()
 
 func _k() -> float:
-	return minf((size.x - 12) / (Monde.N * 96.0), (size.y - 12) / (Monde.N * 48.0))
+	return minf((size.x - 12) / (partie.sim.n * 96.0), (size.y - 12) / (partie.sim.n * 48.0))
 
 func _pt(p: Vector2) -> Vector2:
 	return Vector2(size.x / 2, 6) + p * _k()
 
 func _draw() -> void:
-	var n := Monde.N
+	var n := partie.sim.n
 	var pts := PackedVector2Array()
 	var uv := PackedVector2Array([Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 1)])
 	for q in uv:
 		pts.append(_pt(Monde.vers_ecran(q.x * n * 1000, q.y * n * 1000)))
 	draw_colored_polygon(pts, Color("14100d"))
-	draw_polygon(pts, PackedColorArray([Color("8a9a55")]), uv, partie.monde._tex_vue)
+	draw_polygon(pts, PackedColorArray([Color("8f9668")]), uv, partie.monde._tex_vue)
 	pts.append(pts[0])
 	draw_polyline(pts, Style.BORD, 3, true)
 	var s := partie.sim
 	for g in s.gisements:
 		if partie.monde.a_explore(Vector2i(g.cx, g.cy)):
 			var c := Color("3d6b35")
-			if g.type == "rocher":
-				c = Color("c3c8cc")
-			elif g.type != "arbre":
-				c = Color("e8455c")
+			if g.type != "arbre":
+				c = {"rocher": Color("d0d3d6"), "minerai": Color("c47a45"), "filon": Color("ffd24a"), "petrole": Color("101014")}.get(g.type, Color("d8485a"))
 			draw_rect(Rect2(_pt(Monde.vers_ecran(g.x, g.y)) - Vector2(1.5, 1), Vector2(3, 2)), c)
-	for l in [s.batiments[0], s.batiments[1], s.unites[0], s.unites[1], s.unites[2]]:
+	for l in s.batiments + s.unites:
 		for e in l:
 			if partie.monde.est_visible(e):
 				var r: float = 2.0 if e.genre == Entite.UNITE else 1.5 + e.taille * 1.3

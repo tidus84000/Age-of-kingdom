@@ -2,32 +2,34 @@ class_name Style
 extends RefCounted
 ## Couleurs, polices et petits fabricants de composants d'interface.
 
-const FOND := Color("1f1611")
-const PANNEAU := Color("2c2019f0")
-const BORD := Color("6e4f35")
-const OCRE := Color("f2c14e")
-const CREME := Color("f6ead2")
-const GRIS := Color("c4b196")
-const ROUGE := Color("f07a63")
-const VERT := Color("8fdc6a")
+const FOND := Color("14110d")
+const PANNEAU := Color("1e1a15ee")
+const BORD := Color("7a6238")
+const OCRE := Color("e3b655")
+const CREME := Color("efe4cc")
+const GRIS := Color("b3a78f")
+const ROUGE := Color("e2745c")
+const VERT := Color("9ccf74")
 
-static var titre: Font = load("res://assets/polices/LilitaOne.woff2")
+static var titre: Font = load("res://assets/polices/Cinzel.woff2")
 static var texte: Font = load("res://assets/polices/Nunito.woff2")
 static var _images := {}
 
 static func image(nom: String) -> Texture2D:
 	if not _images.has(nom):
-		var c := "res://assets/sprites/%s.png" % nom
+		var c := "res://assets/sprites/%s.webp" % nom
 		_images[nom] = load(c) if ResourceLoader.exists(c) else null
 	return _images[nom]
 
-static func boite(fond: Color, bord := BORD, ep := 2, rayon := 14, marge := 10) -> StyleBoxFlat:
+static func boite(fond: Color, bord := BORD, ep := 2, rayon := 7, marge := 10) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fond
 	s.border_color = bord
 	s.set_border_width_all(ep)
 	s.set_corner_radius_all(rayon)
 	s.set_content_margin_all(marge)
+	s.shadow_color = Color(0, 0, 0, 0.35)
+	s.shadow_size = 3
 	return s
 
 static func theme() -> Theme:
@@ -36,11 +38,11 @@ static func theme() -> Theme:
 	t.default_font_size = 22
 	t.set_color("font_color", "Label", CREME)
 	t.set_stylebox("panel", "PanelContainer", boite(PANNEAU))
-	t.set_stylebox("normal", "Button", boite(Color("4a3425"), Color("8a6543")))
-	t.set_stylebox("hover", "Button", boite(Color("4a3425"), Color("8a6543")))
-	t.set_stylebox("pressed", "Button", boite(Color("6b4a30"), OCRE))
-	t.set_stylebox("hover_pressed", "Button", boite(Color("6b4a30"), OCRE, 3))
-	t.set_stylebox("disabled", "Button", boite(Color("2f2520"), Color("4a3a2e")))
+	t.set_stylebox("normal", "Button", boite(Color("332b20f2"), Color("7a6238")))
+	t.set_stylebox("hover", "Button", boite(Color("332b20f2"), Color("7a6238")))
+	t.set_stylebox("pressed", "Button", boite(Color("55452cf5"), OCRE))
+	t.set_stylebox("hover_pressed", "Button", boite(Color("55452cf5"), OCRE, 3))
+	t.set_stylebox("disabled", "Button", boite(Color("221e18e6"), Color("453b2a")))
 	t.set_stylebox("focus", "Button", StyleBoxEmpty.new())
 	for e in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color", "font_focus_color"]:
 		t.set_color(e, "Button", CREME)
@@ -84,11 +86,7 @@ static func icone(nom: String, taille: float) -> TextureRect:
 
 static func portrait(type: String, taille: float, couleur: Color, age := 0) -> Control:
 	## Image d'une unité ou d'un bâtiment, teintée à la couleur du joueur.
-	var nom := type
-	if type == "villageois":
-		nom = "villageois_0"
-	elif Donnees.batiments.has(type):
-		nom = "%s_%d" % [type, age]
+	var nom := Monde.apparence(type, age)
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(taille, taille)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -98,10 +96,16 @@ static func portrait(type: String, taille: float, couleur: Color, age := 0) -> C
 			continue
 		var a := AtlasTexture.new()
 		a.atlas = t
-		var n: int = Monde.fiches()[nom][4]
-		a.region = Rect2(0, 0, t.get_width() / n, t.get_height())
-		if n > 1 and type != "mammouth":
-			a.region = Rect2(36, 26, 100, 136)  # cadrage serré sur le personnage
+		var f: Array = Monde.fiches()[nom]
+		var l := t.get_width() / int(f[4])
+		var h := t.get_height() / int(f[5])
+		# Vue de face (première ligne), cadrée sur le sujet et pas sur son ombre
+		if f[4] > 1 and l < 200:
+			a.region = Rect2(f[2] * 2 - 38, f[3] * 2 - 108, 84, 118)
+		elif f[4] > 1:
+			a.region = Rect2(l * 0.06, h * 0.1, l * 0.84, h * 0.86)
+		else:
+			a.region = Rect2(l * 0.05, h * 0.06, l * 0.84, h * 0.86)
 		var r := TextureRect.new()
 		r.texture = a
 		r.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
