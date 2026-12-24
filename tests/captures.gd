@@ -554,6 +554,11 @@ func nouveautes() -> void:
 	await attendre(0.3)
 	await image("66d_chateau")
 	# Trois casernes choisies ensemble se partagent la formation
+	for l in e.sim.unites:
+		for u in l:
+			u.pv = 0  # personne ne doit passer sous le doigt
+	e.sim._morts = true
+	avancer(2)
 	riche(e)
 	e.hud.onglet = ""
 	e.selectionner([])
