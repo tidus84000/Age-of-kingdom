@@ -12,16 +12,29 @@ const REGLAGES := [
 	{"nom": "Difficile", "techs": 24, "cadence": 20, "villageois": 28, "camps": 2, "vague": 12, "debut": 4800, "contre": 45, "evolue": 1800, "tours": 2, "repli": 25, "chasse": 10, "armee": 45, "groupe": true},
 	{"nom": "Expert",    "techs": 99, "cadence": 7,  "villageois": 34, "camps": 2, "vague": 13, "debut": 4500, "contre": 65, "evolue": 1300, "tours": 3, "repli": 30, "chasse": 0,  "armee": 66, "groupe": true},
 ]
+# Le caractère d'un bot. En pourcentage des réglages du niveau, sauf « + » : à ajouter.
+const STYLES := {
+	"equilibre": {"nom": "Équilibré", "texte": "Un peu de tout"},
+	"agressif": {"nom": "Agressif", "texte": "Attaque tôt et souvent", "debut": 68, "vague": 85, "evolue": 130, "armee": 100, "villageois": 90, "techs": 60, "tours+": -1, "camps+": 1, "contre": 80, "choix": ["melee", "melee", "tir", "lance"], "monte": 2},
+	"batisseur": {"nom": "Bâtisseur", "texte": "Se fortifie, puis frappe fort", "debut": 125, "vague": 130, "evolue": 105, "villageois": 110, "tours+": 3, "choix": ["lance", "tir", "tir", "melee"], "siege": 2},
+	"savant": {"nom": "Savant", "texte": "Court après les âges et les découvertes", "debut": 110, "vague": 105, "evolue": 80, "armee": 105, "villageois": 105, "techs": 200, "choix": ["tir", "tir", "lance", "melee"]},
+}
 const LIGNES := ["melee", "lance", "tir", "monte", "siege"]
 const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lance", "siege": "monte"}
 
 var j := 0
 var r: Dictionary
-var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0}
+var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0}
+var style: Dictionary
 
-func _init(joueur: int, niveau: int) -> void:
+func _init(joueur: int, niveau: int, caractere := "equilibre") -> void:
 	j = joueur
-	r = REGLAGES[niveau]
+	r = REGLAGES[niveau].duplicate()
+	style = STYLES.get(caractere, STYLES["equilibre"])
+	for k in ["debut", "vague", "evolue", "armee", "villageois", "techs", "contre"]:
+		r[k] = r[k] * style.get(k, 100) / 100
+	for k in ["tours", "camps"]:
+		r[k] = maxi(0, r[k] + (style.get(k + "+", 0) if niveau >= 2 else 0))
 
 func reflechir(s: Simulation) -> void:
 	if (s.tour + j * 3) % r["cadence"] != 0:
@@ -29,6 +42,8 @@ func reflechir(s: Simulation) -> void:
 	_observer(s)
 	_economie(s)
 	_armee(s)
+	if s.joueurs[j]["age"] >= 7 and r["cadence"] < 40:
+		_frapper_loin(s)
 	if s.port_possible():
 		_marine(s)
 
@@ -134,7 +149,7 @@ func _economie(s: Simulation) -> void:
 					if _batir(s, "depot", u, 1):
 						return
 					break
-	if age >= 1 and guerriers >= 4 and s.nombre(j, "atelier") < (1 if age < 6 or r["cadence"] > 20 else 2) and vill >= 9 and r["cadence"] < 60:
+	if age >= 1 and guerriers >= 4 and s.nombre(j, "atelier") < style.get("monte", 1) - 1 + (1 if age < 6 or r["cadence"] > 20 else 2) and vill >= 9 and r["cadence"] < 60:
 		if _batir(s, "atelier", foyer, 6):
 			return
 	if age >= 2 and s.nombre(j, "marche") < (1 if r["cadence"] > 20 else 2) and vill >= 10:
@@ -158,6 +173,16 @@ func _economie(s: Simulation) -> void:
 	if age >= 5 and vill >= 15 and guerriers >= 10 and r["cadence"] < 40 and s.nombre(j, "aerodrome") == 0:
 		if _batir(s, "aerodrome", foyer, 7):
 			return
+	# Âges atomique et numérique
+	if age >= 7 and vill >= 14 and guerriers >= 8 and r["cadence"] < 60:
+		if s.nombre(j, "centrale") < (2 if r["cadence"] < 25 else 1) and _batir(s, "centrale", foyer, 8):
+			return
+		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "serveur") == 0 and _batir(s, "serveur", foyer, 6):
+			return
+		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "dome") < (2 if style.has("tours+") and style["tours+"] > 0 else 1) and _batir(s, "dome", foyer, 4):
+			return
+		if r["cadence"] < 40 and guerriers >= 12 and s.nombre(j, "silo") == 0 and _batir(s, "silo", foyer, 7):
+			return
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
 	if age < 9 and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
@@ -180,9 +205,13 @@ func _economie(s: Simulation) -> void:
 			if b.type == "eglise" and b.fini and b.file.is_empty() and s.nombre(j, "pretre") < 1 + guerriers / 14:
 				_ordre(s, {"t": "former", "type": "pretre", "batiments": [b.id]})
 			elif b.type == "aerodrome" and b.fini and b.file.is_empty():
-				var avions := s.nombre(j, "chasseur") + s.nombre(j, "bombardier")
+				var avions := s.nombre(j, "chasseur") + s.nombre(j, "bombardier") + s.nombre(j, "helico")
 				if avions < r["armee"] / 7:
-					_ordre(s, {"t": "former", "type": "bombardier" if avions % 2 == 0 or not s.debloque(j, "chasseur") else "chasseur", "batiments": [b.id]})
+					_ordre(s, {"t": "former", "type": "bombardier" if avions % 3 == 0 or not s.debloque(j, "chasseur") else ("helico" if avions % 3 == 1 and s.debloque(j, "helico") else "chasseur"), "batiments": [b.id]})
+			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "robot") < 2:
+				_ordre(s, {"t": "former", "type": "robot", "batiments": [b.id]})
+			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "drone") < r["armee"] / 9:
+				_ordre(s, {"t": "former", "type": "drone", "batiments": [b.id]})
 			elif b.type == "chateau" and b.fini and b.file.is_empty() and r["groupe"] and s.debloque(j, s.champion_de(j)) and not s.champion_pris(j, s.champion_de(j)) and s.peut_payer(j, s.cout(j, s.champion_de(j))):
 				_ordre(s, {"t": "former", "type": s.champion_de(j), "batiments": [b.id]})
 			elif b.type == "chateau" and b.fini and b.file.is_empty():
@@ -192,7 +221,7 @@ func _economie(s: Simulation) -> void:
 
 const TECHS := ["jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
 	"medecine", "garde", "entrainement", "imprimerie", "balistique", "engrais", "filets", "calfatage", "routes", "ferveur", "chimie", "moteurs", "munitions", "blindages",
-	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux"]
+	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante"]
 
 func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 	## Une amélioration à la fois, quand l'économie tourne ; les meilleurs bots en font bien plus.
@@ -215,7 +244,7 @@ func _choisir(s: Simulation, atelier: String) -> String:
 	var age: int = s.joueurs[j]["age"]
 	if atelier == "atelier":
 		var engins := s.nombre(j, "siege") + s.nombre(j, "belier")
-		if s.debloque(j, "siege") and engins < 1 + s.unites[j].size() / 14:
+		if s.debloque(j, "siege") and engins < (1 + s.unites[j].size() / 14) * style.get("siege", 1):
 			return "belier" if s.nombre(j, "belier") * 2 < s.nombre(j, "siege") else "siege"
 		return "monte"
 	if s.debloque(j, "soin") and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
@@ -228,7 +257,8 @@ func _choisir(s: Simulation, atelier: String) -> String:
 				pire = l
 		if n[pire] > 0 and CONTRE[pire] in ["melee", "lance", "tir"] and s.debloque(j, CONTRE[pire]):
 			return CONTRE[pire]
-	var x: String = ["melee", "lance", "tir"][s.rng.randi_range(0, 2)]
+	var gouts: Array = style.get("choix", ["melee", "lance", "tir"])
+	var x: String = gouts[s.rng.randi_range(0, gouts.size() - 1)]
 	return x if s.debloque(j, x) else ["lance", "tir"][s.rng.randi_range(0, 1)]
 
 func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
@@ -297,6 +327,42 @@ func _batir(s: Simulation, type: String, pres: Entite, rmin: int) -> bool:
 				_ordre(s, {"t": "construire", "type": type, "x": p.x, "y": p.y})
 				return true
 	return false
+
+func _frapper_loin(s: Simulation) -> void:
+	## Missile sur le plus gros groupe de bâtiments connus ; piratage de ce qui gêne l'assaut.
+	if s.tour < memoire["frappe"]:
+		return
+	for b in s.batiments[j]:
+		if not b.type in ["silo", "serveur"] or not s.peut_tirer(j, b):
+			continue
+		var mieux: Entite = null
+		var note := 0
+		for id in memoire["vus"]:
+			var v: Entite = s.ents.get(id)
+			if v == null or not s.ennemis(j, v.joueur):
+				continue
+			var k := 0
+			if b.type == "serveur":
+				if s.piratable(j, v) and v.panne <= s.tour:
+					k = {"dome": 9, "silo": 7, "tour": 6, "chateau": 6, "aerodrome": 4, "camp": 3, "atelier": 3}.get(v.type, 1)
+					if not memoire["assaut"] and k < 7:
+						k = 0
+			elif v.type != "champ":
+				for autre in memoire["vus"]:
+					var w: Entite = s.ents.get(autre)
+					if w and absi(w.x - v.x) < 4000 and absi(w.y - v.y) < 4000 and s.ennemis(j, w.joueur):
+						k += 8 if w.type == "fusee" else (3 if w.type in ["foyer", "chateau", "silo", "centrale"] else 1)
+				# On ne souffle pas ses propres troupes
+				for u in s.unites[j]:
+					if absi(u.x - v.x) < 5000 and absi(u.y - v.y) < 5000:
+						k -= 2
+			if k > note:
+				note = k
+				mieux = v
+		if mieux and note >= 3:
+			memoire["frappe"] = s.tour + 100
+			_ordre(s, {"t": "tirer", "batiment": b.id, "x": mieux.x, "y": mieux.y, "cible": mieux.id})
+			return
 
 # ---------------------------------------------------------------- armée
 

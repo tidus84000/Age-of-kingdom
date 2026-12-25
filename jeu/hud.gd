@@ -11,6 +11,7 @@ var onglet := ""  # "", batir, former, evoluer, repartition
 var combat := false  # avancer en combattant au lieu d'aller tout droit
 var _defile := 0  # position du défilement des types d'unités
 var visee := ""  # consigne en attente d'un endroit ou d'une unité à toucher
+var tir := 0  # silo ou centre de données dont on choisit la cible
 var debarquement := false  # le prochain toucher choisit où débarquer
 var par := 1  # unités formées par toucher
 var cat_batir := 0
@@ -48,11 +49,11 @@ var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier", "helico", "drone", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome"]], ["Défense", ["tour", "mur", "porte", "fusee"]]]
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier"]]]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "dome", "fusee"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier", "helico", "drone"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -197,7 +198,7 @@ func _ready() -> void:
 	_contenu.add_theme_constant_override("separation", 8)
 	_bas.add_child(_contenu)
 	rafraichir()
-	if partie.sim.mission.get("cle", "") == "didacticiel":
+	if partie.sim.mission.get("id", 0) < 0:
 		didacticiel = Didacticiel.new()
 		didacticiel.hud = self
 		didacticiel.partie = partie
@@ -427,7 +428,7 @@ func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
 	var j := partie.moi
-	var r := [visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
+	var r := [tir, _etat_tir(), visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
 	var types := {}
 	for i in partie.monde.selection:
 		var e: Entite = s.ents[i]
@@ -444,7 +445,7 @@ func _signer() -> String:
 			r.append(s.nombre(j, l))
 	if onglet == "former":
 		r.append(s.en_file(j))
-		for x in ["camp", "atelier", "eglise", "chateau", "port", "aerodrome"]:
+		for x in ["camp", "atelier", "eglise", "chateau", "port", "aerodrome", "serveur"]:
 			r.append(s.nombre(j, x, true))
 	r.append(s.joueurs[j]["attente"].duplicate())
 	if onglet == "echange":
@@ -545,6 +546,14 @@ func _caler_bas() -> void:
 		if not is_inside_tree():
 			return
 
+func _etat_tir() -> Array:
+	## Le compte à rebours du bâtiment choisi, pour rafraîchir sa tuile chaque seconde.
+	var b := partie.batiments_choisis()
+	if b.size() != 1:
+		return []
+	var e: Entite = partie.sim.ents[b[0]]
+	return [ceili(e.recharge / 10.0) if e.type in ["silo", "serveur", "dome"] else 0, ceili(maxi(0, e.panne - partie.sim.tour) / 10.0)]
+
 func _tuile(nom: String, img: Control, action: Callable, l := 118) -> Button:
 	var b := Style.bouton("", action, Vector2(l, 116))
 	var v := VBoxContainer.new()
@@ -605,6 +614,7 @@ func _retour() -> void:
 		ralliement = false
 		debarquement = false
 		visee = ""
+		tir = 0
 		partie.selectionner([]), Vector2(70, 112))
 	b.icon = Style.image("i_fermer")
 	b.expand_icon = true
@@ -1120,9 +1130,20 @@ func _panneau_selection(sel: Array) -> void:
 			var ba := _tuile("Améliorer (%d)" % nb, Style.icone("i_evoluer", 54), func(): _basculer("ameliorer"), 126)
 			if nb > 0:
 				ba.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+		if s.carac(e).has("pouvoir") and bats.size() < 2:
+			var missile: bool = s.carac(e)["pouvoir"] == "missile"
+			var prix: Dictionary = s.carac(e)["tir"]
+			var tp := _tuile("Touche la cible" if tir == e.id else "En panne" if e.panne > s.tour else "Prêt dans %d s" % ceili(e.recharge / 10.0) if e.recharge > 0 else "Lancer" if missile else "Pirater", Style.icone("i_missile" if missile else "i_pirater", 48), func():
+				tir = 0 if tir == e.id else e.id
+				message("Touche l'endroit à frapper, n'importe où sur la carte" if missile else "Touche le bâtiment ennemi à pirater")
+				rafraichir(), 136)
+			tp.get_child(0).add_child(_cout_serre(prix))
+			_payants.append([tp, prix, func(): return e.recharge == 0 and e.panne <= s.tour, tp.get_child(0)])
+			if tir == e.id:
+				tp.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
 		if e.type == "marche":
 			_tuile("Échanger", Style.icone("i_echange", 52), func(): _basculer("echange"))
-		if e.type in ["camp", "atelier", "chateau", "port", "eglise", "aerodrome"]:
+		if e.type in ["camp", "atelier", "chateau", "port", "eglise", "aerodrome", "serveur"]:
 			_tuile("Touche la carte" if ralliement else "Ralliement", Style.icone("i_drapeau", 52), func():
 				ralliement = true
 				message("Touche l'endroit où envoyer les nouveaux guerriers")
@@ -1154,6 +1175,12 @@ func _fiche(e: Entite) -> Control:
 	if c.has("vitesse"):
 		l.append(["Vitesse", "%.1f cases/s" % (c["vitesse"] / 100.0)])
 	l.append(["Vision", "%d cases" % c["vision"]])
+	if c.has("produit"):
+		l.append(["Produit", "%.1f énergie/s" % (c["produit"] * (100 + s.stats[e.joueur]["special"]["centrale"]) / 200.0)])
+	if e.type == "dome":
+		l.append(["Missiles", "prêt" if e.recharge == 0 else "%d s" % ceili(e.recharge / 10.0)])
+	if e.panne > s.tour:
+		l.append(["Piraté", "%d s" % ceili((e.panne - s.tour) / 10.0)])
 	if e.type == "transport":
 		l.append(["À bord", "%d / %d" % [s.abrites(e), c["places"]]])
 	if e.type in ["villageois", "peche"]:
@@ -1167,7 +1194,7 @@ func _fiche(e: Entite) -> Control:
 	return g
 
 static func bonus(c: Dictionary) -> String:
-	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports"}
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois"}
 	var r := []
 	for k in c.get("bonus", {}):
 		if c["bonus"][k] > 100:
@@ -1340,7 +1367,7 @@ func fin(victoire: bool) -> void:
 		g.add_child(Style.etiquette(x, 18, Style.GRIS))
 	for j in s.joueurs.size():
 		var e: Dictionary = s.joueurs[j]
-		g.add_child(Style.etiquette("Toi (%s)" % partie.nom(j) if j == partie.moi else partie.nom(j), 21, partie.monde.couleur(j).lightened(0.25)))
+		g.add_child(Style.etiquette("Toi (%s)" % partie.nom(j) if j == partie.moi else partie.nom(j) + (", %s" % Bot.STYLES[e.get("style", "equilibre")]["nom"].to_lower() if e["niveau"] > 0 else ""), 21, partie.monde.couleur(j).lightened(0.25)))
 		g.add_child(Style.etiquette(Donnees.ages[e["age"]]["id"].capitalize(), 20))
 		for k in ["recolte", "formes", "tues", "perdus"]:
 			g.add_child(Style.etiquette(str(e["bilan"][k]), 21))

@@ -17,13 +17,18 @@ const VERSION := 7
 const MURS := ["mur", "porte"]
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport"]
-const AVIATION := ["ballon", "chasseur", "bombardier", "aigle"]
+const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone"]
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
 const PAISIBLES := ["transport", "ballon"]  # n'attaquent jamais
 const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
 const DUREE_FUSEE := 900  # 90 secondes à tenir
 const SECTEUR := 8000
+const VOL_MISSILE := 100  # tours entre le tir et l'impact : le temps de fuir
+const SOUFFLE := 4500
+const ABRI_DOME := 12000
+const RECHARGE_DOME := 600
+const PANNE := 250
 const AGE_REPARER := 2  # âge du fer
 const ATTENTE_MAX := 40
 const FILE_MAX := 15  # unités ou recherches par bâtiment
@@ -58,6 +63,7 @@ var unites: Array = []  # par joueur ; la dernière liste = animaux
 var batiments: Array = []
 var gisements: Array = []
 var _commandes: Array = []
+var missiles: Array = []  # en vol : [joueur, x, y, tour d'impact, x et y du silo]
 var _morts := false
 var _proches: Array = []  # par joueur : gisements proches des dépôts, par ressource
 var _secteurs: Array = []  # par joueur : unités rangées par zone, pour chercher vite
@@ -93,7 +99,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		for i in age:
 			voies.append("a" if (p_graine + i + j) % 2 == 0 else "b")
 		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
-			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [], "techs": [],
+			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [], "techs": [],
 			"extra": options.get("regles", []) + camps[j].get("acquis", []),
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
 		s.stats.append(s._calculer(j))
@@ -129,7 +135,7 @@ func _apres_joueurs() -> void:
 	_adversaires.clear()
 	for j in joueurs.size():
 		if joueurs[j]["niveau"] > 0:
-			bots.append(Bot.new(j, joueurs[j]["niveau"]))
+			bots.append(Bot.new(j, joueurs[j]["niveau"], joueurs[j].get("style", "equilibre")))
 		_adversaires.append(range(joueurs.size()).filter(func(k): return joueurs[k]["equipe"] != joueurs[j]["equipe"]))
 
 func adversaires(j: int) -> Array:
@@ -557,7 +563,7 @@ func _executer(c: Dictionary) -> void:
 			if v == null or not ennemis(j, v.joueur) or v.genre == Entite.GISEMENT:
 				return
 			for u in _mes_unites(j, c["ids"]):
-				if a_bord(u) or u.type in PAISIBLES or not (_peut_viser(u, v) or u.type in ["soin", "pretre"]):
+				if a_bord(u) or u.type in PAISIBLES or not (_peut_viser(u, v) or u.type in ["soin", "robot", "pretre"]):
 					continue
 				u.etat = Entite.ATTAQUE
 				u.cible = v.id
@@ -703,8 +709,11 @@ func _executer(c: Dictionary) -> void:
 		"detruire":
 			var e: Entite = ents.get(c["cible"])
 			if e and e.joueur == j:
+				e.avance = -1  # démontée dans les règles, une centrale n'explose pas
 				e.pv = 0
 				_morts = true
+		"tirer":  # missile du silo, ou piratage du centre de données
+			_tirer(j, ents.get(c["batiment"]), Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1)), ents.get(c["cible"]))
 		"abandonner":
 			for l in [unites[j], batiments[j]]:
 				for e in l:
@@ -1156,7 +1165,7 @@ func avancer() -> void:
 				_voyager(u)
 			elif u.type == "peche":
 				_pecheur(u)
-			elif u.type == "soin":
+			elif u.type in ["soin", "robot"]:
 				_soigneur(u)
 			elif u.joueur < 0:
 				_animal(u)
@@ -1178,6 +1187,7 @@ func avancer() -> void:
 			_servir_attente(j)
 	_evoluer()
 	_revenus()
+	_impacts()
 	if _morts:
 		_enterrer()
 	if tour % 10 == 0:
@@ -1237,6 +1247,10 @@ func _recalculer(j: int) -> void:
 func _revenus() -> void:
 	## Or des marchés et compte à rebours des fusées.
 	for j in joueurs.size():
+		if tour % 20 == 0 and joueurs[j]["age"] >= 7:
+			for b in batiments[j]:
+				if b.type == "centrale" and b.fini and b.panne <= tour:
+					joueurs[j]["stock"][5] += stats[j]["centrale"]["produit"] * (100 + stats[j]["special"]["centrale"]) / 100
 		if tour % 20 == 0 and ressource_ouverte(j, 4):
 			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true)) * (1 + stats[j]["special"]["or_marche"])
 		if joueurs[j]["age"] < 9:
@@ -1328,6 +1342,8 @@ func _enterrer() -> void:
 				if not stats[e.joueur][e.type].get("traversable", false):
 					_bloquer(e, false)
 				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
+				if e.type == "centrale" and e.fini and e.avance >= 0 and not joueurs[e.joueur]["elimine"]:
+					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
 			Entite.GISEMENT:
 				gisements.erase(e)
 				evenements.append({"t": "vide", "id": e.id})
@@ -2114,7 +2130,7 @@ func _soigneur(u: Entite) -> void:
 		b = null
 		u.chemin = PackedInt32Array()
 	if b == null and (tour + u.id) % 4 == 0:
-		b = _blesse_proche(u)
+		b = _abime_proche(u) if u.type == "robot" else _blesse_proche(u)
 		if b:
 			u.cible = b.id
 			u.chemin = PackedInt32Array()
@@ -2124,11 +2140,15 @@ func _soigneur(u: Entite) -> void:
 			u.chemin = PackedInt32Array()
 			if u.recharge == 0:
 				u.recharge = c["cadence"]
-				b.pv = mini(b.pv_max, b.pv + (300 + b.pv_max * 5 / 100) * (100 + stats[u.joueur]["special"]["soin"]) / 100)
+				b.pv = mini(b.pv_max, b.pv + (300 + b.pv_max * (5 if b.genre == Entite.UNITE else 1) / 100) * (100 + stats[u.joueur]["special"]["soin"]) / 100)
 				evenements.append({"t": "soin", "x": b.x, "y": b.y, "j": u.joueur})
 		else:
-			if u.chemin.is_empty() or (tour + u.id) % 10 == 0:
-				_tracer(u, case_de(b))
+			if u.chemin.is_empty() or ((tour + u.id) % 10 == 0 and b.genre == Entite.UNITE):
+				if b.genre == Entite.BATIMENT:
+					if not _aller_vers(u, b):
+						u.cible = 0
+				else:
+					_tracer(u, case_de(b))
 			if _avancer(u):
 				u.chemin = PackedInt32Array()
 	elif not u.chemin.is_empty():
@@ -2153,6 +2173,101 @@ func _blesse_proche(u: Entite) -> Entite:
 					md = d
 					mieux = v
 	return mieux
+
+func _abime_proche(u: Entite) -> Entite:
+	## Pour les robots : bâtiments, chars, engins et navires. Le plus abîmé d'abord, à distance égale.
+	var mieux: Entite = null
+	var md := 11 * CASE
+	for j in joueurs.size():
+		if ennemis(u.joueur, j):
+			continue
+		for l in [unites[j], batiments[j]]:
+			for v in l:
+				if v.pv < v.pv_max and v.pv > 0 and v.fini and v != u and v.abri == 0 and absi(v.x - u.x) < 13 * CASE and absi(v.y - u.y) < 13 * CASE:
+					if v.genre == Entite.UNITE and (milieu(v.type) != 0 or not (carac(v).get("gros", false) or v.type in ENGINS or v.type == "robot")):
+						continue
+					var d := distance(u, v)
+					if d < md:
+						md = d
+						mieux = v
+	return mieux
+
+func _avion_proche(b: Entite, rayon: int) -> Entite:
+	var mieux: Entite = null
+	var md := rayon + 1
+	for j in _adversaires[b.joueur]:
+		for v in unites[j]:
+			if v.type in AVIATION and v.pv > 0:
+				var d := distance(b, v)
+				if d < md:
+					md = d
+					mieux = v
+	return mieux
+
+# ---------------------------------------------------------------- missiles et piratage
+
+func peut_tirer(j: int, b: Entite) -> bool:
+	return b != null and b.joueur == j and b.genre == Entite.BATIMENT and b.fini and b.pv > 0 and b.recharge == 0 and b.panne <= tour \
+		and carac(b).has("pouvoir") and peut_payer(j, carac(b)["tir"])
+
+func piratable(j: int, v: Entite) -> bool:
+	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in MURS and not v.type in ["fusee", "champ"]
+
+func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
+	if not peut_tirer(j, b):
+		return
+	if carac(b)["pouvoir"] == "missile":
+		missiles.append([j, p.x, p.y, tour + VOL_MISSILE, b.x, b.y])
+		evenements.append({"t": "missile", "j": j, "x": p.x, "y": p.y, "x0": b.x, "y0": b.y})
+	elif not piratable(j, v):
+		return
+	elif stats[v.joueur]["special"]["parefeu"] > 0:
+		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y})
+	else:
+		v.panne = tour + PANNE
+		evenements.append({"t": "pirate", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "type": v.type})
+	_payer(j, carac(b)["tir"])
+	b.recharge = carac(b)["attente"]
+
+func _impacts() -> void:
+	var restants := []
+	for m in missiles:
+		if tour < m[3]:
+			restants.append(m)
+			continue
+		var gardien: Entite = null
+		for j in _adversaires[m[0]]:
+			for b in batiments[j]:
+				if gardien == null and b.type == "dome" and b.fini and b.pv > 0 and b.recharge == 0 and b.panne <= tour and maxi(absi(b.x - m[1]), absi(b.y - m[2])) <= ABRI_DOME:
+					gardien = b
+		if gardien:
+			gardien.recharge = RECHARGE_DOME
+			evenements.append({"t": "intercepte", "j": m[0], "cj": gardien.joueur, "x": m[1], "y": m[2], "x0": gardien.x, "y0": gardien.y})
+		else:
+			_souffler(m[0], Vector2i(m[1], m[2]), SOUFFLE, 75 * (100 + stats[m[0]]["special"]["missile"]) / 100)
+	missiles = restants
+
+func _souffler(j: int, p: Vector2i, rayon: int, part: int) -> void:
+	## Dégâts en pourcentage de la vie totale, moitié moindres au bord. Personne n'est épargné, pas même les siens.
+	evenements.append({"t": "souffle", "x": p.x, "y": p.y, "r": rayon, "j": j})
+	for l in unites + batiments:
+		for e in l:
+			if e.pv <= 0 or e.abri > 0:
+				continue
+			var d := maxi(0, _racine((e.x - p.x) * (e.x - p.x) + (e.y - p.y) * (e.y - p.y)) - (e.taille * CASE / 2 if e.genre == Entite.BATIMENT else 0))
+			if d > rayon:
+				continue
+			var k := part * (2 * rayon - d) / (2 * rayon)
+			if e.genre == Entite.BATIMENT:
+				k = k * (45 if e.type in ["foyer", "fusee", "chateau"] else 80) / 100
+			elif carac(e).get("champion", false):
+				k /= 2
+			e.pv -= e.pv_max / 100 * k
+			e.vu_t = tour
+			if e.pv <= 0:
+				_morts = true
+				if j >= 0 and e.joueur >= 0 and ennemis(j, e.joueur):
+					joueurs[j]["bilan"]["tues"] += 1
 
 func _batiment_proche(u: Entite) -> Entite:
 	var mieux: Entite = null
@@ -2349,7 +2464,7 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 	elif v.genre == Entite.UNITE and v.cible == 0 and a.genre == Entite.UNITE:
 		# On riposte, sauf si on a reçu l'ordre de se replier
-		if v.joueur < 0 or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
+		if v.joueur < 0 or (est_militaire(v) and not v.type in ["soin", "robot"] and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
 			v.cible = a.id
 			v.chemin = PackedInt32Array()
 
@@ -2405,11 +2520,19 @@ func _champion(u: Entite) -> void:
 func _batiment(b: Entite) -> void:
 	if not b.fini or b.pv <= 0:
 		return
+	var pret := b.recharge == 0
+	if not pret:
+		b.recharge -= 1
+	if b.panne > tour:
+		return  # piraté : ni tir, ni formation, ni recherche
 	var c := carac(b)
-	if c.has("attaque"):
-		if b.recharge > 0:
-			b.recharge -= 1
-		elif (tour + b.id) % 3 == 0:
+	if c.get("antiaerien", false):
+		if (tour + b.id) % c["cadence"] == 0:  # la recharge ne concerne que l'antimissile
+			var v := _avion_proche(b, c["portee"])
+			if v:
+				_frapper(b, v, c)
+	elif c.has("attaque"):
+		if pret and (tour + b.id) % 3 == 0:
 			var v := _ennemi_proche(b, c["portee"], false)
 			if v:
 				b.recharge = c["cadence"]
@@ -2457,7 +2580,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -2471,6 +2594,7 @@ static func charger(d: Dictionary) -> Simulation:
 	s.rng.state = d["rng"]
 	s._preparer(s.joueurs.size())
 	s._proches = d["proches"]
+	s.missiles = d.get("missiles", [])
 	s._commandes = d["commandes"]
 	for j in s.joueurs.size():
 		s.stats.append(s._calculer(j))
@@ -2485,7 +2609,7 @@ static func charger(d: Dictionary) -> Simulation:
 			listes[i].append(s.ents[id])
 	s._apres_joueurs()
 	for i in s.bots.size():
-		s.bots[i].memoire = d["bots"][i]
+		s.bots[i].memoire.merge(d["bots"][i], true)
 	return s
 
 func controle() -> int:

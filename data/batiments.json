@@ -538,7 +538,7 @@
     "Astroport"
    ]
   ],
-  "role": "Forme ballons, chasseurs et bombardiers. L'aviation survole murs, forêts et mers.",
+  "role": "Forme ballons, chasseurs, bombardiers et hélicoptères. L'aviation survole murs, forêts et mers.",
   "cout_ages": [
    [
     4,
@@ -568,7 +568,8 @@
   "forme": [
    "ballon",
    "chasseur",
-   "bombardier"
+   "bombardier",
+   "helico"
   ]
  },
  "fusee": {
@@ -593,5 +594,127 @@
   "vision": 7,
   "armure": 0,
   "limite": 1
+ },
+ "centrale": {
+  "age": 7,
+  "noms": [
+   [
+    7,
+    "Centrale nucléaire"
+   ],
+   [
+    9,
+    "Réacteur à fusion"
+   ]
+  ],
+  "role": "Produit de l'énergie toute seule. Protège-la : détruite, elle explose et souffle tout autour.",
+  "cout": {
+   "pierre": 250,
+   "metal": 350,
+   "or": 150
+  },
+  "temps": 500,
+  "pv": 900,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0,
+  "limite": 2,
+  "produit": 5
+ },
+ "silo": {
+  "age": 7,
+  "noms": [
+   [
+    7,
+    "Silo à missile"
+   ],
+   [
+    9,
+    "Silo orbital"
+   ]
+  ],
+  "role": "Lance un missile n'importe où sur la carte. Tout le monde voit la cible 10 secondes avant l'impact.",
+  "cout": {
+   "pierre": 300,
+   "metal": 400,
+   "energie": 300
+  },
+  "temps": 600,
+  "pv": 800,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "limite": 1,
+  "pouvoir": "missile",
+  "tir": {
+   "metal": 250,
+   "or": 100,
+   "energie": 250
+  },
+  "attente": 1500
+ },
+ "serveur": {
+  "age": 8,
+  "noms": [
+   [
+    8,
+    "Centre de données"
+   ],
+   [
+    9,
+    "Cœur quantique"
+   ]
+  ],
+  "role": "Forme drones et robots, et pirate les bâtiments ennemis : 25 secondes de panne.",
+  "cout": {
+   "metal": 350,
+   "or": 250,
+   "energie": 200
+  },
+  "temps": 480,
+  "pv": 700,
+  "taille": 3,
+  "vision": 6,
+  "armure": 0,
+  "limite": 1,
+  "forme": [
+   "drone",
+   "robot"
+  ],
+  "pouvoir": "piratage",
+  "tir": {
+   "or": 120,
+   "energie": 150
+  },
+  "attente": 900
+ },
+ "dome": {
+  "age": 8,
+  "noms": [
+   [
+    8,
+    "Dôme antimissile"
+   ],
+   [
+    9,
+    "Bouclier orbital"
+   ]
+  ],
+  "role": "Arrête les missiles à 12 cases à la ronde, un par minute, et tire sur l'aviation.",
+  "cout": {
+   "pierre": 150,
+   "metal": 250,
+   "energie": 150
+  },
+  "temps": 360,
+  "pv": 650,
+  "taille": 2,
+  "vision": 9,
+  "attaque": 14,
+  "portee": 8000,
+  "cadence": 11,
+  "armure": 0,
+  "limite": 3,
+  "antiaerien": true
  }
 }

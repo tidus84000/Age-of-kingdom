@@ -2445,5 +2445,40 @@
    }
   ],
   "textes": []
+ },
+ "avance": {
+  "cle": "avance",
+  "nom": "Aller plus loin",
+  "age": 8,
+  "age_max": 8,
+  "taille": 64,
+  "graine": 21,
+  "relief": "iles",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
  }
 }

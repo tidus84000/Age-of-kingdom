@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.9.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.10.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -63,7 +63,9 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. Un bot remplace celui qui s'en va.
 
-**Didacticiel :** 27 leçons en cinq chapitres, avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
+**Styles des ordinateurs :** équilibré, agressif, bâtisseur ou savant, au choix ou tirés au sort pour chaque rival (`STYLES` dans `sim/bot.gd`).
+
+**Didacticiel :** 37 leçons en six chapitres, dont un avancé (marché, mer, ciel, piratage, missile), avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
 
 **Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).
 
@@ -112,6 +114,8 @@ godot --headless --import
 godot --headless -s tests/simuler.gd                # vérifications
 godot --headless -s tests/simuler.gd -- duels 12    # équilibrage des civilisations
 godot --headless -s tests/simuler.gd -- niveaux 24  # progression des bots
+godot --headless -s tests/simuler.gd -- styles 12   # équilibre des caractères (équilibré, agressif, bâtisseur, savant)
+godot --headless -s tests/simuler.gd -- tardif      # missile, dôme, piratage, centrale, robots
 godot --headless -s tests/simuler.gd -- campagne 4 1 # un bot joue les missions
 godot --headless -s tests/simuler.gd -- voir 1 104 3 3 3 3 3 3  # suivre une partie à six
 godot --headless -s tests/galaxie.gd -- 6            # course galactique : durées et niveaux

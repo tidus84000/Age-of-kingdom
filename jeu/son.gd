@@ -109,6 +109,7 @@ static var _variante := {}
 
 static func arme(type: String, age: int) -> String:
 	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
+	type = {"helico": "chasseur", "drone": "chasseur", "dome": "tour"}.get(type, type)
 	var cle := "%s_%d" % [type, age]
 	if not _armes.has(cle):
 		_armes[cle] = ""
@@ -157,7 +158,7 @@ static func guerrier(ligne: String, age: int, attaque: bool) -> void:
 	if ligne == "peche":
 		villageois(randi(), "ordre")
 		return
-	var l: String = "blinde" if ligne == "monte" and age >= 6 else {"heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "chasseur": "tir", "bombardier": "siege", "pretre": "soin",
+	var l: String = "blinde" if ligne == "monte" and age >= 6 else {"heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
 		"paladin": "monte" if age < 6 else "blinde", "trappeur": "tir", "droujinnik": "melee", "repetition": "tir", "elephant": "monte" if age < 6 else "blinde", "samourai": "melee", "tortue": "siege", "aigle": "tir", "ours": "monte", "dragon": "monte", "tigre": "monte", "renard": "melee"}.get(ligne, ligne)
 	_dire("%s_%s" % [l, "attaque" if attaque else "choisi"], 3 if attaque else 2, 1500)
 

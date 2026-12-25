@@ -14,7 +14,8 @@ const TAILLES := ["petite", "moyenne", "grande", "immense"]
 const RELIEFS := ["Grand lac", "Baies", "Terres", "Îles", "Au hasard"]
 const CARTES := ["lac", "baies", "terres", "iles", "lac"]
 
-var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0}
+var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0}
+const CARACTERES := ["", "equilibre", "agressif", "batisseur", "savant"]
 var reseau: Reseau
 var pseudo := ""
 var _raison := ""
@@ -495,7 +496,7 @@ func salon() -> void:
 	r.add_child(q)
 	for x in [["Carte", "taille", 0, 3, func(i): return TAILLES[i].capitalize()], ["Relief", "relief", 0, 3, func(i): return RELIEFS[i]],
 			["Âge de départ", "age", 0, 9, func(i): return Donnees.ages[i]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize()],
-			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]]]:
+			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]], ["Style des bots", "style", 0, 4, nom_caractere]]:
 		var l := HBoxContainer.new()
 		l.add_theme_constant_override("separation", 6)
 		var t := Style.etiquette(x[0], 20, Style.GRIS)
@@ -530,7 +531,7 @@ func didacticiel() -> void:
 	m.add_child(v)
 	v.add_child(_texte("Didacticiel", 40, Style.OCRE))
 	v.get_child(0).add_theme_font_override("font", Style.titre)
-	v.add_child(_texte("Un repère doré te montre quoi toucher. Compte une dizaine de minutes en tout, ou choisis le chapitre qui t'intéresse.", 21, Style.CREME))
+	v.add_child(_texte("Un repère doré te montre quoi toucher. Compte une dizaine de minutes pour les cinq premiers chapitres. Le sixième, plus avancé, peut attendre.", 21, Style.CREME))
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
@@ -548,7 +549,7 @@ func didacticiel() -> void:
 		a.add_child(Style.bouton("Je sais déjà jouer", func():
 			Campagne.didacticiel_fini()
 			accueil(), Vector2(240, 72)))
-	var go := Style.bouton("Tout apprendre", func(): didacticiel_choisi.emit(0), Vector2(200, 72), true)
+	var go := Style.bouton("Apprendre les bases", func(): didacticiel_choisi.emit(0), Vector2(200, 72), true)
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	a.add_child(go)
 
@@ -723,6 +724,8 @@ func preparation() -> void:
 	r.add_child(l)
 	_reglage(l, "Ennemis", "ennemis", 1, 5, str)
 	_reglage(l, "Niveau", "niveau", 1, 5, func(x): return NIVEAUX[x])
+	_reglage(l, "Style des rivaux", "style", 0, 4, nom_caractere)
+	l.add_child(_texte("Chaque rival tire son caractère au sort" if choix["style"] == 0 else Bot.STYLES[CARACTERES[choix["style"]]]["texte"], 15, Style.GRIS))
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
 	_reglage(l, "Relief", "relief", 0, 4, func(x): return RELIEFS[x])
 	_reglage(l, "Âge de départ", "age", 0, 9, func(x): return Donnees.ages[x]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize())
@@ -737,6 +740,13 @@ func preparation() -> void:
 	go.add_theme_font_override("font", Style.titre)
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	a.add_child(go)
+
+static func caractere(i: int) -> String:
+	## 0 : au hasard, tiré à part pour chaque rival.
+	return Bot.STYLES.keys().pick_random() if i == 0 else CARACTERES[i]
+
+static func nom_caractere(i: int) -> String:
+	return "Au hasard" if i == 0 else Bot.STYLES[CARACTERES[i]]["nom"]
 
 func _texte(s: String, taille: int, c: Color) -> Label:
 	var l := Style.etiquette(s, taille, c)
@@ -773,7 +783,7 @@ func _partir(o: Dictionary) -> void:
 			break
 		var allie: bool = o["allie"] == 1 and i == 0
 		# Avec un allié, les ennemis font équipe eux aussi
-		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
+		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "style": caractere(o.get("style", choix["style"])), "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
 	# La carte s'agrandit d'elle-même s'il y a trop de monde pour elle
 	var taille: int = maxi(o["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
 	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})

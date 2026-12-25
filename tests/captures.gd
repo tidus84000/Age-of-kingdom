@@ -86,16 +86,7 @@ func avancer(n: int) -> void:
 func attendre(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
-func lecons() -> void:
-	## Le didacticiel joué au doigt : on ne touche que ce que montre le repère.
-	await image("00_premier_accueil")
-	await bouton("Didacticiel")
-	await image("00_didacticiel")
-	await bouton("Tout apprendre")
-	var e: Partie = p.ecran
-	verifier("didacticiel lancé", e is Partie and e.hud.didacticiel != null)
-	if e.hud.didacticiel == null:
-		return
+func jouer_lecons(e: Partie, attendues: int) -> void:
 	var d: Didacticiel = e.hud.didacticiel
 	var vues := []
 	var debut := Time.get_ticks_msec()
@@ -124,9 +115,9 @@ func lecons() -> void:
 				await doigt(libre(e))
 			"attendre_age":
 				await attendre(0.4)
-			"cadre" when e.hud.cadre:
+			"cadre", "embarquer" when e.hud.cadre:
 				var r := Rect2(-1, -1, 0, 0)
-				for i in e.guerriers():
+				for i in e.guerriers().filter(func(i): return e.sim.ents[i].type in ["melee", "tir", "lance"]):
 					var q := e.monde.position + e.monde.pos(e.sim.ents[i]) * e.zoom
 					r = Rect2(q, Vector2.ZERO) if r.position.x < 0 else r.expand(q)
 				if r.position.x < 100 or r.end.x > 1300 or r.position.y < 120 or r.end.y > e.taille_ecran().y - 160:
@@ -143,15 +134,88 @@ func lecons() -> void:
 				await doigt(a, a + Vector2(200, 100))
 			_:
 				d._process(0.0)
-				if d._cible != null:
+				if d._cible != null and d._vers == null:
 					var c: Vector2 = d._cible.get_center()
 					var tenir := 0.6 if (cle == "priorites" and e.hud.onglet != "repartition") or (cle == "groupe" and not e.choix_militaires().is_empty()) else 0.0
 					await doigt(c, Vector2.INF, tenir)
 		await attendre(0.15)
-	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), Didacticiel.LECONS.size()], is_instance_valid(e) and e.finie and vues.size() == Didacticiel.LECONS.size())
+	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
+
+func ages_tardifs() -> void:
+	## Missile, impact, interception et piratage, vus et reçus.
+	p.nouvelle([{"civ": "inde", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 8, "relief": "terres"})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	var d: Vector2i = s.departs[0] + Vector2i(1, 1)
+	s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+	for x in ["centrale", "silo", "serveur", "dome", "aerodrome", "hutte", "hutte"]:
+		Mission._poser(s, 0, x, d, 4)
+	Mission._garnison(s, 0, d + Vector2i(2, 2), {"helico": 3, "drone": 4, "robot": 2, "tir": 4}, false)
+	e.monde.tout_reveler()
+	e.zoom = 0.8
+	e.centre = Monde.vers_ecran(d.x * 1000, d.y * 1000)
+	await attendre(1.0)
+	await image("85_age_numerique")
+	var silo: Entite = s.batiments[0].filter(func(b): return b.type == "silo")[0]
+	e.selectionner([silo.id])
+	await attendre(0.3)
+	await image("86_silo")
+	await bouton("Lancer")
+	var cible: Entite = s.batiments[1][0]
+	e.centre = e.monde.pos(cible)
+	await attendre(0.3)
+	await doigt(e.taille_ecran() / 2)
+	await attendre(0.3)
+	verifier("missile lancé au doigt", s.missiles.size() == 1)
+	avancer(Simulation.VOL_MISSILE - 14)
+	await attendre(0.5)
+	await image("87_missile")
+	while not s.missiles.is_empty():
+		avancer(1)
+	for k in 3:
+		await attendre([0.05, 0.3, 0.7][k])
+		await image("88_impact_%d" % k)
+	verifier("le foyer visé est touché", cible.pv < cible.pv_max)
+	var serveur: Entite = s.batiments[0].filter(func(b): return b.type == "serveur")[0]
+	e.selectionner([serveur.id])
+	await attendre(0.3)
+	await image("89_serveur")
+	await bouton("Pirater")
+	e.centre = e.monde.pos(cible)
+	await attendre(0.3)
+	await doigt(e.taille_ecran() / 2)
+	await attendre(0.5)
+	verifier("piratage au doigt", cible.panne > s.tour)
+	await image("89b_pirate")
+	# Et dans l'autre sens : le dôme arrête un missile
+	s.missiles.append([1, silo.x, silo.y, s.tour + 3, cible.x, cible.y])
+	e.centre = e.monde.pos(silo)
+	avancer(4)
+	await attendre(0.3)
+	await image("89c_dome")
+	verifier("missile arrêté par le dôme", silo.pv == silo.pv_max)
+
+func lecons() -> void:
+	## Le didacticiel joué au doigt : on ne touche que ce que montre le repère.
+	await image("00_premier_accueil")
+	await bouton("Didacticiel")
+	await image("00_didacticiel")
+	await bouton("Apprendre les bases")
+	var e: Partie = p.ecran
+	verifier("didacticiel lancé", e is Partie and e.hud.didacticiel != null)
+	if e.hud.didacticiel == null:
+		return
+	await jouer_lecons(e, Didacticiel.premiere(Didacticiel.AVANCE))
 	await image("00_fini")
 	await bouton("Commencer la campagne")
 	verifier("le didacticiel mène à la campagne", p.ecran is Menu and Campagne.forme)
+	p.didacticiel(Didacticiel.AVANCE)
+	await jouer_lecons(p.ecran, Didacticiel.LECONS.size() - Didacticiel.premiere(Didacticiel.AVANCE))
+	await image("00_fini_avance")
+	await ages_tardifs()
+	if OS.has_environment("LECONS"):
+		get_tree().quit(1 if erreurs > 0 else 0)
+		return
 	for k in Didacticiel.CHAPITRES.size():
 		p.didacticiel(k)
 		await attendre(0.3)

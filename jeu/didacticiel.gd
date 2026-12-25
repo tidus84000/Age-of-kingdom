@@ -4,7 +4,9 @@ extends Control
 ## avance quand le joueur a vraiment fait le geste. L'étape vit dans `sim.mission`.
 
 const CHAPITRES := [["La carte", "Se déplacer et regarder", "i_cadre"], ["Les villageois", "Choisir, récolter, chasser", "i_ouvrier"], ["Le village", "Former et construire", "i_batir"],
-	["L'armée", "Commander et défendre", "i_armee"], ["Grandir", "Âges, améliorations, murs", "i_evoluer"]]
+	["L'armée", "Commander et défendre", "i_armee"], ["Grandir", "Âges, améliorations, murs", "i_evoluer"],
+	["Aller plus loin", "Marché, mer, ciel, missile", "i_missile"]]
+const AVANCE := 5  # chapitre à part : autre carte, autre époque
 
 # chapitre, clé, titre, explication. {x} : nom de l'unité ou du bâtiment pour le peuple choisi.
 const LECONS := [
@@ -35,6 +37,16 @@ const LECONS := [
 	[4, "mur", "Tracer un mur", "Touche Construire, puis {mur}, et trace une ligne du doigt. Valide avec la coche."],
 	[4, "porte", "Ouvrir une porte", "Touche Terminé, puis Construire, puis {porte}, et pose-la sur le mur. Seuls les tiens peuvent passer."],
 	[4, "pause", "Pause et sauvegarde", "Le bouton pause, en haut à droite, permet de souffler, de régler le son et de sauvegarder. Touche-le."],
+	[5, "marche", "Le marché", "Touche ton marché, puis Échanger. Choisis ce que tu donnes, puis ce que tu reçois."],
+	[5, "reparer", "Réparer", "Cette maison a souffert. Touche-la, puis Réparer : deux villageois s'en chargent."],
+	[5, "peche", "La pêche", "Touche ton port et forme un bateau de pêche. Il trouvera les bancs de poissons tout seul."],
+	[5, "pretre", "Convertir", "Un soldat ennemi s'est perdu par ici. Touche ton prêtre, puis ce soldat : il changera de camp."],
+	[5, "embarquer", "Prendre la mer", "Choisis tes guerriers avec le cadre, puis Embarquer. Un transport prend dix personnes."],
+	[5, "debarquer", "Débarquer", "Touche le transport, puis Débarquer, puis la plage d'en face."],
+	[5, "avion", "Dans le ciel", "Touche ton aérodrome et forme un hélicoptère. Ni les murs ni la mer ne l'arrêtent."],
+	[5, "bombarder", "Bombarder", "Touche ton bombardier, puis un bâtiment ennemi. Il craint les tours, les tireurs et les chasseurs."],
+	[5, "pirater", "Pirater", "Touche ton centre de données, puis Pirater, puis une tour ennemie : elle tombe en panne 25 secondes."],
+	[5, "missile", "Le missile", "Touche ton silo, puis Lancer, puis la base ennemie. Tout le monde voit la cible, et seul un dôme peut l'arrêter."],
 ]
 
 const RESERVES := {"former": [200, 0, 0], "hutte": [150, 250, 100], "camp": [150, 350, 200], "guerriers": [400, 350, 150], "evoluer": [800, 400, 300], "ameliorer": [600, 500, 400], "mur": [300, 400, 500], "porte": [200, 300, 300]}
@@ -51,6 +63,7 @@ var _reussie := 0.0
 var _t := 0.0
 var _vers = null  # point du monde que la vue rejoint toute seule
 var _montree := 0
+var _perdue := 0.0  # dernier instant où la cible était à l'écran
 var _cible = null  # Rect2 à l'écran, ou nul
 
 static func premiere(chapitre: int) -> int:
@@ -61,6 +74,8 @@ static func premiere(chapitre: int) -> int:
 
 static func partie_neuve(chapitre: int, civ: String) -> Simulation:
 	## Une partie prête pour ce chapitre : on n'a pas à refaire les précédents.
+	if chapitre == AVANCE:
+		return _partie_avancee(civ)
 	var o := Mission.options(Mission.DIDACTICIEL, civ, 1)
 	var s := Simulation.nouvelle(int(Mission.donnees(Mission.DIDACTICIEL)["graine"]), o[0], o[1])
 	s.mission["lecon"] = premiere(chapitre)
@@ -71,6 +86,25 @@ static func partie_neuve(chapitre: int, civ: String) -> Simulation:
 	if chapitre >= 4:
 		Mission._garnison(s, 0, centre, {"lance": 4}, false)
 	return s
+
+static func _partie_avancee(civ: String) -> Simulation:
+	var o := Mission.options(Mission.AVANCE, civ, 1)
+	var s := Simulation.nouvelle(int(Mission.donnees(Mission.AVANCE)["graine"]), o[0], o[1])
+	s.mission["lecon"] = premiere(AVANCE)
+	var ici: Vector2i = s.departs[0] + Vector2i(1, 1)
+	var la: Vector2i = s.departs[1] + Vector2i(1, 1)
+	for t in ["marche", "hutte", "hutte", "port", "aerodrome", "serveur", "silo"]:
+		Mission._poser(s, 0, t, ici, 4)
+	Mission._garnison(s, 0, ici, {"melee": 4, "tir": 4, "pretre": 1, "transport": 1}, false)
+	s._creer_unite("bombardier", 0, s._places(ici + Vector2i(0, 6), 1, s._ciel)[0])
+	for t in ["camp", "hutte", "hutte", "tour"]:
+		Mission._poser(s, 1, t, la, 2)
+	return s
+
+func _tranche() -> Vector2i:
+	## Première leçon et nombre de leçons du parcours en cours : les bases, ou le chapitre avancé.
+	var bases := premiere(AVANCE)
+	return Vector2i(0, bases) if rang() < bases else Vector2i(bases, LECONS.size() - bases)
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -94,7 +128,7 @@ func _ready() -> void:
 	_barre = ProgressBar.new()
 	_barre.show_percentage = false
 	_barre.custom_minimum_size.y = 8
-	_barre.max_value = LECONS.size()
+	_barre.max_value = _tranche().y
 	_barre.add_theme_stylebox_override("background", Style.boite(Style.FOND, Style.BORD, 0, 4, 0))
 	_barre.add_theme_stylebox_override("fill", Style.boite(Style.OCRE, Style.OCRE, 0, 4, 0))
 	v.add_child(_barre)
@@ -118,18 +152,39 @@ func _commencer() -> void:
 	_reussie = 0.0
 	_montree = 0
 	_vers = null
-	_suivi.text = "%s   %d / %d" % [CHAPITRES[l[0]][0], rang() + 1, LECONS.size()]
+	_suivi.text = "%s   %d / %d" % [CHAPITRES[l[0]][0], rang() + 1 - _tranche().x, _tranche().y]
 	_titre.text = l[2]
 	var t: String = l[3]
 	for x in ["hutte", "camp", "lance", "foyer", "mur", "porte"]:
 		t = t.replace("{%s}" % x, _nom(x))
 	_texte.text = t
-	_barre.value = rang()
+	_barre.value = rang() - _tranche().x
 	_panneau.reset_size()
 	if l[0] == 3 and rang() > premiere(3) + 1 and partie.guerriers().size() < 4:
 		_renfort(4 - partie.guerriers().size())
 	match l[1]:
-		"choisir", "cadre", "guerriers", "former", "hutte", "camp", "ameliorer", "mur":
+		"choisir", "cadre", "guerriers", "former", "hutte", "camp", "ameliorer", "mur", "peche", "embarquer", "avion", "bombarder", "pirater", "missile":
+			hud.onglet = ""
+			partie.selectionner([])
+		"marche", "debarquer":
+			partie.monde.tout_reveler()
+		"reparer":
+			for b in s.batiments[0]:
+				if b.type == "hutte":
+					b.pv = b.pv_max * 45 / 100
+					_memo["b"] = b.id
+			hud.onglet = ""
+			partie.selectionner([])
+		"pretre":
+			var p: Entite = s.unites[0].filter(func(u): return u.type == "pretre")[0] if s.nombre(0, "pretre") > 0 else s._creer_unite("pretre", 0, s._places(s.departs[0] + Vector2i(1, 5), 1)[0])
+			var perdu := s._creer_unite("melee", 1, s._places(s.case_de(p) + Vector2i(3, 0), 1)[0])
+			perdu.consigne = Entite.TENIR
+			perdu.recharge = 100000  # il est perdu, pas méchant
+			_memo["u"] = perdu.id
+			# Les autres le laissent au prêtre
+			for u in s.unites[0]:
+				if s.est_militaire(u) and u.type != "pretre":
+					u.consigne = Entite.TENIR
 			hud.onglet = ""
 			partie.selectionner([])
 		"chasser":
@@ -151,7 +206,7 @@ func _renfort(n: int) -> void:
 	Mission._garnison(partie.sim, 0, partie.sim.departs[0] + Vector2i(1, 4), {"lance": n}, false)
 
 func _suivante() -> void:
-	if rang() + 1 >= LECONS.size():
+	if rang() + 1 >= _tranche().x + _tranche().y:
 		terminer()
 		return
 	partie.sim.mission["lecon"] = rang() + 1
@@ -164,12 +219,15 @@ func terminer() -> void:
 	partie.finie = true
 	DirAccess.remove_absolute("user://partie.sav")
 	Son.jouer("victoire")
-	var v := hud._fenetre("Tu es prêt !")
+	var avance := _tranche().x > 0
+	var v := hud._fenetre("Plus rien ne t'arrête !" if avance else "Tu es prêt !")
 	v.custom_minimum_size.x = 620
-	var t := Style.etiquette("Tu connais toutes les commandes. Ama compte sur toi : la campagne commence avec elle, au coin du feu.", 21)
+	var t := Style.etiquette("Marché, mer, ciel et missiles : tu connais maintenant tout le jeu." if avance else "Tu connais toutes les commandes de base. Ama compte sur toi : la campagne commence avec elle, au coin du feu.", 21)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
 	v.add_child(Style.bouton("Commencer la campagne", func(): partie.mission_suivante.emit(0), Vector2(0, 76), true))
+	if not avance:
+		v.add_child(Style.bouton("Leçons avancées", func(): partie.rejouer_mission.emit(Mission.AVANCE), Vector2(0, 66)))
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 66)))
 
 # ---------------------------------------------------------------- ce que le joueur a fait
@@ -195,6 +253,19 @@ func _ordre(c: Dictionary) -> void:
 		"evoluer": bon = c["t"] == "evoluer"
 		"ameliorer": bon = c["t"] == "rechercher"
 		"mur": bon = c["t"] == "murer"
+		"marche": bon = c["t"] == "echanger"
+		"reparer": bon = c["t"] in ["batir", "tout_reparer"]
+		"peche": bon = c["t"] == "former" and c["type"] == "peche"
+		"pretre": bon = c["t"] == "attaquer" and c["cible"] == _memo.get("u", 0) and c["ids"].any(func(i): return s.ents.has(i) and s.ents[i].type == "pretre")
+		"embarquer":
+			if c["t"] == "embarquer":
+				_memo["parti"] = s.tour
+				_texte.text = "Ils rejoignent la rive et montent à bord. Encore un instant…"
+		"debarquer": bon = c["t"] == "debarquer"
+		"avion": bon = c["t"] == "former" and c["type"] == "helico"
+		"bombarder": bon = c["t"] == "attaquer" and c["ids"].any(func(i): return s.ents.has(i) and s.ents[i].type == "bombardier")
+		"pirater": bon = c["t"] == "tirer" and s.ents[c["batiment"]].type == "serveur"
+		"missile": bon = c["t"] == "tirer" and s.ents[c["batiment"]].type == "silo"
 	if bon:
 		_reussir()
 
@@ -214,12 +285,21 @@ func _constater() -> bool:
 		"evoluer": return s.joueurs[0]["evolution"] > 0 or s.joueurs[0]["age"] > 0
 		"attendre_age": return s.joueurs[0]["age"] > 0
 		"pause": return partie.pause and hud._modale != null
+		"embarquer":
+			if not _memo.has("parti"):
+				return false
+			var a_bord: int = s.unites[0].filter(func(u): return s.a_bord(u)).size()
+			var en_route: int = s.unites[0].filter(func(u): return u.etat == Entite.EMBARQUE).size()
+			if a_bord == 0 and en_route == 0 and s.tour > _memo["parti"] + 5:
+				_memo.erase("parti")  # personne n'a pu monter : on recommence
+			return a_bord > 0 and (en_route == 0 or s.tour > _memo["parti"] + 200)
+		"pretre": return _memo.has("u") and (not s.ents.has(_memo["u"]) or s.ents[_memo["u"]].joueur == 0)
 	return false
 
 func _reussir() -> void:
 	if _reussie > 0:
 		return
-	_reussie = 1.1
+	_reussie = {"pretre": 4.0, "embarquer": 1.5, "debarquer": 5.0, "bombarder": 5.0, "pirater": 3.0, "missile": 12.0}.get(cle(), 1.1)  # le temps de voir
 	if cle() in ["guerriers", "former"]:
 		partie.sim.joueurs[0]["attente"].clear()
 	Son.jouer("fini", -3)
@@ -234,6 +314,8 @@ func _process(dt: float) -> void:
 	if modale and cle() != "pause":
 		return
 	_panneau.visible = hud._flottant == null
+	if _panneau.size.y > _panneau.get_combined_minimum_size().y + 1:
+		_panneau.reset_size()  # le texte ne prend sa vraie hauteur qu'une fois affiché
 	if _reussie > 0:
 		_reussie -= dt
 		if _reussie <= 0:
@@ -290,11 +372,14 @@ func _sur(e: Entite):
 	## Repère autour d'un élément de la carte ; au bord de l'écran s'il est plus loin.
 	if e == null:
 		return null
-	var p: Vector2 = partie.monde.position + partie.monde.pos(e) * partie.zoom
+	var p: Vector2 = partie.monde.position + (partie.monde.pos(e) + Monde.hauteur(e)) * partie.zoom
 	var ecran := Rect2(Vector2.ZERO, partie.taille_ecran())
-	if e.id != _montree:
-		# Nouvelle chose à montrer : la vue y glisse si le doigt ne peut pas l'atteindre
+	if ecran.grow(-40).has_point(p) or not partie._doigts.is_empty():
+		_perdue = _t
+	if e.id != _montree or (_vers == null and _t - _perdue > 2.0):
+		# Nouvelle chose à montrer, ou sortie de l'écran : la vue y glisse
 		_montree = e.id
+		_perdue = _t
 		var libre := Rect2(480, 130, ecran.size.x - 480 - 260, ecran.size.y - 130 - 220)
 		if not libre.has_point(p):
 			_vers = partie.monde.pos(e) - (libre.get_center() - ecran.size / 2) / partie.zoom
@@ -302,6 +387,33 @@ func _sur(e: Entite):
 	var t := partie.taille_ecran()
 	p = p.clamp(Vector2(60, 90), t - Vector2(120, 170))
 	return Rect2(p - Vector2(r, r * 1.2), Vector2(r * 2, r * 2))
+
+func _mien(type: String) -> Entite:
+	return _proche(partie.sim.batiments[0], func(b): return b.type == type)
+
+func _plage() -> Vector2i:
+	## La case de terre ennemie la plus proche du transport.
+	if not _memo.has("plage"):
+		var s := partie.sim
+		var ile: int = s.ile(s.departs[1] + Vector2i(-1, -1))
+		var t := s.case_de(s.unites[0].filter(func(u): return u.type == "transport")[0])
+		var mieux: Vector2i = s.departs[1]
+		for x in s.n:
+			for y in s.n:
+				var p := Vector2i(x, y)
+				if s.ile(p) == ile and not s.grille.is_point_solid(p) and (p - t).length_squared() < (mieux - t).length_squared():
+					mieux = p
+		_memo["plage"] = mieux
+	return _memo["plage"]
+
+func _sur_case(c: Vector2i):
+	var e := Entite.new()
+	e.id = -1 - c.x - c.y * 100
+	e.x = c.x * 1000 + 500
+	e.y = c.y * 1000 + 500
+	e.px = e.x
+	e.py = e.y
+	return _sur(e)
 
 func _proche(l: Array, f: Callable) -> Entite:
 	var mieux: Entite = null
@@ -374,6 +486,37 @@ func _montrer():
 				return _cadre_de(_trouver(hud._flottant, func(b: Button) -> bool: return b.text == "" and not b.disabled) if hud._flottant else null)
 			return _cadre_de(_trouver(hud, func(b: Button) -> bool: return b.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Améliorer"))))
 		"pause": return _cadre_de(_bouton_image("i_pause"))
+		"marche":
+			if hud.onglet == "echange":
+				# D'abord ce que l'on donne, puis ce que l'on reçoit
+				var l := hud._flottant.find_children("*", "Button", true, false).filter(func(b): return b.text == "" and not b.disabled and b.size.x < 100) if hud._flottant else []
+				return null if l.is_empty() else _cadre_de(l[0] if hud._donne < 0 else l[-1])
+			return _cadre_de(_bouton("Échanger")) if _choisis("marche") else _sur(_mien("marche"))
+		"reparer":
+			var b: Entite = s.ents.get(_memo.get("b", 0))
+			return _cadre_de(_bouton("Réparer")) if _choisis("hutte") else _sur(b)
+		"peche": return _cadre_de(_bouton(_nom("peche"))) if _choisis("port") else _sur(_mien("port"))
+		"avion": return _cadre_de(_bouton(_nom("helico"))) if _choisis("aerodrome") else _sur(_mien("aerodrome"))
+		"pretre": return _sur(s.ents.get(_memo.get("u", 0))) if _choisis("pretre") else _sur(_proche(s.unites[0], func(u): return u.type == "pretre"))
+		"embarquer":
+			if _memo.has("parti"):
+				return null
+			if not partie.choix_militaires().is_empty():
+				return _cadre_de(_bouton("Embarquer"))
+			return _cadre_de(hud._cadre) if not hud.cadre else _sur(_proche(s.unites[0], func(u): return u.type in ["melee", "tir"]))
+		"debarquer":
+			if not _choisis("transport"):
+				return _sur(_proche(s.unites[0], func(u): return u.type == "transport"))
+			return _sur_case(_plage()) if hud.debarquement else _cadre_de(_bouton("Débarquer"))
+		"bombarder": return _sur(_proche(s.batiments[1], func(b): return b.type != "tour")) if _choisis("bombardier") else _sur(_proche(s.unites[0], func(u): return u.type == "bombardier"))
+		"pirater":
+			if hud.tir != 0:
+				return _sur(_proche(s.batiments[1], func(b): return b.type == "tour"))
+			return _cadre_de(_bouton("Pirater")) if _choisis("serveur") else _sur(_mien("serveur"))
+		"missile":
+			if hud.tir != 0:
+				return _sur(_proche(s.batiments[1], func(_b): return true))
+			return _cadre_de(_bouton("Lancer")) if _choisis("silo") else _sur(_mien("silo"))
 	return null
 
 func _draw() -> void:

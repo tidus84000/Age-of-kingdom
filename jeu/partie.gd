@@ -244,6 +244,30 @@ func _evenements() -> void:
 					hud.message("%s : il est des nôtres !" % sim.stats[moi][ev["type"]]["nom"], Style.VERT)
 				elif ev["de"] == moi:
 					hud.message("%s : converti par l'ennemi !" % sim.stats[moi][ev["type"]]["nom"], Style.ROUGE)
+			"missile":
+				Son.jouer("decollage", -9)
+				if ev["j"] == moi:
+					hud.message("Missile parti : impact dans 10 secondes", Style.OCRE)
+				elif sim.ennemis(moi, ev["j"]):
+					Son.jouer("cor_alerte", 0, 3000)
+					Son.vibrer(250)
+					hud.message("Missile ennemi (%s) ! Éloigne tes troupes de la cible" % nom(ev["j"]), Style.ROUGE)
+					hud.alerte = Vector2(ev["x"], ev["y"])
+					hud.alerte_t = 10.0
+			"intercepte":
+				hud.message("Missile intercepté par ton dôme !" if ev["cj"] == moi else "Un dôme de %s a arrêté le missile" % nom(ev["cj"]), Style.VERT if ev["cj"] == moi else Style.OCRE)
+			"pirate":
+				if ev["j"] == moi:
+					Son.jouer("fini", -4)
+					hud.message("%s : piratage réussi, 25 secondes de panne" % sim.stats[ev["cj"]][ev["type"]]["nom"], Style.VERT)
+				elif ev["cj"] == moi:
+					Son.jouer("cor_alerte", -3, 3000)
+					hud.message("%s : piraté par %s, 25 secondes de panne !" % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"])], Style.ROUGE)
+			"parefeu":
+				if ev["j"] == moi:
+					hud.message("Piratage repoussé : %s a un pare-feu" % nom(ev["cj"]), Style.ROUGE)
+				elif ev["cj"] == moi:
+					hud.message("Ton pare-feu a repoussé un piratage", Style.VERT)
 			"champion":
 				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
 				Son.jouer("cor_attaque")
@@ -387,6 +411,9 @@ func _tap(p: Vector2) -> void:
 	var sel: Array = monde.selection.filter(func(i): return sim.ents.has(i))
 	var miennes := sel.filter(func(i): return sim.ents[i].genre == Entite.UNITE and sim.ents[i].joueur == moi)
 	var maintenant := Time.get_ticks_msec() / 1000.0
+	if hud.tir != 0:
+		_viser(e, m, but)
+		return
 	if hud.visee != "" and not choix_militaires().is_empty():
 		var quoi: String = hud.visee
 		if quoi == "proteger" and (e == null or e.genre == Entite.GISEMENT or e.joueur < 0 or sim.ennemis(moi, e.joueur)):
@@ -478,6 +505,22 @@ func _tap(p: Vector2) -> void:
 		selectionner([e.id])
 	else:
 		selectionner([])
+
+func _viser(e: Entite, m: Vector2, but: Vector2) -> void:
+	var b: Entite = sim.ents.get(hud.tir)
+	if b == null or not sim.peut_tirer(moi, b):
+		hud.tir = 0
+		hud.message("Pas encore prêt", Style.ROUGE)
+		hud.rafraichir()
+		return
+	if b.type == "serveur" and not sim.piratable(moi, e):
+		hud.message("Touche un bâtiment ennemi terminé (ni mur, ni champ, ni fusée)", Style.ROUGE)
+		return
+	hud.tir = 0
+	ordre({"t": "tirer", "batiment": b.id, "x": int(but.x), "y": int(but.y), "cible": e.id if e else 0})
+	monde.marquer(monde.pos(e) if b.type == "serveur" else m, Style.ROUGE)
+	Son.jouer("clic")
+	hud.rafraichir()
 
 func _article(age: String) -> String:
 	return ("l'" + age.to_lower()) if age.begins_with("Â") else ("la " + age if age == "Renaissance" else "les " + age)

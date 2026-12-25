@@ -229,6 +229,8 @@ def pictos():
     pic("plus", lambda c: [trait(c, [(-11, 0), (11, 0)], cr, 6), trait(c, [(0, -11), (0, 11)], cr, 6)])
     pic("drapeau", lambda c: [trait(c, [(-9, 17), (-9, -16)], cr, 4), trait(c, [(-7, -14), (12, -9), (-7, -2)], "#d9a33a", 5)])
     pic("echange", lambda c: [trait(c, [(-14, -6), (12, -6), (5, -13)], cr, 4), trait(c, [(14, 7), (-12, 7), (-5, 14)], "#d9a33a", 4)])
+    pic("missile", lambda c: [trait(c, [(-9, 9), (7, -7)], cr, 11), trait(c, [(9, -9), (13, -13)], "#e2806a", 7), trait(c, [(-13, 3), (-5, 5)], "#e2806a", 5), trait(c, [(-3, 13), (-5, 5)], "#e2806a", 5), trait(c, [(-14, 14), (-17, 17)], "#ffc14a", 5)])
+    pic("pirater", lambda c: [trait(c, [(-15, -13), (15, -13), (15, 7), (-15, 7), (-15, -13)], cr, 4), trait(c, [(-7, 15), (7, 15)], cr, 4), trait(c, [(3, -10), (-4, -2), (4, -2), (-3, 6)], "#46d6ff", 3.5)])
 
 
 def affiche(essai=False):

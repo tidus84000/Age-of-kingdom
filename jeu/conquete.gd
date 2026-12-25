@@ -56,5 +56,5 @@ static func partie(id: String, civ: String) -> Array:
 	var autres: Array = Donnees.civilisations.keys().filter(func(x): return x != civ)
 	autres.shuffle()
 	for i in m["nombre"]:
-		camps.append({"civ": autres[i % autres.size()], "niveau": m["niveau"], "equipe": 1})
+		camps.append({"civ": autres[i % autres.size()], "niveau": m["niveau"], "style": Menu.caractere(0), "equipe": 1})
 	return [camps, {"taille": m["taille"], "relief": m["relief"], "age": m["age"], "planete": id, "regles": [m["effets"]]}]

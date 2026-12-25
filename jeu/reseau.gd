@@ -13,7 +13,7 @@ signal fermee(raison: String)
 
 const PORT := 24680
 const PORT_ANNONCE := 24681
-const PROTOCOLE := 4
+const PROTOCOLE := 5
 const PLACES := 6
 const RETARD_MAX := 40  # tours d'avance tolérés sur le joueur le plus lent
 const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus
@@ -25,13 +25,13 @@ const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus
 	"annuler": {"batiment": TYPE_INT}, "ralliement": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT}, "repartition": {"poids": TYPE_ARRAY},
 	"echanger": {"de": TYPE_INT, "vers": TYPE_INT}, "evoluer": {"voie": TYPE_STRING}, "detruire": {"cible": TYPE_INT}, "abandonner": {},
 	"rechercher": {"tech": TYPE_STRING, "batiment": TYPE_INT}, "embarquer": {"ids": TYPE_ARRAY, "cibles": TYPE_ARRAY},
-	"debarquer": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT}}
+	"tirer": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT, "cible": TYPE_INT}, "debarquer": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT}}
 
 var hote := false
 var moi := 0
 var en_partie := false
 var joueurs: Array = []  # {"id": pair, "nom", "civ"} ; l'hôte est le premier
-var reglages := {"taille": 1, "relief": 0, "age": 0, "bots": 0, "niveau": 3, "equipes": 0}
+var reglages := {"taille": 1, "relief": 0, "age": 0, "bots": 0, "niveau": 3, "equipes": 0, "style": 0}
 var trouves := {}  # adresse -> {"nom", "nb", "vu"}
 var tours: Array = []  # reçus de l'hôte, pas encore joués
 var nouvel_etat: Simulation = null
@@ -222,7 +222,7 @@ func lancer() -> void:
 	civs.shuffle()
 	var nb: int = maxi(reglages["bots"], 1 if ensemble or joueurs.size() < 2 else 0)
 	for i in mini(nb, PLACES - joueurs.size()):
-		camps.append({"civ": civs[i], "niveau": reglages["niveau"], "equipe": 1 if ensemble else joueurs.size() + i})
+		camps.append({"civ": civs[i], "niveau": reglages["niveau"], "style": Menu.caractere(reglages["style"]), "equipe": 1 if ensemble else joueurs.size() + i})
 	var taille: int = maxi(reglages["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
 	var o := {"taille": Carte.TAILLES[Carte.TAILLES.keys()[taille]], "age": reglages["age"], "relief": Menu.CARTES[reglages["relief"]]}
 	var etat := Simulation.nouvelle(randi() % 1000000, camps, o).sauver()

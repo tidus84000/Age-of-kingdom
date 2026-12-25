@@ -628,5 +628,113 @@
    "militaire.pv": 10,
    "militaire.attaque": 10
   }
+ },
+ "fission": {
+  "batiment": "centrale",
+  "age": 7,
+  "nom": "Fission maîtrisée",
+  "texte": "Centrales : +80 % d'énergie",
+  "icone": "i_energie",
+  "cout": {
+   "metal": 300,
+   "or": 200
+  },
+  "temps": 500,
+  "effets": {
+   "centrale": 80
+  }
+ },
+ "ogives": {
+  "batiment": "silo",
+  "age": 7,
+  "nom": "Ogives multiples",
+  "texte": "Missiles : +25 % de dégâts",
+  "icone": "i_armee",
+  "cout": {
+   "metal": 350,
+   "energie": 250
+  },
+  "temps": 600,
+  "effets": {
+   "missile": 25
+  }
+ },
+ "radar": {
+  "batiment": "silo",
+  "age": 7,
+  "nom": "Radar longue portée",
+  "texte": "Tours : +15 % de portée, +2 de vision",
+  "icone": "i_cadre",
+  "cout": {
+   "metal": 250,
+   "energie": 120
+  },
+  "temps": 450,
+  "effets": {
+   "tour.portee": 15,
+   "tour.vision": 2
+  }
+ },
+ "parefeu": {
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Pare-feu",
+  "texte": "Tes bâtiments ne peuvent plus être piratés",
+  "icone": "i_valider",
+  "cout": {
+   "or": 250,
+   "energie": 200
+  },
+  "temps": 450,
+  "effets": {
+   "parefeu": 1
+  }
+ },
+ "essaim": {
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Intelligence en essaim",
+  "texte": "Drones : +25 % d'attaque et de vie",
+  "icone": "i_groupe",
+  "cout": {
+   "metal": 250,
+   "energie": 200
+  },
+  "temps": 500,
+  "effets": {
+   "drone.attaque": 25,
+   "drone.pv": 25
+  }
+ },
+ "tactique": {
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Tactique assistée",
+  "texte": "Guerriers formés 20 % plus vite",
+  "icone": "i_armee",
+  "cout": {
+   "or": 300,
+   "energie": 250
+  },
+  "temps": 550,
+  "effets": {
+   "militaire.temps": -20
+  }
+ },
+ "imprimante": {
+  "batiment": "serveur",
+  "age": 9,
+  "nom": "Impression 3D",
+  "texte": "Bâtiments : −15 % de coût, construits plus vite",
+  "icone": "i_batir",
+  "cout": {
+   "metal": 350,
+   "or": 300
+  },
+  "temps": 550,
+  "effets": {
+   "batiment.cout": -15,
+   "construction": 25
+  }
  }
 }

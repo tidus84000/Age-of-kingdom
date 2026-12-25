@@ -52,6 +52,8 @@ var _sous := Node2D.new()
 var _sur := Node2D.new()
 var _fumees := Node2D.new()
 var _feux: Node2D
+var _souffles: Array = []  # explosions de missiles
+var _eclairs: Array = []  # tirs des dômes
 var _brulants: Array = []  # [position, taille, gravité]
 
 static func fiches() -> Dictionary:
@@ -440,6 +442,9 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"eglise", "universite": return "%s_%d" % [type, 3 if age < 5 else (5 if age < 8 else 8)]
 		"aerodrome": return "aerodrome_%d" % (4 if age < 6 else (6 if age < 9 else 9))
 		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
+		"centrale", "silo": return "%s_%d" % [type, 7 if age < 9 else 9]
+		"serveur", "dome", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
+		"helico": return "helico_%d" % clampi(age, 7, 9)
 		"chateau": return "chateau_%d" % maxi(age, 2)
 		"mur", "porte": return "%s_x_%d" % [type, age]
 		"soin": return "soin_%d" % (3 if age < 5 else (5 if age < 8 else 8))
@@ -737,6 +742,19 @@ func evenement(ev: Dictionary) -> void:
 					_projectiles.append({"a": vers_ecran(ev["x"], ev["y"]) + Vector2(0, -26), "b": ou, "t": 0.0, "g": "eclair", "v": 5.0})
 				else:
 					eclats(ou, 5, Color("ffb35a"))
+		"souffle":
+			var ou := vers_ecran(ev["x"], ev["y"])
+			_souffles.append({"p": ou, "t": 0.0, "r": vers_ecran(ev["r"], 0).x - vers_ecran(0, 0).x})
+			if ecran.grow(200).has_point(ou):
+				for k in 4:
+					eclats(ou + Vector2(randf_range(-60, 60), randf_range(-30, 30)), 14, [Color("ffb04a"), Color("6b5a44"), Color("fff0c0"), Color("d8602c")][k])
+				Son.frapper("choc_explosion", 5.0, _cote(ou), 0)
+				Son.jouer("ecroulement", 2, 0)
+				Son.vibrer(300)
+		"intercepte":
+			_eclairs.append({"a": vers_ecran(ev["x0"], ev["y0"]) + Vector2(0, -60), "b": vers_ecran(ev["x"], ev["y"]) + Vector2(0, -330), "t": 0.0})
+			if ecran.has_point(vers_ecran(ev["x"], ev["y"])):
+				Son.frapper("choc_explosion", -2.0, 0.0, 0)
 		"recolte_ok":
 			if ev["j"] == moi:
 				_confirmations.append({"u": ev["u"], "g": ev["g"], "t": 0.0})
@@ -825,6 +843,12 @@ func _avancer_effets(dt: float) -> void:
 				_choc(p.get("choc", ""), p["b"], -13)
 				eclats(p["b"], 2, {"laser": Color("7fe6ff"), "priere": Color("ffd97a")}.get(p["g"], Color("cbbd9f")))
 	_projectiles = _projectiles.filter(func(p): return p["t"] < 1.0)
+	for x in _souffles:
+		x["t"] += dt / 3.0
+	for x in _eclairs:
+		x["t"] += dt / 1.6
+	_souffles = _souffles.filter(func(x): return x["t"] < 1.0)
+	_eclairs = _eclairs.filter(func(x): return x["t"] < 1.0)
 	for p in _particules:
 		p["t"] -= dt
 		p["v"].y += 260 * dt
@@ -866,7 +890,7 @@ func _dessiner_mer() -> void:
 		for u in liste:
 			if u.type in Simulation.AVIATION and est_visible(u):
 				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
-				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type == "bombardier" else 22.0, Color(0, 0, 0, 0.28))
+				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type == "bombardier" else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
 				_sous.draw_set_transform(Vector2.ZERO)
 	if sim.mers.is_empty():
 		return
@@ -960,6 +984,7 @@ func _dessiner_dessous() -> void:
 	for i in trace.size():
 		losange(_sous, trace[i].x, trace[i].y, 1, Color(Style.VERT if i < trace_ok else Style.ROUGE, 0.45), true)
 	_dessiner_mer()
+	_dessiner_cibles()
 	var lieu: Vector2i = sim.mission.get("lieu", Vector2i(-1, -1))
 	if lieu.x >= 0:
 		var c := vers_ecran(lieu.x * 1000 + 500, lieu.y * 1000 + 500)
@@ -969,6 +994,78 @@ func _dessiner_dessous() -> void:
 	if not fantome.is_empty():
 		var ok: bool = fantome["ok"]
 		losange(_sous, fantome["x"], fantome["y"], fantome["taille"], Color(Style.VERT if ok else Style.ROUGE, 0.45), true)
+
+func _dessiner_cibles() -> void:
+	## Là où va tomber un missile : tout le monde le voit.
+	for m in sim.missiles:
+		var c := vers_ecran(m[1], m[2])
+		var reste := clampf(float(m[3] - sim.tour) / Simulation.VOL_MISSILE, 0, 1)
+		var r := vers_ecran(Simulation.SOUFFLE, 0).x - vers_ecran(0, 0).x
+		_sous.draw_set_transform(c, 0, Vector2(1, 0.5))
+		_sous.draw_circle(Vector2.ZERO, r, Color(1, 0.25, 0.15, 0.10 + 0.12 * absf(sin(temps * (4.0 + 8.0 * (1.0 - reste))))))
+		_sous.draw_arc(Vector2.ZERO, r, 0, TAU, 48, Color(1, 0.35, 0.2, 0.9), 5, true)
+		_sous.draw_arc(Vector2.ZERO, r * reste, 0, TAU, 48, Color(1, 0.8, 0.4, 0.8), 4, true)
+		_sous.draw_set_transform(Vector2.ZERO)
+
+func _fuser(p: Vector2, d: Vector2, k := 1.0) -> void:
+	## Un missile en vol, et sa traînée.
+	var l := d.orthogonal()
+	for i in 9:
+		_sur.draw_circle(p - d * (26 + 15 * i) * k + l * sin(temps * 20.0 + i) * i * 0.6, (7 + 1.8 * i) * k, Color(0.9, 0.9, 0.92, 0.5 * (1.0 - i / 9.0)))
+	_sur.draw_circle(p - d * 27 * k, 9 * k, Color(1, 0.7, 0.25, 0.9))
+	_sur.draw_colored_polygon(PackedVector2Array([p + (d * 26 + l * 5) * k, p + (l * 7 - d * 22) * k, p + (-l * 7 - d * 22) * k, p + (d * 26 - l * 5) * k]), Color("eceff1"))
+	_sur.draw_colored_polygon(PackedVector2Array([p + d * 42 * k, p + (d * 26 + l * 5) * k, p + (d * 26 - l * 5) * k]), Color("c8402c"))
+	for s in [-1.0, 1.0]:
+		_sur.draw_colored_polygon(PackedVector2Array([p + (l * 7 * s - d * 8) * k, p + (l * 15 * s - d * 24) * k, p + (l * 6 * s - d * 22) * k]), Color("c8402c"))
+
+func _dessiner_frappes() -> void:
+	for m in sim.missiles:
+		var t: float = 1.0 - (m[3] - sim.tour) / float(Simulation.VOL_MISSILE)
+		if t < 0.22:  # montée depuis le silo
+			_fuser(vers_ecran(m[4], m[5]) + Vector2(0, -60 - 26000.0 * t * t), Vector2.UP)
+		elif t > 0.8:  # chute sur la cible
+			var k: float = (1.0 - t) / 0.2
+			_fuser(vers_ecran(m[1], m[2]) + Vector2(-260, -1100) * k, Vector2(260, 1100).normalized(), 1.25)
+	for x in _eclairs:
+		var a: float = 1.0 - x["t"]
+		_sur.draw_line(x["a"], x["b"], Color(0.35, 0.85, 1, 0.45 * a), 16)
+		_sur.draw_line(x["a"], x["b"], Color(0.9, 1, 1, a), 4)
+		_sur.draw_circle(x["b"], 30 + 90 * x["t"], Color(1, 0.75, 0.35, 0.5 * a))
+		_sur.draw_circle(x["b"], 16 + 40 * x["t"], Color(1, 0.97, 0.85, 0.8 * a))
+	var fumee := Style.image("fumee")
+	for x in _souffles:
+		var t: float = x["t"]
+		var r: float = x["r"]
+		_ellipse(_sur, x["p"], r * minf(1.0, t * 3.2), Color(1, 0.85, 0.55, maxf(0, 0.9 - t * 2.4)), 16.0 * (1.0 - t))
+		_sur.draw_set_transform(x["p"], 0, Vector2(1, 0.5))
+		_sur.draw_circle(Vector2.ZERO, r * 0.75 * minf(1.0, t * 5.0), Color(1, 0.45, 0.12, 0.5 * maxf(0, 1.0 - t * 1.8)))
+		_sur.draw_set_transform(Vector2.ZERO)
+		for i in 46:  # socle, colonne puis chapeau de fumée
+			var h := (i - 14) / 32.0
+			var ouvre := 1.0 - pow(1.0 - minf(1.0, t * 1.7), 3.0)
+			var q: Vector2 = x["p"] + Vector2(cos(i * 0.9) * r * 0.55, sin(i * 0.9) * r * 0.25 - 14) * ouvre
+			if i >= 14:
+				var large := 26.0 if h < 0.55 else 120.0 * ouvre
+				q = x["p"] + Vector2(sin(i * 2.4) * large, -(20.0 + 330.0 * h) * ouvre)
+			var g := 1.0 - 0.6 * minf(1.0, t * 1.6) - 0.03 * (i % 4)
+			var tr: float = (74.0 + 9.0 * (i % 5)) * (0.55 + 0.6 * ouvre)
+			_sur.draw_texture_rect_region(fumee, Rect2(q - Vector2(tr, tr), Vector2(tr, tr) * 2), Rect2((i % 4) * 96, 0, 96, 96), Color(g, g * (0.55 + 0.4 * minf(1.0, t * 2.0)), g * (0.25 + 0.65 * minf(1.0, t * 2.0)), minf(1.0, (1.0 - t) * 2.0)))
+		if t < 0.12:
+			_sur.draw_circle(x["p"] + Vector2(0, -20), r * (0.4 + 4.0 * t), Color(1, 0.98, 0.88, 0.95 * (1.0 - t / 0.12)))
+	# Bâtiments piratés : étincelles bleues
+	for l in sim.batiments:
+		for b in l:
+			if b.panne > sim.tour and est_visible(b):
+				var c := vers_ecran(b.x, b.y) + Vector2(0, -26.0 * b.taille)
+				for i in 5:
+					var g := RandomNumberGenerator.new()
+					g.seed = b.id * 31 + i * 7 + int(temps * 9.0)
+					var p := c + Vector2(g.randf_range(-34, 34) * b.taille, g.randf_range(-22, 30) * b.taille)
+					var pts := PackedVector2Array([p])
+					for k in 4:
+						pts.append(pts[-1] + Vector2(g.randf_range(-16, 16), g.randf_range(-14, 14)))
+					_sur.draw_polyline(pts, Color(0.3, 0.8, 1, 0.45), 7, true)
+					_sur.draw_polyline(pts, Color(0.88, 1, 1, 0.95), 2, true)
 
 func _dessiner_consignes() -> void:
 	## Ce que font les troupes choisies : trajet de ronde, zone gardée, protégé.
@@ -1069,6 +1166,7 @@ func _dessiner_dessus() -> void:
 		var c := Color(0.55, 0.95, 0.5, 1.0 - s["t"])
 		_sur.draw_line(q - Vector2(5, 0), q + Vector2(5, 0), c, 3.2)
 		_sur.draw_line(q - Vector2(0, 5), q + Vector2(0, 5), c, 3.2)
+	_dessiner_frappes()
 	for p in _particules:
 		_sur.draw_circle(p["p"], p["r"], Color(p["c"], minf(1, p["t"] * 3)))
 	if not fantome.is_empty():

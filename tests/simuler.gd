@@ -3,6 +3,7 @@ extends SceneTree
 ##   godot --headless -s tests/simuler.gd              -> vérifications
 ##   godot --headless -s tests/simuler.gd -- duels 6   -> équilibrage des civilisations
 ##   godot --headless -s tests/simuler.gd -- niveaux 6 -> progression des bots
+##   godot --headless -s tests/simuler.gd -- styles 8  -> équilibrage des caractères
 ##   godot --headless -s tests/simuler.gd -- campagne 4 1 -> un bot de ce niveau joue les missions (difficulté 0 à 2)
 ##   godot --headless -s tests/simuler.gd -- voir 1 104 3 3 3 3 3 3 -> suivre une partie (graine, carte, niveaux)
 
@@ -17,6 +18,10 @@ func _init() -> void:
 		_duels(int(a[1]))
 	elif a[0] == "niveaux":
 		_niveaux(int(a[1]))
+	elif a[0] == "styles":
+		_styles(int(a[1]))
+	elif a[0] == "tardif":
+		ok = _tardif()
 	elif a[0] == "consignes":
 		ok = _consignes()
 	elif a[0] == "faune":
@@ -433,7 +438,7 @@ func _verifier() -> bool:
 	for i in 5000:
 		s.avancer()
 	ok = _dire("victoire spatiale", s.gagnant == 0) and ok
-	return ok
+	return _tardif() and ok
 
 func _dire(nom: String, ok: bool) -> bool:
 	print("OK     " if ok else "ÉCHEC  ", nom)
@@ -473,6 +478,123 @@ func _niveaux(n: int) -> void:
 			elif niv[s.gagnant] == a + 1:
 				v += 1
 		print("niveau %d bat niveau %d : %d/%d (nuls %d), %d min en moyenne" % [a + 1, a, v, n, nuls, t / n / 600])
+
+func _styles(n: int) -> void:
+	## Chaque caractère contre l'équilibré, puis entre eux.
+	var noms: Array = Bot.STYLES.keys()
+	var v := {}
+	var m := {}
+	for i in noms.size():
+		for k in range(i + 1, noms.size()):
+			var ici := [0, 0, 0]
+			var t := 0
+			for g in n:
+				var p: Array = [noms[i], noms[k]] if g % 2 == 0 else [noms[k], noms[i]]
+				var c := camps(["europe", "europe"], [3 + g / 2 % 3, 3 + g / 2 % 3])
+				for x in 2:
+					c[x]["style"] = p[x]
+					m[p[x]] = m.get(p[x], 0) + 1
+				var s := Simulation.nouvelle(900 + g * 13 + i, c)
+				while s.gagnant == -2 and s.tour < LIMITE:
+					s.avancer()
+					s.evenements.clear()
+				t += s.tour
+				if s.gagnant >= 0:
+					v[p[s.gagnant]] = v.get(p[s.gagnant], 0) + 1
+					ici[0 if p[s.gagnant] == noms[i] else 1] += 1
+				else:
+					ici[2] += 1
+			print("%-10s %d - %d %-10s (nuls %d) %d min" % [noms[i], ici[0], ici[1], noms[k], ici[2], t / n / 600])
+	for x in noms:
+		print("%-10s %d %%" % [x, 100 * v.get(x, 0) / m[x]])
+
+func _tardif() -> bool:
+	## Âges atomique et numérique : missile, dôme, piratage, centrale, robots.
+	var ok := true
+	var s := Simulation.nouvelle(77, camps(["inde", "japon"], [0, 0]), {"taille": 64, "age": 8})
+	for l in s.joueurs:
+		l["stock"] = [5000, 5000, 5000, 5000, 5000, 5000]
+	var d: Array = s.departs
+	for x in [[0, "silo"], [0, "serveur"], [0, "centrale"], [1, "tour"], [1, "centrale"]]:
+		Mission._poser(s, x[0], x[1], d[x[0]] + Vector2i(1, 1), 5)
+	var bat := func(j: int, t: String) -> Entite: return s.batiments[j].filter(func(b): return b.type == t)[0]
+	var tirer := func(t: String, v: Entite) -> void:
+		s.commander({"j": 0, "t": "tirer", "batiment": bat.call(0, t).id, "x": v.x, "y": v.y, "cible": v.id})
+	var passer := func(n: int) -> void:
+		for i in n:
+			s.avancer()
+	var e0: int = s.joueurs[0]["stock"][5]
+	passer.call(100)
+	ok = _dire("centrale : %d d'énergie en 10 s" % (s.joueurs[0]["stock"][5] - e0), s.joueurs[0]["stock"][5] - e0 >= 25) and ok
+	var foyer: Entite = bat.call(1, "foyer")
+	var tour_: Entite = bat.call(1, "tour")
+	tirer.call("serveur", tour_)
+	passer.call(2)
+	var u := s._creer_unite("monte", 0, s.case_libre_autour(tour_, Vector2i(32, 32)))
+	u.pv_max *= 50
+	u.pv = u.pv_max
+	var coups := func(n: int) -> int:
+		s.evenements.clear()
+		passer.call(n)
+		return s.evenements.filter(func(ev): return ev.get("de", 0) == tour_.id).size()
+	var muets: int = coups.call(100)
+	tour_.panne = s.tour
+	var bavards: int = coups.call(60)
+	ok = _dire("piratage : %d tir pendant la panne, %d après" % [muets, bavards], muets == 0 and bavards > 2) and ok
+	u.pv = 0
+	s._morts = true
+	var pv := 0
+	tirer.call("silo", foyer)
+	passer.call(50)
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	ok = _dire("missile en vol, gardé par la sauvegarde", s.missiles.size() == 1 and copie.missiles.size() == 1 and copie.empreinte() == s.empreinte()) and ok
+	passer.call(60)
+	ok = _dire("impact : foyer à %d %%, encore debout" % (100 * foyer.pv / foyer.pv_max), foyer.pv > 0 and foyer.pv < foyer.pv_max * 80 / 100) and ok
+	Mission._poser(s, 1, "dome", d[1] + Vector2i(1, 1), 4)
+	bat.call(0, "silo").recharge = 0
+	pv = foyer.pv
+	tirer.call("silo", foyer)
+	passer.call(110)
+	ok = _dire("dôme : missile intercepté", foyer.pv == pv and bat.call(1, "dome").recharge > 0) and ok
+	bat.call(0, "silo").recharge = 0
+	tirer.call("silo", foyer)
+	passer.call(110)
+	ok = _dire("dôme déchargé : le suivant passe", foyer.pv < pv) and ok
+	s.joueurs[1]["techs"].append("parefeu")
+	s._recalculer(1)
+	bat.call(0, "serveur").recharge = 0
+	tour_.panne = 0
+	tirer.call("serveur", tour_)
+	passer.call(2)
+	ok = _dire("pare-feu : piratage repoussé", tour_.panne == 0) and ok
+	var c1: Entite = bat.call(1, "centrale")
+	var temoin := s._creer_unite("melee", 1, s.case_libre_autour(c1, Vector2i(32, 32)))
+	pv = temoin.pv
+	c1.pv = 0
+	s._morts = true
+	passer.call(2)
+	ok = _dire("la centrale détruite explose", temoin.pv < pv) and ok
+	var mien: Entite = bat.call(0, "foyer")
+	mien.pv = mien.pv_max / 2
+	s._creer_unite("robot", 0, s.case_libre_autour(mien, Vector2i(32, 32)))
+	passer.call(200)
+	ok = _dire("robot : foyer remonté à %d %%" % (100 * mien.pv / mien.pv_max), mien.pv > mien.pv_max * 60 / 100) and ok
+	# Les bots s'en servent
+	var n := {}
+	var fins := []
+	for g in 3:
+		var b := Simulation.nouvelle(12 + g, camps(["inde", "chine"], [4, 4]), {"taille": 64, "age": 7})
+		while b.gagnant == -2 and b.tour < 18000:
+			b.avancer()
+			for ev in b.evenements:
+				if ev["t"] in ["missile", "pirate", "parefeu", "intercepte"]:
+					n[ev["t"]] = n.get(ev["t"], 0) + 1
+			b.evenements.clear()
+		fins.append(b.tour / 600)
+		for j in 2:
+			for q in ["centrale", "silo", "serveur", "dome", "helico", "drone", "robot"]:
+				n[q] = n.get(q, 0) + b.nombre(j, q)
+	return _dire("les bots tirent et piratent : %s, fins à %s min" % [n, fins], n.get("missile", 0) > 0) and ok
 
 func _voir(a: Array) -> void:
 	var niv := a.slice(3).map(func(x): return int(x))

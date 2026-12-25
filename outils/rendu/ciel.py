@@ -85,9 +85,53 @@ def bombardier(a, r, i):
         if i == 6: feu(r, (0, 0, .1), np.array((0, 0, -1)), "#7fe6ff", 2.5)
 
 
+def helico(a, r, i):
+    e = equipe(.66, .5); k = mat({7: "#5b664c", 8: "#343c44", 9: "#e4e8ec"}[a], .5, .1, 7, .06, .35, motif="panneau" if a == 9 else None); lu = mat("#46d6ff", lueur=8); v = mat("#1d3040", .1, 0, 3, 0, .55); z = .26
+    if a < 9:
+        boule(.12, 0, z, .17, k, 1.75, .85, .95, 3, parent=r); boule(.33, 0, z + .06, .115, v, 1.3, .85, .8, 3, parent=r); boule(.18, 0, z + .13, .1, v, 1.3, .8, .8, 3, parent=r)
+        cylindre((-.1, 0, z + .05), (-.75, 0, z + .1), .07, k, .03, 14, r); derive(r, -.72, z + .06, .24, .16, e); aile(r, -.62, .16, .1, z + .08, k)
+        boite(0, 0, z + .13, .34, .16, .1, k, .03, 0, r); cylindre((.02, 0, z + .2), (.02, 0, z + .34), .022, acier(), n=8, parent=r); boule(.02, 0, z + .34, .04, acier(), parent=r)
+        for q in range(4): boite(.02 + .3 * math.cos(q * math.pi / 2 + .4 + i), .3 * math.sin(q * math.pi / 2 + .4 + i), z + .352, .6, .05, .012, mat("#3a4249", .5), 0, q * math.pi / 2 + .4 + i, r)
+        cylindre((-.74, .04, z + .16), (-.74, .05, z + .16), .12, mat("#c9d2d8", .3, 0, 3, 0, 0, .1), n=24, parent=r); aile(r, .06, .36, .16, z - .03, k, .02, .03, .8)
+        for s in (-1, 1):
+            cylindre((-.06, s * .3, z - .09), (.2, s * .3, z - .09), .05, mat("#23282d", .5), n=12, parent=r); boite(.02, s * .17, z - .02, .2, .01, .1, e, 0, 0, r)
+            if a == 7: cylindre((-.15, s * .13, .02), (.34, s * .13, .02), .014, acier("#4b5156"), n=6, parent=r); [cylindre((x, s * .13, .02), (x, s * .08, z - .1), .01, acier("#4b5156"), n=6, parent=r) for x in (-.05, .22)]
+            else: boite(-.35, s * .06, z + .06, .5, .008, .012, lu, 0, 0, r)
+        gs = [(.24, s * .3, z - .09) for s in (-1, 1)]
+    else:
+        boule(.08, 0, z + .02, .19, k, 2.0, 1.0, .75, 3, parent=r); boule(.3, 0, z + .1, .12, v, 1.4, .9, .7, 3, parent=r); derive(r, -.32, z + .08, .22, .22, e); boite(0, 0, z + .16, .3, .14, .03, e, .005, 0, r)
+        for x in (-.28, .3):
+            for s in (-1, 1): boite(x, s * .24, z, .1, .2, .05, k, .02, 0, r); o = tour_de([(.15, 0), (.18, .03), (.18, .09), (.15, .11), (.13, .06)], k, x, s * .38, z - .04, 26, parent=r); cylindre((x, s * .38, z - .02), (x, s * .38, z), .13, lu, n=24, parent=r)
+        gs = [(.4, s * .1, z - .06) for s in (-1, 1)]
+    if i == 6: [feu(r, g, np.array((1, 0, 0)), "#7fe6ff" if a == 9 else "#ffc14a", 1.2) for g in gs]
+
+
+def drone(a, r, i):
+    """Un essaim de trois petits quadricoptères."""
+    b = mat("#3d464e" if a == 8 else "#e4e8ec", .4, .06, 5, .04, .4); lu = mat("#ff5a4a", lueur=9); e = equipe(.75, .4)
+    for x, y, z in ((.2, 0, .3), (-.15, .24, .2), (-.18, -.24, .38)):
+        q = vide(x, y, z, r); boule(0, 0, 0, .065, b, 1.5, 1.1, .6, 2, parent=q); boite(0, 0, .03, .1, .07, .015, e, .003, 0, q); boule(.085, 0, -.01, .022, lu, parent=q)
+        for u in (-1, 1):
+            for v in (-1, 1): cylindre((0, 0, 0), (u * .11, v * .11, .02), .01, b, n=6, parent=q); cylindre((u * .11, v * .11, .03), (u * .11, v * .11, .034), .056, mat("#7e8a93", .4), n=18, parent=q)
+        if i == 6: feu(q, (.1, 0, -.02), np.array((1, 0, 0)), "#7fe6ff" if a == 9 else "#ff8a5a", .6)
+
+
+def robot(a, r, i):
+    """Réparateur à chenilles, deux bras et un œil unique."""
+    j = mat("#e0a92e" if a == 8 else "#e8ecef", .45, .12, 7, .08, .3); g = mat("#3a4148", .5, .1, 8, .1, .5); lu = mat("#46d6ff", lueur=9); e = equipe(.72, .5); d = .012 * (i % 2)
+    for s in (-1, 1): boite(0, s * .13, 0, .36, .09, .14, g, .04, 0, r); [cylindre((x, s * .13 - .048, .07), (x, s * .13 + .048, .07), .045, acier(), n=12, parent=r) for x in (-.11, 0, .11)]
+    boite(0, 0, .13, .26, .2, .06, g, .015, 0, r); boite(-.01, 0, .19 + d, .24, .24, .2, j, .04, 0, r); boite(-.01, 0, .26 + d, .247, .247, .05, e, .01, 0, r); cylindre((0, 0, .39 + d), (0, 0, .45 + d), .025, g, n=8, parent=r)
+    boite(.02, 0, .44 + d, .16, .2, .11, j, .035, 0, r); cylindre((.09, 0, .495 + d), (.115, 0, .495 + d), .038, lu, n=16, parent=r); cylindre((-.03, .06, .54 + d), (-.05, .08, .66 + d), .007, g, n=5, parent=r); boule(-.05, .08, .67 + d, .018, mat("#ff4030", lueur=8), parent=r)
+    p = {5: .1, 6: .16}.get(i, 0)
+    for s in (-1, 1):
+        u, w = (.06, s * .16, .33 + d), (.2 + p * .4, s * .19, .25 + p * (1 if s > 0 else .3) + d); cylindre((0, s * .13, .33 + d), u, .03, g, n=8, parent=r); cylindre(u, w, .022, g, n=8, parent=r); boule(*w, .032, j, parent=r); cylindre(w, (w[0] + .09, w[1] - s * .05, w[2] - .01), .014, acier(), n=6, parent=r)
+        if i == 6 and s > 0: boule(w[0] + .11, w[1] - .06, w[2], .03, mat("#bff3ff", lueur=18), parent=r)
+
+
 if __name__ == "__main__":
-    P = {"ballon": ((4, 6, 8), (150, 150, 74, 112)), "chasseur": ((6, 7, 9), (160, 126, 80, 82)), "bombardier": ((5, 6, 8, 9), (230, 170, 114, 116))}
+    P = {"ballon": ((4, 6, 8), (150, 150, 74, 112)), "chasseur": ((6, 7, 9), (160, 126, 80, 82)), "bombardier": ((5, 6, 8, 9), (230, 170, 114, 116)),
+         "helico": ((7, 8, 9), (190, 140, 96, 92)), "drone": ((8, 9), (110, 92, 55, 66)), "robot": ((8, 9), (92, 84, 44, 62))}
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         ages, c = P[g]
         for a in ([int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else ages):
-            planche(f"{g}_{a}", lambda r, i, a=a: globals()[g](a, r, i), *c, images=(5, 6), ombre=False)
+            planche(f"{g}_{a}", lambda r, i, a=a: globals()[g](a, r, i), *c, images=range(7) if g == "robot" else (5, 6), ombre=g == "robot")

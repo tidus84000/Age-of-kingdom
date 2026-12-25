@@ -6,12 +6,13 @@ extends RefCounted
 const RENFORT := [70, 95, 130]  # taille des vagues ennemies selon la difficulté, en %
 const PLUS_TARD := 1 << 30  # vague qui attend qu'un objectif soit rempli
 const DIDACTICIEL := -1
+const AVANCE := -2  # chapitre avancé du didacticiel
 const PAS := 10  # tours entre deux vérifications
 # Ordre des dix missions d'avant la 0.9, pour relire les anciennes sauvegardes
 const ANCIENNES := ["premier_feu", "nuit_cendre", "route_or", "siege", "carte_perdue", "vapeur", "ligne", "atome", "silence", "etoiles"]
 
 static func donnees(id: int) -> Dictionary:
-	return Donnees.campagne["didacticiel"] if id == DIDACTICIEL else Donnees.campagne["missions"][id]
+	return Donnees.campagne["didacticiel" if id == DIDACTICIEL else "avance"] if id < 0 else Donnees.campagne["missions"][id]
 
 static func rang(cle: String) -> int:
 	var l: Array = Donnees.campagne["missions"]
@@ -23,7 +24,7 @@ static func rang(cle: String) -> int:
 static func moderniser(e: Dictionary) -> void:
 	if not e.is_empty() and not e.has("cle"):
 		e["cle"] = ANCIENNES[e["id"]]
-	if not e.is_empty() and e["cle"] != "didacticiel":
+	if not e.is_empty() and e["id"] >= 0:
 		e["id"] = rang(e["cle"])
 
 static func fiche(s: Simulation) -> Dictionary:
@@ -212,7 +213,7 @@ static func _tenir(s: Simulation, m: Dictionary) -> void:
 
 static func _eliminer(s: Simulation) -> void:
 	## Un bot sans foyer est vaincu ; les autres camps le sont quand il ne leur reste rien.
-	if s.mission["id"] == DIDACTICIEL:
+	if s.mission["id"] < 0:
 		return
 	for j in range(1, s.joueurs.size()):
 		if s.joueurs[j]["elimine"]:

@@ -12,7 +12,7 @@ static var campagne: Dictionary = _lire("campagne")
 static var technologies: Dictionary = _lire("technologies")
 static var planetes: Array = _lire("planetes")["planetes"]
 
-const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange"]
+const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu"]
 
 static func _lire(nom: String) -> Dictionary:
 	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)

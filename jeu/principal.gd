@@ -46,8 +46,8 @@ func nouvelle(camps: Array, options: Dictionary) -> void:
 	_partie(Simulation.nouvelle(randi() % 1000000, camps, options), {})
 
 func mission(id: int) -> void:
-	if id == Mission.DIDACTICIEL:
-		didacticiel(0)
+	if id < 0:
+		didacticiel(0 if id == Mission.DIDACTICIEL else Didacticiel.AVANCE)
 		return
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
