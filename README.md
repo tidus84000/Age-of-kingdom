@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.8.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.9.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -63,7 +63,9 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. Un bot remplace celui qui s'en va.
 
-**Campagne :** trois étoiles par mission (gagner, objectif bonus, temps).
+**Didacticiel :** 27 leçons en cinq chapitres, avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
+
+**Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).
 
 ## Contribuer
 
@@ -89,7 +91,7 @@ On s'appuie sur la géographie, l'histoire et les techniques, avec une touche de
 
 ### Ajouter une mission
 
-Tout est dans `data/campagne.json` : camps de départ, `objectifs` (`nombre`, `stock`, `tuer`, `survivre`, `detruire`, `vaincre`, `atteindre`, `allie`, `fusee`), `vagues` d'assaut et `textes`. Le moteur est `sim/mission.gd`.
+Tout est dans `data/campagne.json` : camps de départ, `objectifs` (`nombre`, `stock`, `tuer`, `survivre`, `detruire`, `vaincre`, `atteindre`, `allie`, `fusee`, `convertir`, `tech`, `tenir`), `vagues` d'assaut et `textes`. Le moteur est `sim/mission.gd`.
 
 ### Ajouter une amélioration ou un monde
 

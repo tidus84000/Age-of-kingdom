@@ -39,14 +39,21 @@ func menu() -> void:
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	m.mission.connect(mission)
+	m.didacticiel_choisi.connect(didacticiel)
 	_changer(m)
 
 func nouvelle(camps: Array, options: Dictionary) -> void:
 	_partie(Simulation.nouvelle(randi() % 1000000, camps, options), {})
 
 func mission(id: int) -> void:
+	if id == Mission.DIDACTICIEL:
+		didacticiel(0)
+		return
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
+
+func didacticiel(chapitre: int) -> void:
+	_partie(Didacticiel.partie_neuve(chapitre, Campagne.civ), {})
 
 func galaxie(g: Galaxie) -> Galactique:
 	reseau.fermer()

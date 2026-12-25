@@ -31,6 +31,8 @@ var _attente := HBoxContainer.new()
 var _contenu := HBoxContainer.new()
 var _flottant: PanelContainer  # priorités, évolution ou marché
 var _objectif: Label
+var mini: Minicarte
+var didacticiel: Didacticiel
 var _compte: Label
 var _messages := VBoxContainer.new()
 var _modale: Control
@@ -165,7 +167,7 @@ func _ready() -> void:
 	_messages.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_messages)
 
-	var mini := Minicarte.new()
+	mini = Minicarte.new()
 	mini.partie = partie
 	mini.hud = self
 	add_child(mini)
@@ -195,6 +197,13 @@ func _ready() -> void:
 	_contenu.add_theme_constant_override("separation", 8)
 	_bas.add_child(_contenu)
 	rafraichir()
+	if partie.sim.mission.get("cle", "") == "didacticiel":
+		didacticiel = Didacticiel.new()
+		didacticiel.hud = self
+		didacticiel.partie = partie
+		add_child(didacticiel)
+		_messages.offset_left += 220  # à côté du panneau des leçons
+		_messages.offset_right += 220
 
 func _ombre(l: Label) -> void:
 	l.add_theme_color_override("font_outline_color", Style.FOND)
@@ -401,7 +410,7 @@ func _maj_age() -> void:
 			c.hide()
 			c.queue_free()
 		if fini:
-			_age_detail.add_child(Style.etiquette("Détruis les foyers ennemis" if s.planete != "" else "Construis la fusée !" if a == 9 else "Dernier âge de la mission", 16, Style.OCRE))
+			_age_detail.add_child(Style.etiquette("Détruis les foyers ennemis" if s.planete != "" else "Construis la fusée !" if a == 9 and s.debloque(partie.moi, "fusee") else "Dernier âge de la mission", 16, Style.OCRE))
 		elif pret:
 			_age_detail.add_child(Style.etiquette("Touche pour évoluer !", 17, Style.OCRE))
 		else:
@@ -454,7 +463,7 @@ func _suivre_objectif() -> void:
 			faits[i] = true
 	while _etape < faits.size() - 1 and faits[_etape]:
 		_etape += 1
-	_objectif.visible = _flottant == null
+	_objectif.visible = _flottant == null and didacticiel == null
 	if not s.mission.is_empty():
 		var m := Mission.fiche(s)
 		var l := []
@@ -815,7 +824,7 @@ func _panneau_evoluer() -> void:
 	var e: Dictionary = s.joueurs[partie.moi]
 	if e["age"] >= s.age_max(partie.moi):
 		var w := _flotter(Donnees.ages[e["age"]]["nom"])
-		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !" if e["age"] == 9 and s.planete == "" else "C'est le dernier âge ici : détruis les foyers adverses." if s.planete != "" else "Cette mission se joue sans aller plus loin.", 20))
+		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !" if e["age"] == 9 and s.debloque(partie.moi, "fusee") else "C'est le dernier âge ici : détruis les foyers adverses." if s.planete != "" else "Cette mission se joue sans aller plus loin.", 20))
 		return
 	var a: Dictionary = Donnees.ages[e["age"] + 1]
 	var v := _flotter(a["nom"])
@@ -1364,9 +1373,13 @@ func _fin_mission(victoire: bool) -> void:
 			v.add_child(Style.etiquette(("★  " if x[1] else "☆  ") + x[0], 21, Style.CREME if x[1] else Style.GRIS))
 	else:
 		v.add_child(Style.etiquette(s.mission["perdu"], 23))
+	if victoire and m.has("fin"):
+		var f := Style.etiquette(m["fin"], 20, Style.CREME)
+		f.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		v.add_child(f)
 	if victoire and id + 1 < Donnees.campagne["missions"].size():
 		v.add_child(Style.bouton("Mission suivante", func(): partie.mission_suivante.emit(id + 1), Vector2(0, 76), true))
 	elif victoire:
-		v.add_child(Style.etiquette("La Flamme brûle parmi les étoiles. Merci d'avoir joué !", 21, Style.OCRE))
+		v.add_child(Style.etiquette("Fin de la campagne. Merci d'avoir joué !", 21, Style.OCRE))
 	v.add_child(Style.bouton("Rejouer la mission", func(): partie.rejouer_mission.emit(id), Vector2(0, 72), not victoire))
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit()))

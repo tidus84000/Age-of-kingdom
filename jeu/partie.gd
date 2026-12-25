@@ -7,6 +7,7 @@ signal mission_suivante(id: int)
 signal rejouer_mission(id: int)
 signal vers_espace
 signal remonter(victoire: bool)
+signal ordre_donne(c: Dictionary)
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
 const ZOOM_MIN := 0.42
@@ -72,6 +73,7 @@ func ordre(c: Dictionary) -> void:
 		return
 	c["j"] = moi
 	sim.commander(c)
+	ordre_donne.emit(c)
 
 func taille_ecran() -> Vector2:
 	return get_viewport().get_visible_rect().size

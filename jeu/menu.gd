@@ -5,6 +5,7 @@ extends Control
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
 signal mission(id: int)
+signal didacticiel_choisi(chapitre: int)
 signal galaxie(g: Galaxie)
 signal planete(id: String, civ: String)
 
@@ -98,6 +99,9 @@ func accueil() -> void:
 	tv.add_child(t)
 	tv.add_child(Style.etiquette("De la pierre aux étoiles", 25, Style.OCRE))
 	haut.add_child(tv)
+	var bd := Style.bouton("Didacticiel", didacticiel, Vector2(190, 66))
+	bd.size_flags_vertical = SIZE_SHRINK_BEGIN
+	haut.add_child(bd)
 	var br := Style.bouton("Réglages", reglages, Vector2(170, 66))
 	br.size_flags_vertical = SIZE_SHRINK_BEGIN
 	haut.add_child(br)
@@ -110,8 +114,10 @@ func accueil() -> void:
 	var civ := Color(Donnees.civilisations[choix["civ"]]["couleur"])
 	if suite:
 		h.add_child(_carte("Continuer la partie", "Reprendre là où tu t'es arrêté", Style.portrait("chateau", 150, civ, 3), func(): continuer.emit(), Vector2(380, 332), true))
+	elif not Campagne.forme:
+		h.add_child(_carte("Apprendre à jouer", "Ama te montre tout, pas à pas", Style.portrait("villageois", 150, civ, 0), func(): didacticiel_choisi.emit(0), Vector2(380, 332), true))
 	else:
-		h.add_child(_carte("Campagne", "Dix missions, un âge chacune", Style.portrait("chateau", 150, civ, 3), func(): campagne(Campagne.prochaine()), Vector2(380, 332), true))
+		h.add_child(_carte("Campagne", "Vingt missions en cinq actes", Style.portrait("chateau", 150, civ, 3), func(): campagne(Campagne.prochaine()), Vector2(380, 332), true))
 	var g := VBoxContainer.new()
 	g.size_flags_horizontal = SIZE_EXPAND_FILL
 	g.add_theme_constant_override("separation", 12)
@@ -119,9 +125,9 @@ func accueil() -> void:
 	var galactique: Globe = Globe.creer(30, Color("8f7be0"), 11, true, true, 0.0)
 	var solaire: Globe = Globe.creer(33, Color("d3603c"), 21, false, false, 0.2)
 	var cartes := []
-	if suite:
-		cartes.append(["Campagne", "%d mission%s sur 10" % [faites, "s" if faites > 1 else ""], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
-	if not suite:
+	if suite or not Campagne.forme:
+		cartes.append(["Campagne", "%d mission%s sur %d" % [faites, "s" if faites > 1 else "", Campagne.etoiles.size()], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
+	if not suite and Campagne.forme:
 		cartes.append(["Partie rapide", "Petite carte, un rival", Style.portrait("camp", 96, civ, 1), func(): _partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 1, "taille": 0, "relief": 4, "age": 0, "allie": 0})])
 	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
 	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
@@ -516,6 +522,36 @@ func salon() -> void:
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	a.add_child(go)
 
+func didacticiel() -> void:
+	## Cinq chapitres : tout d'un trait, ou seulement celui qu'on veut revoir.
+	var m := _nouvelle_page("Didacticiel")
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	m.add_child(v)
+	v.add_child(_texte("Didacticiel", 40, Style.OCRE))
+	v.get_child(0).add_theme_font_override("font", Style.titre)
+	v.add_child(_texte("Un repère doré te montre quoi toucher. Compte une dizaine de minutes en tout, ou choisis le chapitre qui t'intéresse.", 21, Style.CREME))
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 12)
+	h.size_flags_vertical = SIZE_EXPAND_FILL
+	v.add_child(h)
+	for i in Didacticiel.CHAPITRES.size():
+		var x: Array = Didacticiel.CHAPITRES[i]
+		var c := _carte("%d. %s" % [i + 1, x[0]], x[1], Style.icone(x[2], 96), func(): didacticiel_choisi.emit(i), Vector2(0, 0), true)
+		c.size_flags_horizontal = SIZE_EXPAND_FILL
+		h.add_child(c)
+	var a := HBoxContainer.new()
+	a.add_theme_constant_override("separation", 10)
+	v.add_child(a)
+	a.add_child(Style.bouton("Retour", accueil, Vector2(140, 72)))
+	if not Campagne.forme:
+		a.add_child(Style.bouton("Je sais déjà jouer", func():
+			Campagne.didacticiel_fini()
+			accueil(), Vector2(240, 72)))
+	var go := Style.bouton("Tout apprendre", func(): didacticiel_choisi.emit(0), Vector2(200, 72), true)
+	go.size_flags_horizontal = SIZE_EXPAND_FILL
+	a.add_child(go)
+
 func campagne(choisie: int) -> void:
 	var m := _nouvelle_page("Campagne")
 	var missions: Array = Donnees.campagne["missions"]
@@ -526,13 +562,32 @@ func campagne(choisie: int) -> void:
 	h.add_theme_constant_override("separation", 12)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
-	# Les dix missions, une par âge
+	# Cinq actes, quatre missions chacun
+	var gauche := VBoxContainer.new()
+	gauche.add_theme_constant_override("separation", 8)
+	h.add_child(gauche)
+	var actes: Array = Donnees.campagne["actes"]
+	var par := missions.size() / actes.size()
+	var acte := choisie / par
+	var onglets := HBoxContainer.new()
+	onglets.add_theme_constant_override("separation", 6)
+	gauche.add_child(onglets)
+	for i in actes.size():
+		var premiere := i * par
+		var t := Style.bouton("Acte %d" % (i + 1), func(): campagne(clampi(Campagne.prochaine(), premiere, premiere + par - 1) if Campagne.ouverte(premiere) else premiere), Vector2(124, 58))
+		t.disabled = not Campagne.ouverte(premiere)
+		if i == acte:
+			_marquer(t)
+		onglets.add_child(t)
+	var gagnees: int = Campagne.etoiles.slice(acte * par, (acte + 1) * par).reduce(func(a, b): return a + b, 0)
+	gauche.add_child(_texte("%s : %s   ★ %d / %d" % [actes[acte]["nom"], actes[acte]["texte"].to_lower(), gagnees, par * 3], 20, Style.OCRE))
 	var g := GridContainer.new()
 	g.columns = 2
+	g.size_flags_vertical = SIZE_EXPAND_FILL
 	g.add_theme_constant_override("h_separation", 8)
 	g.add_theme_constant_override("v_separation", 8)
-	h.add_child(g)
-	for i in missions.size():
+	gauche.add_child(g)
+	for i in range(acte * par, (acte + 1) * par):
 		var x: Dictionary = missions[i]
 		var ouverte := Campagne.ouverte(i)
 		var b := Style.bouton("", func(): campagne(i), Vector2(318, 0))
@@ -545,12 +600,15 @@ func campagne(choisie: int) -> void:
 		bh.add_theme_constant_override("separation", 10)
 		bh.mouse_filter = MOUSE_FILTER_IGNORE
 		bh.modulate.a = 1.0 if ouverte else 0.4
-		bh.add_child(Style.portrait("foyer", 92, Color(Donnees.civilisations[Campagne.civ]["couleur"]), x["age"]))
+		bh.add_child(Style.portrait("foyer", 78, Color(Donnees.civilisations[Campagne.civ]["couleur"]), x["age"]))
 		var bv := VBoxContainer.new()
 		bv.alignment = BoxContainer.ALIGNMENT_CENTER
 		bv.add_theme_constant_override("separation", -1)
 		bv.mouse_filter = MOUSE_FILTER_IGNORE
-		bv.add_child(Style.etiquette("%d. %s" % [i + 1, x["nom"]], 18, Style.CREME))
+		bv.size_flags_horizontal = SIZE_EXPAND_FILL
+		var titre := _texte("%d. %s" % [i + 1, x["nom"]], 18, Style.CREME)
+		titre.mouse_filter = MOUSE_FILTER_IGNORE
+		bv.add_child(titre)
 		bv.add_child(Style.etiquette(Donnees.ages[x["age"]]["nom"], 15, Style.GRIS))
 		var e: int = Campagne.etoiles[i]
 		bv.add_child(Style.etiquette("★".repeat(e) + "☆".repeat(3 - e) if ouverte else "Verrouillée", 19 if ouverte else 15, Style.OCRE if ouverte else Style.GRIS))

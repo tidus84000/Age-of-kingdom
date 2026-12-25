@@ -4,18 +4,39 @@ extends RefCounted
 ## l'état vit dans `Simulation.mission`, il est donc sauvegardé avec la partie.
 
 const RENFORT := [70, 95, 130]  # taille des vagues ennemies selon la difficulté, en %
+const PLUS_TARD := 1 << 30  # vague qui attend qu'un objectif soit rempli
+const DIDACTICIEL := -1
+const PAS := 10  # tours entre deux vérifications
+# Ordre des dix missions d'avant la 0.9, pour relire les anciennes sauvegardes
+const ANCIENNES := ["premier_feu", "nuit_cendre", "route_or", "siege", "carte_perdue", "vapeur", "ligne", "atome", "silence", "etoiles"]
+
+static func donnees(id: int) -> Dictionary:
+	return Donnees.campagne["didacticiel"] if id == DIDACTICIEL else Donnees.campagne["missions"][id]
+
+static func rang(cle: String) -> int:
+	var l: Array = Donnees.campagne["missions"]
+	for i in l.size():
+		if l[i]["cle"] == cle:
+			return i
+	return 0
+
+static func moderniser(e: Dictionary) -> void:
+	if not e.is_empty() and not e.has("cle"):
+		e["cle"] = ANCIENNES[e["id"]]
+	if not e.is_empty() and e["cle"] != "didacticiel":
+		e["id"] = rang(e["cle"])
 
 static func fiche(s: Simulation) -> Dictionary:
-	return Donnees.campagne["missions"][s.mission["id"]]
+	return donnees(s.mission["id"])
 
 static func options(id: int, civ: String, difficulte: int) -> Array:
 	## -> [camps, options] à passer à Simulation.nouvelle
-	var m: Dictionary = Donnees.campagne["missions"][id]
+	var m := donnees(id)
 	var autres: Array = Donnees.civilisations.keys().filter(func(x): return x != civ)
 	var camps := []
 	for j in m["camps"].size():
 		var c: Dictionary = m["camps"][j].duplicate(true)
-		c["civ"] = civ if j == 0 else autres[(id + j) % autres.size()]
+		c["civ"] = civ if j == 0 else autres[(m.get("rang", id + 1) + j) % autres.size()]
 		c["niveau"] = c.get("niveau", 0 if j == 0 else -1)
 		if c["niveau"] > 0:
 			c["niveau"] = clampi(c["niveau"] + difficulte - 1, 1, 5)
@@ -23,19 +44,21 @@ static func options(id: int, civ: String, difficulte: int) -> Array:
 	return [camps, {"taille": m["taille"], "age": m["age"], "mission": id, "difficulte": difficulte, "relief": m.get("relief", "terres")}]
 
 static func preparer(s: Simulation, id: int, difficulte: int) -> void:
-	var m: Dictionary = Donnees.campagne["missions"][id]
-	s.mission = {"id": id, "difficulte": difficulte, "age_max": m.get("age_max", 9), "permis": m.get("permis", []), "faits": [], "bonus": false, "tues": {},
-		"vagues": [], "dits": [], "perdu": "", "lieu": Vector2i(-1, -1)}
+	var m := donnees(id)
+	s.mission = {"id": id, "cle": m["cle"], "convertis": 0, "tenus": {}, "difficulte": difficulte, "age_max": m.get("age_max", 9), "permis": m.get("permis", []), "faits": [], "bonus": false, "tues": {},
+		"vagues": [], "dits": [], "perdu": "", "sans_fusee": not m["objectifs"].any(func(o): return o["type"] == "fusee"), "lieu": Vector2i(-1, -1)}
 	for o in m["objectifs"]:
 		s.mission["faits"].append(false)
 	for v in m.get("vagues", []):
-		s.mission["vagues"].append(int(v["t"]) * 10)
+		s.mission["vagues"].append(PLUS_TARD if v.has("apres") else int(v["t"]) * 10)
 	for v in m.get("textes", []):
 		s.mission["dits"].append(false)
 	for j in m["camps"].size():
 		var c: Dictionary = m["camps"][j]
 		if c.has("stock"):
 			s.joueurs[j]["stock"] = c["stock"].duplicate()
+		elif j == 0 and c.get("base", "normale") == "aucune":
+			s.joueurs[j]["stock"] = [0, 0, 0, 0, 0, 0]  # une troupe en route ne fonde pas de village
 		var centre: Vector2i = s.departs[j] + Vector2i(1, 1)
 		for x in c.get("batiments", []):
 			for i in x[1]:
@@ -58,7 +81,7 @@ static func _viser(s: Simulation) -> void:
 	s.mission["lieu"] = Vector2i(-1, -1)
 	var l: Array = fiche(s)["objectifs"]
 	for i in l.size():
-		if l[i]["type"] == "atteindre" and not s.mission["faits"][i]:
+		if l[i]["type"] in ["atteindre", "tenir"] and not s.mission["faits"][i]:
 			s.mission["lieu"] = lieu_de(s, l[i])
 			return
 
@@ -70,7 +93,7 @@ static func _garnison(s: Simulation, j: int, centre: Vector2i, qui: Dictionary, 
 		if dosable and s.ennemis(0, j):
 			nb = maxi(1, nb * RENFORT[s.mission["difficulte"]] / 100)
 		for i in nb:
-			types.append(t)
+			types.append(s.champion_de(j) if t == "champion" else t)
 	var places := s._places(centre.clamp(Vector2i.ONE, Vector2i.ONE * (s.n - 2)), types.size())
 	var a_flot: Array = s._places(centre, types.size(), s._mer) if s.port_possible() else []
 	for i in types.size():
@@ -108,12 +131,14 @@ static func _rempart(s: Simulation, j: int, centre: Vector2i, r: int) -> void:
 # ---------------------------------------------------------------- déroulement
 
 static func compter(s: Simulation, e: Entite) -> void:
-	var cle := e.type if e.joueur < 0 else "%s_%d" % [e.type, e.joueur]
+	var quoi := "champion" if s.carac(e).get("champion", false) else e.type
+	var cle := quoi if e.joueur < 0 else "%s_%d" % [quoi, e.joueur]
 	s.mission["tues"][cle] = s.mission["tues"].get(cle, 0) + 1
 
 static func verifier(s: Simulation) -> void:
 	var m := fiche(s)
 	var e := s.mission
+	_tenir(s, m)
 	# Vagues d'assaut
 	for i in e["vagues"].size():
 		if e["vagues"][i] >= 0 and s.tour >= e["vagues"][i]:
@@ -141,8 +166,12 @@ static func verifier(s: Simulation) -> void:
 			s.evenements.append({"t": "objectif", "i": i})
 		var neuf: bool = ok and not e["faits"][i]
 		e["faits"][i] = ok
-		if neuf and o["type"] == "atteindre":
+		if neuf and o["type"] in ["atteindre", "tenir"]:
 			_viser(s)
+		if neuf:
+			for k in e["vagues"].size():
+				if e["vagues"][k] == PLUS_TARD and m["vagues"][k]["apres"] == i:
+					e["vagues"][k] = s.tour + int(m["vagues"][k]["t"]) * 10
 		tous = tous and ok
 	if m.has("bonus") and not e["bonus"]:
 		var ab := avancement(s, m["bonus"])
@@ -156,7 +185,7 @@ static func verifier(s: Simulation) -> void:
 		elif s.unites[0].is_empty():
 			e["perdu"] = "Il ne reste plus personne."
 		for x in m.get("echecs", []):
-			if x["type"] == "perte" and s.nombre(0, x["quoi"]) == 0:
+			if x["type"] == "perte" and s.nombre(0, x["quoi"]) < x.get("n", 1):
 				e["perdu"] = x["texte"]
 			elif x["type"] == "temps" and s.tour > int(x["n"]) * 10 and not tous:
 				e["perdu"] = x["texte"]
@@ -166,8 +195,25 @@ static func verifier(s: Simulation) -> void:
 	elif tous and s.gagnant == -2:
 		s.gagnant = 0
 
+static func _pres(u: Entite, l: Vector2i, r: int) -> bool:
+	return maxi(absi(u.x / 1000 - l.x), absi(u.y / 1000 - l.y)) <= r
+
+static func _tenir(s: Simulation, m: Dictionary) -> void:
+	## Le temps ne compte que si l'on est sur place et que l'ennemi n'y est plus.
+	for i in m["objectifs"].size():
+		var o: Dictionary = m["objectifs"][i]
+		if o["type"] != "tenir" or s.mission["faits"][i] or lieu_de(s, o) != s.mission["lieu"]:
+			continue
+		var l: Vector2i = s.mission["lieu"]
+		var present := func(j: int) -> bool: return s.unites[j].any(func(u): return s.est_militaire(u) and _pres(u, l, 5))
+		if present.call(0) and not s.adversaires(0).any(present):
+			var cle := str(o["ou"])
+			s.mission["tenus"][cle] = s.mission["tenus"].get(cle, 0) + PAS
+
 static func _eliminer(s: Simulation) -> void:
 	## Un bot sans foyer est vaincu ; les autres camps le sont quand il ne leur reste rien.
+	if s.mission["id"] == DIDACTICIEL:
+		return
 	for j in range(1, s.joueurs.size()):
 		if s.joueurs[j]["elimine"]:
 			continue
@@ -187,6 +233,8 @@ static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
 		return
 	var ids := _garnison(s, j, ou, v["unites"], true)
 	var but: Vector2i = s.departs[0] + Vector2i(1, 1)
+	if s.batiments[0].is_empty() and not s.unites[0].is_empty():
+		but = s.case_de(s.unites[0][0])  # pas de base : on poursuit la troupe
 	s._deplacer_groupe(j, ids, but * 1000 + Vector2i(500, 500), Entite.ASSAUT)
 	s.evenements.append({"t": "vague", "j": j, "x": ou.x * 1000, "y": ou.y * 1000})
 
@@ -195,9 +243,16 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 	var n: int = o.get("n", 1)
 	match o["type"]:
 		"stock": return [mini(n, s.joueurs[0]["stock"][Donnees.ressources["ordre"].find(o["quoi"])]), n]
-		"nombre": return [mini(n, s.nombre(0, o["quoi"], true)), n]
+		"nombre": return [mini(n, s.nombre(0, s.champion_de(0) if o["quoi"] == "champion" else o["quoi"], true)), n]
+		"convertir": return [mini(n, s.mission.get("convertis", 0)), n]
+		"tech": return [mini(n, s.joueurs[0]["techs"].size()), n]
+		"tenir": return [mini(n, s.mission["tenus"].get(str(o["ou"]), 0) / 10), n]
 		"guerriers": return [mini(n, s.unites[0].filter(func(u): return s.est_militaire(u)).size()), n]
-		"tuer": return [mini(n, s.mission["tues"].get(o["quoi"], 0)), n]
+		"tuer":
+			var total := 0
+			for q in (o["quoi"] if o["quoi"] is Array else [o["quoi"]]):
+				total += s.mission["tues"].get(q, 0)
+			return [mini(n, total), n]
 		"age": return [1 if s.joueurs[0]["age"] >= n else 0, 1]
 		"survivre": return [mini(n, s.tour / 10), n]
 		"detruire": return [1 if s.tour > 20 and s.nombre(o["joueur"], o["quoi"]) == 0 else 0, 1]
@@ -211,11 +266,12 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 		"atteindre":
 			var l := lieu_de(s, o)
 			if l != s.mission["lieu"]:
-				return [0, 1]  # chaque étape en son temps
+				return [0, n]  # chaque étape en son temps
+			var ici := 0
 			for u in s.unites[0]:
-				if u.type == o["quoi"] and maxi(absi(u.x / 1000 - l.x), absi(u.y / 1000 - l.y)) <= 4:
-					return [1, 1]
-			return [0, 1]
+				if (u.type == o["quoi"] or (o["quoi"] == "guerriers" and s.est_militaire(u) and Simulation.milieu(u.type) == 0)) and u.abri == 0 and _pres(u, l, o.get("rayon", 4)):
+					ici += 1
+			return [mini(n, ici), n]
 	return [0, 1]
 
 static func etoiles(s: Simulation) -> int:

@@ -369,7 +369,7 @@ func peut_reparer(j: int) -> bool:
 	return joueurs[j]["age"] >= AGE_REPARER
 
 func debloque(j: int, type: String) -> bool:
-	if type == "fusee" and planete != "":
+	if type == "fusee" and (planete != "" or mission.get("sans_fusee", false)):
 		return false
 	if type in mission.get("permis", []):
 		return true
@@ -1243,7 +1243,7 @@ func _revenus() -> void:
 			continue
 		var prete := false
 		for b in batiments[j]:
-			if b.type == "fusee" and b.fini and b.pv > 0:
+			if b.type == "fusee" and b.fini and b.pv > 0 and (j == 0 or mission.is_empty()):  # en campagne, seule celle du joueur décolle
 				prete = true
 		if not prete:
 			joueurs[j]["compte"] = 0
@@ -1345,6 +1345,8 @@ func _degager_case(p: Vector2i, g: Entite) -> void:
 
 func _repartir(j: int) -> void:
 	## Les villageois s'organisent seuls selon les priorités du joueur.
+	if batiments[j].is_empty():
+		return  # sans dépôt, une caravane reste une caravane
 	var actifs := []
 	var nb := [0, 0, 0, 0, 0, 0]
 	for u in unites[j]:
@@ -1999,6 +2001,8 @@ func _convertir(v: Entite, j: int) -> void:
 		if u.abri == 0:
 			u.etat = Entite.REPOS
 		evenements.append({"t": "converti", "id": u.id, "j": j, "de": de, "x": u.x, "y": u.y, "type": u.type})
+		if j == 0 and not mission.is_empty():
+			mission["convertis"] = mission.get("convertis", 0) + 1
 
 # ---------------------------------------------------------------- transports
 
@@ -2460,6 +2464,7 @@ static func charger(d: Dictionary) -> Simulation:
 		return null
 	var s := Simulation.new()
 	d = d.duplicate(true)
+	Mission.moderniser(d["mission"])
 	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission", "planete", "relief"]:
 		s.set(k, d[k])
 	s.rng.seed = s.graine

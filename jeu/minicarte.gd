@@ -3,6 +3,7 @@ extends Control
 
 var partie: Partie
 var hud: Hud
+var touches := 0  # suivi par le didacticiel
 var _t := 0.0
 var _t_mer := 0.0
 var _mer: ImageTexture
@@ -76,5 +77,6 @@ func _draw() -> void:
 func _gui_input(ev: InputEvent) -> void:
 	if (ev is InputEventScreenTouch and ev.pressed) or ev is InputEventScreenDrag:
 		partie.elan = Vector2.ZERO
+		touches += 1
 		partie.centre = (ev.position - Vector2(size.x / 2, 6)) / _k()
 		accept_event()

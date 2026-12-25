@@ -15,7 +15,7 @@ static func charger() -> void:
 		ouverte = c.get_value("espace", "ouverte", false)
 		conquis = c.get_value("espace", "conquis", [])
 	# La dernière mission de la campagne finit elle aussi par un décollage
-	if Campagne.etoiles.size() > 9 and Campagne.etoiles[9] > 0:
+	if not Campagne.etoiles.is_empty() and Campagne.etoiles[-1] > 0:
 		ouverte = true
 
 static func _enregistrer() -> void:

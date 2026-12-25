@@ -24,7 +24,7 @@ func _init() -> void:
 	elif a[0] == "champions":
 		ok = _champions()
 	elif a[0] == "campagne":
-		_campagne(int(a[1]), int(a[2]))
+		_campagne(int(a[1]), int(a[2]), a[3] if a.size() > 3 else "")
 	elif a[0] == "voir":
 		_voir(a)
 	quit(0 if ok else 1)
@@ -414,7 +414,7 @@ func _verifier() -> bool:
 				print("  mission ", i + 1, " : l'abandon ne la termine pas")
 		else:
 			print("  mission ", i + 1, " : gagnant ", c.gagnant, " ", c.mission["perdu"], " empreintes ", c.empreinte() == d.empreinte())
-	ok = _dire("campagne : %d missions sur 10 saines" % bonnes, bonnes == 10) and ok
+	ok = _dire("campagne : %d missions saines sur %d" % [bonnes, Donnees.campagne["missions"].size()], bonnes == Donnees.campagne["missions"].size()) and ok
 	ok = _paliers() and ok
 	ok = _faune() and ok
 	ok = _consignes() and ok
@@ -497,31 +497,126 @@ func _voir(a: Array) -> void:
 					print("  %d n%d âge %d pop %d/%d stock %s métiers %s %s bat %d" % [j, niv[j], s.joueurs[j]["age"], s.population(j), s.population_max(j), s.joueurs[j]["stock"], s.par_metier(j), arm, s.batiments[j].size()])
 	print("gagnant ", s.gagnant, " à ", s.tour / 600, " min")
 
-func _campagne(niveau: int, difficulte: int) -> void:
-	## Un bot ne poursuit pas les objectifs, mais montre si l'on survit et à quel rythme on avance.
+func _campagne(niveau: int, difficulte: int, seule := "") -> void:
+	## Un bot tient la base ; _guider poursuit les objectifs à la place du joueur.
 	for i in Donnees.campagne["missions"].size():
+		var m: Dictionary = Donnees.campagne["missions"][i]
+		if seule != "" and m["cle"] != seule:
+			continue
 		var o := Mission.options(i, "europe", difficulte)
 		o[0][0]["niveau"] = niveau if o[0][0].get("base", "normale") != "aucune" else 0
-		var s := Simulation.nouvelle(int(Donnees.campagne["missions"][i]["graine"]), o[0], o[1])
-		s.mission["age_max"] = Donnees.campagne["missions"][i].get("age_max", 9)
-		if i == 4 or i == 8:
-			var but: Vector2i = s.mission["lieu"] if i == 4 else s.departs[1]
-			var mode := "assaut"
-			s.commander({"j": 0, "t": mode, "ids": s.unites[0].map(func(u): return u.id), "x": but.x * 1000, "y": but.y * 1000})
+		var s := Simulation.nouvelle(int(m["graine"]), o[0], o[1])
 		var t0 := Time.get_ticks_msec()
-		while s.gagnant == -2 and s.tour < 15000:
+		var etapes := []
+		while s.gagnant == -2 and s.tour < 18000:
 			s.avancer()
+			for ev in s.evenements:
+				if ev["t"] == "objectif":
+					etapes.append("%d:%02d" % [s.tour / 600, s.tour / 10 % 60])
 			s.evenements.clear()
-			if (i == 4 or i == 8) and s.tour % 150 == 0:
-				var but: Vector2i = s.mission["lieu"] if i == 4 else s.departs[1]
-				for b in s.batiments[1]:
-					if b.type == "tour" and i == 8:
-						but = Vector2i(b.x, b.y) / 1000
-				s.commander({"j": 0, "t": "assaut", "ids": s.unites[0].map(func(u): return u.id), "x": but.x * 1000, "y": but.y * 1000})
+			if s.tour % 100 == 0:
+				_guider(s)
 		var l := []
-		for x in Donnees.campagne["missions"][i]["objectifs"]:
+		for x in m["objectifs"]:
 			l.append(Mission.avancement(s, x))
-		print("%2d. %-22s %s à %2d:%02d  objectifs %s bonus %s  %s  unités %d (%d ms/100 tours)" % [i + 1, Donnees.campagne["missions"][i]["nom"], {0: "GAGNÉE", -1: "perdue", -2: "en cours"}.get(s.gagnant, "?"), s.tour / 600, s.tour / 10 % 60, l, s.mission["bonus"], s.mission["perdu"], s.unites[0].size(), (Time.get_ticks_msec() - t0) * 100 / s.tour])
+		print("%2d. %-24s %s à %2d:%02d  étapes %s  objectifs %s bonus %s  or %s  %s  unités %d (%d ms/100 tours)" % [i + 1, m["nom"], {0: "GAGNÉE", -1: "perdue", -2: "en cours"}.get(s.gagnant, "?"), s.tour / 600, s.tour / 10 % 60, etapes, l, s.mission["bonus"], s.tour <= int(m["temps_or"]) * 10, s.mission["perdu"], s.unites[0].size(), (Time.get_ticks_msec() - t0) * 100 / s.tour])
+
+func _guider(s: Simulation) -> void:
+	var m := Mission.fiche(s)
+	var armee: Array = s.unites[0].filter(func(u): return s.est_militaire(u) and u.abri == 0 and Simulation.milieu(u.type) == 0 and u.type != "pretre" and (u.type != "soin" or s.batiments[0].is_empty()))
+	var foyer: Vector2i = s.departs[0] + Vector2i(1, 1)
+	var aller := func(l: Array, p: Vector2i, mode: String) -> void:
+		s.commander({"j": 0, "t": mode, "ids": l.map(func(u): return u.id), "x": p.x * 1000 + 500, "y": p.y * 1000 + 500})
+	var plus_pres := func(l: Array) -> Entite:
+		var x: Entite = null
+		for e in l:
+			if x == null or absi(e.x / 1000 - foyer.x) + absi(e.y / 1000 - foyer.y) < absi(x.x / 1000 - foyer.x) + absi(x.y / 1000 - foyer.y):
+				x = e
+		return x
+	for i in m["objectifs"].size():
+		if s.mission["faits"][i]:
+			continue
+		var o: Dictionary = m["objectifs"][i]
+		match o["type"]:
+			"atteindre", "tenir":
+				if s.relief == "iles":
+					_debarquer(s, armee)
+					return
+				var but: Vector2i = s.mission["lieu"]
+				aller.call(s.unites[0].filter(func(u): return s.est_militaire(u) and u.type != "heros"), but, "assaut")
+				var suite: Array = s.unites[0].filter(func(u): return u.type in ["villageois", "heros"])
+				var la := armee.filter(func(u): return absi(u.x / 1000 - but.x) + absi(u.y / 1000 - but.y) < 9).size()
+				if not suite.is_empty() and s.batiments[0].is_empty() and not armee.is_empty():
+					# Les protégés restent dans les pas de l'escorte
+					aller.call(suite, but if la * 2 >= armee.size() else s.case_de(armee[0]), "aller")
+				return
+			"nombre", "fusee":
+				if o["type"] == "fusee":
+					o = {"quoi": "fusee", "n": 1}
+				if Donnees.batiments.has(o["quoi"]):
+					if s.nombre(0, o["quoi"]) < o["n"] and s.peut_payer(0, s.cout(0, o["quoi"])):
+						for r in range(4, s.n):
+							for k in 40:
+								var p := foyer + Vector2i(randi_range(-r, r), randi_range(-r, r))
+								if s.peut_placer(o["quoi"], p.x, p.y, 1):
+									s.commander({"j": 0, "t": "construire", "type": o["quoi"], "x": p.x, "y": p.y})
+									return
+				else:
+					var q: String = s.champion_de(0) if o["quoi"] == "champion" else o["quoi"]
+					if s.nombre(0, q) + s.joueurs[0]["attente"].size() < o["n"] and s.en_file(0) < 6:
+						s.commander({"j": 0, "t": "former", "type": q, "batiments": [], "nombre": 1, "attendre": true})
+				if o["quoi"] in ["chateau", "champion"]:
+					return
+			"tuer":
+				var types: Array = o["quoi"] if o["quoi"] is Array else [o["quoi"]]
+				var proies := []
+				for l in s.unites:
+					for u in l:
+						var nom: String = "champion" if s.carac(u).get("champion", false) else u.type
+						if nom + ("" if u.joueur < 0 else "_%d" % u.joueur) in types:
+							proies.append(u)
+				var v: Entite = plus_pres.call(proies)
+				if v and armee.size() >= (8 if v.joueur >= 0 else 3):
+					s.commander({"j": 0, "t": "attaquer", "ids": armee.map(func(u): return u.id), "cible": v.id})
+					return
+			"detruire":
+				if s.relief == "iles":
+					_debarquer(s, armee)
+				var v: Entite = plus_pres.call(s.batiments[o["joueur"]].filter(func(b): return b.type == o["quoi"]))
+				if v and (armee.size() >= (40 if m["cle"] == "rebours" else 26) or s.batiments[0].is_empty()):
+					aller.call(armee, s.case_de(v), "assaut")
+				return
+			"tech":
+				for b in s.batiments[0]:
+					var l := s.techs_de(0, b.type)
+					if b.fini and not l.is_empty() and b.file.size() < 2:
+						s.commander({"j": 0, "t": "rechercher", "tech": l[0], "batiment": b.id})
+						break
+
+func _debarquer(s: Simulation, armee: Array) -> void:
+	var ile: int = s.ile(s.departs[1] + Vector2i(-1, -1))
+	var but: Vector2i = s.departs[1] + Vector2i(1, 1)
+	var la := armee.filter(func(u): return s.ile(s.case_de(u)) == ile)
+	if not la.is_empty() and s.tour % 200 == 0:
+		var v: Entite = null
+		for t in ["tour", "camp", "port"]:
+			for b in s.batiments[1]:
+				if v == null and b.type == t:
+					v = b
+		if v:
+			s.commander({"j": 0, "t": "assaut", "ids": la.map(func(u): return u.id), "x": v.x, "y": v.y})
+	var marine: Array = s.unites[0].filter(func(u): return u.type == "navire")
+	s.commander({"j": 0, "t": "assaut", "ids": marine.map(func(u): return u.id), "x": but.x * 1000 - 9000, "y": but.y * 1000 + 9000})
+	var ici := armee.filter(func(u): return s.ile(s.case_de(u)) != ile and not u.type in ["belier", "siege"])
+	for t in s.unites[0]:
+		if t.type == "transport":
+			if s.abrites(t) >= 8 and t.etat != Entite.DEBARQUE:
+				s.commander({"j": 0, "t": "debarquer", "ids": [t.id], "x": but.x * 1000 - 7000, "y": but.y * 1000 + 7000})
+			elif s.abrites(t) < 8 and t.etat != Entite.DEBARQUE and ici.size() >= 10:
+				s.commander({"j": 0, "t": "embarquer", "ids": ici.slice(0, 10).map(func(u): return u.id), "cibles": [t.id]})
+			return
+	if s.nombre(0, "transport") == 0 and s.tour % 600 == 0:
+		s.commander({"j": 0, "t": "former", "type": "transport", "batiments": [], "nombre": 1, "attendre": true})
 
 func _paliers() -> bool:
 	## Peu de choses au début, un peu plus à chaque âge, et rien d'impossible à payer.

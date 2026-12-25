@@ -211,7 +211,14 @@ static func doser(dt: float, bataille: int) -> void:
 
 static func reciter(mission: int) -> void:
 	if actif and volumes["Voix"] > 0:
-		_voix.stream = load("res://assets/sons/voix/recit_%d.ogg" % mission)
+		_voix.stream = load("res://assets/sons/voix/recit_%s.ogg" % Donnees.campagne["missions"][mission]["cle"])
+		_voix.volume_db = 0
+		_voix.play()
+
+static func lecon(cle: String) -> void:
+	## Ama lit la leçon ; muette si les voix sont coupées.
+	if actif and volumes["Voix"] > 0:
+		_voix.stream = load("res://assets/sons/voix/lecon_%s.ogg" % cle)
 		_voix.volume_db = 0
 		_voix.play()
 

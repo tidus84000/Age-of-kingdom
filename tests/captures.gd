@@ -86,6 +86,80 @@ func avancer(n: int) -> void:
 func attendre(s: float) -> void:
 	await get_tree().create_timer(s).timeout
 
+func lecons() -> void:
+	## Le didacticiel joué au doigt : on ne touche que ce que montre le repère.
+	await image("00_premier_accueil")
+	await bouton("Didacticiel")
+	await image("00_didacticiel")
+	await bouton("Tout apprendre")
+	var e: Partie = p.ecran
+	verifier("didacticiel lancé", e is Partie and e.hud.didacticiel != null)
+	if e.hud.didacticiel == null:
+		return
+	var d: Didacticiel = e.hud.didacticiel
+	var vues := []
+	var debut := Time.get_ticks_msec()
+	while is_instance_valid(e) and not e.finie and Time.get_ticks_msec() - debut < 240000:
+		var cle := d.cle()
+		if not cle in vues:
+			vues.append(cle)
+			debut = Time.get_ticks_msec()
+			await attendre(0.35)
+			await image("leçon_%02d_%s" % [d.rang(), cle])
+		if d._reussie > 0:
+			if cle == "pause" and e.hud._modale:
+				await bouton("Reprendre")
+			await attendre(0.1)
+			continue
+		if Time.get_ticks_msec() - debut > 45000:
+			verifier("leçon « %s »" % cle, false)
+			d._suivante()
+			continue
+		match cle:
+			"bouger":
+				await doigt(Vector2(1000, 360), Vector2(500, 330))
+			"zoom":
+				e.zoomer(1.3, Vector2(700, 360))
+			"marcher" when not e.choix_militaires().is_empty():
+				await doigt(libre(e))
+			"attendre_age":
+				await attendre(0.4)
+			"cadre" when e.hud.cadre:
+				var r := Rect2(-1, -1, 0, 0)
+				for i in e.guerriers():
+					var q := e.monde.position + e.monde.pos(e.sim.ents[i]) * e.zoom
+					r = Rect2(q, Vector2.ZERO) if r.position.x < 0 else r.expand(q)
+				if r.position.x < 100 or r.end.x > 1300 or r.position.y < 120 or r.end.y > e.taille_ecran().y - 160:
+					e.centre = e.monde.pos(e.sim.ents[e.guerriers()[0]])
+					await attendre(0.1)
+					continue
+				await doigt((r.position - Vector2(40, 60)).clamp(Vector2(460, 100), Vector2(1400, e.taille_ecran().y - 220)), (r.end + Vector2(40, 30)).clamp(Vector2(500, 200), Vector2(1400, e.taille_ecran().y - 160)))
+			"ralliement" when e.hud.ralliement:
+				await doigt(libre(e))
+			"consigne" when e.hud.visee != "":
+				await doigt(libre(e))
+			"mur" when e.tracer_mur and e.monde.trace.is_empty():
+				var a := Vector2(randf_range(500, 1000), randf_range(200, 420))
+				await doigt(a, a + Vector2(200, 100))
+			_:
+				d._process(0.0)
+				if d._cible != null:
+					var c: Vector2 = d._cible.get_center()
+					var tenir := 0.6 if (cle == "priorites" and e.hud.onglet != "repartition") or (cle == "groupe" and not e.choix_militaires().is_empty()) else 0.0
+					await doigt(c, Vector2.INF, tenir)
+		await attendre(0.15)
+	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), Didacticiel.LECONS.size()], is_instance_valid(e) and e.finie and vues.size() == Didacticiel.LECONS.size())
+	await image("00_fini")
+	await bouton("Commencer la campagne")
+	verifier("le didacticiel mène à la campagne", p.ecran is Menu and Campagne.forme)
+	for k in Didacticiel.CHAPITRES.size():
+		p.didacticiel(k)
+		await attendre(0.3)
+		var s := Simulation.charger(bytes_to_var(var_to_bytes(p.ecran.sim.sauver())))
+		if s.empreinte() != p.ecran.sim.empreinte() or p.ecran.hud.didacticiel.rang() != Didacticiel.premiere(k):
+			verifier("chapitre %d" % (k + 1), false)
+	p.menu()
+
 func libre(e: Partie) -> Vector2:
 	for y in [260, 330, 400, 200]:
 		for x in range(1150, 250, -40):
@@ -103,6 +177,7 @@ func _derouler() -> void:
 	DirAccess.remove_absolute("user://espace.cfg")
 	DirAccess.remove_absolute("user://reglages.cfg")
 	p.menu()
+	await lecons()
 	await image("01_accueil")
 	await bouton("Réglages")
 	await image("01b_reglages")
@@ -429,6 +504,17 @@ func _derouler() -> void:
 	await attendre(1.6)
 	await image("32_victoire")
 	verifier("trois étoiles gardées", Campagne.etoiles[0] == 3)
+	# Une progression d'avant la 0.9 retrouve ses missions à leur nouvelle place
+	var garde := FileAccess.get_file_as_string("user://campagne.cfg")
+	var vieux := ConfigFile.new()
+	vieux.set_value("campagne", "etoiles", [3, 2, 1, 0, 0, 0, 0, 0, 0, 0])
+	vieux.save("user://campagne.cfg")
+	Campagne.charger()
+	verifier("anciennes étoiles relues", Campagne.etoiles[0] == 3 and Campagne.etoiles[2] == 2 and Campagne.etoiles[5] == 1 and Campagne.ouverte(6) and not Campagne.ouverte(7) and Campagne.forme)
+	var fg := FileAccess.open("user://campagne.cfg", FileAccess.WRITE)
+	fg.store_string(garde)
+	fg.close()
+	Campagne.charger()
 	await bouton("Mission suivante")
 	await image("33_suite")
 	verifier("mission 2 ouverte, 3 verrouillée", Campagne.ouverte(1) and not Campagne.ouverte(2))
@@ -441,13 +527,18 @@ func _derouler() -> void:
 	await image("34_defaite")
 	await bouton("Rejouer la mission")
 	verifier("mission rejouée", p.ecran is Partie and p.ecran.sim.gagnant == -2 and p.ecran.sim.mission["id"] == 1)
-	for i in range(3, 10):
+	for i in range(2, Donnees.campagne["missions"].size()):
 		p.mission(i)
 		e = p.ecran
-		e.monde.tout_reveler() if i == 3 else null
-		avancer(700 if i == 3 else 60)
-		await attendre(0.6)
-		await image("4%d_mission" % i)
+		var siege: bool = e.sim.mission["cle"] == "siege"
+		e.monde.tout_reveler() if siege else null
+		avancer(700 if siege else 60)
+		await attendre(0.5)
+		await image("4%s_mission" % char(97 + i))
+	Campagne.gagner(11, 2)
+	p.menu()
+	p.ecran.campagne(9)
+	await image("4z_actes")
 	verifier("les missions s'affichent", true)
 	p.menu()
 	# Grande bataille

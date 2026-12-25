@@ -60,5 +60,13 @@ if __name__ == "__main__":
     import json
     c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "campagne.json")))
     for i, m in enumerate(c["missions"]):
-        G.ecrire(f"recit_{i}", G.salle(G.filtre(dire(m["recit"], i % 2, .95 if i % 2 else .97, .96), 80), 1.2, .14), .8, D)
+        G.ecrire(f"recit_{m['cle']}", G.salle(G.filtre(dire(m["recit"], i % 2, .95 if i % 2 else .97, .96), 80), 1.2, .14), .8, D)
+    # Leçons du didacticiel, dites par Ama ; les noms sont ceux du premier âge
+    import re
+    noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte"}
+    source = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jeu", "didacticiel.gd")).read()
+    for cle, texte in re.findall(r'\[\d, "(\w+)", "[^"]*", "([^"]*)"\]', source):
+        for k, n in noms.items(): texte = texte.replace("{" + k + "}", n)
+        texte = texte.replace("x1", "fois un").replace("+ et −", "plus et moins")
+        G.ecrire(f"lecon_{cle}", G.filtre(dire(texte, 0, .98, 1.02), 90), .8, D)
     print(len(os.listdir(D)), "répliques")
