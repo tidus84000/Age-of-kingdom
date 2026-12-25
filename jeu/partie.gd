@@ -325,6 +325,11 @@ func selectionner(ids: Array) -> void:
 func guerriers() -> Array:
 	return sim.unites[moi].filter(func(u): return sim.est_militaire(u)).map(func(u): return u.id)
 
+func consigne(quoi: String, but := Vector2.ZERO, cible := 0) -> void:
+	ordre({"t": "consigne", "ids": choix_militaires(), "m": quoi, "x": int(but.x), "y": int(but.y), "cible": cible})
+	hud.message({"patrouille": "Ronde engagée", "proteger": "Bien reçu, on ne le lâche pas", "zone": "Zone sous bonne garde", "tenir": "On ne bouge plus d'ici", "libre": "À tes ordres"}[quoi])
+	Son.jouer("clic")
+
 func tous_les(type: String) -> Array:
 	return sim.batiments[moi].filter(func(b): return b.type == type and b.fini).map(func(b): return b.id)
 
@@ -348,7 +353,7 @@ func _toucher(p: Vector2) -> Entite:
 			if u.abri > 0 or not monde.est_visible(u):
 				continue
 			var gros: bool = u.type == "mammouth"
-			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else -24) + Monde.hauteur(u)) - (28.0 if gros else 0.0)
+			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else (-12 if u.joueur < 0 else -24)) + Monde.hauteur(u)) - (28.0 if gros else 0.0)
 			# Un guerrier ou un ennemi est plus facile à toucher qu'un villageois au travail
 			if u.type == "villageois" and u.joueur == moi:
 				d += 9
@@ -380,6 +385,15 @@ func _tap(p: Vector2) -> void:
 	var sel: Array = monde.selection.filter(func(i): return sim.ents.has(i))
 	var miennes := sel.filter(func(i): return sim.ents[i].genre == Entite.UNITE and sim.ents[i].joueur == moi)
 	var maintenant := Time.get_ticks_msec() / 1000.0
+	if hud.visee != "" and not choix_militaires().is_empty():
+		var quoi: String = hud.visee
+		if quoi == "proteger" and (e == null or e.genre == Entite.GISEMENT or e.joueur < 0 or sim.ennemis(moi, e.joueur)):
+			hud.message("Touche une de tes unités ou un de tes bâtiments", Style.ROUGE)
+			return
+		hud.visee = ""
+		consigne(quoi, but, e.id if e else 0)
+		monde.marquer(monde.pos(e) if quoi == "proteger" else m, Style.OCRE)
+		return
 	if e and e.joueur == moi and not (e.genre == Entite.BATIMENT and not miennes.is_empty() and _aider(miennes, e)):
 		Son.jouer("clic")
 		var armee := choix_militaires()
@@ -425,7 +439,7 @@ func _tap(p: Vector2) -> void:
 			hud.rafraichir()
 			return
 	if not miennes.is_empty():
-		if e and (e.type == "mammouth" or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
+		if e and (Simulation.est_animal(e.type) or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
 			_crier(miennes, true)

@@ -110,7 +110,14 @@ func _derouler() -> void:
 	var rc := cu.get_global_rect()
 	await doigt(rc.position + Vector2(rc.size.x * 0.75, rc.size.y / 2), rc.position + Vector2(rc.size.x * 0.3, rc.size.y / 2))
 	verifier("volume de la musique réglé du doigt (%d)" % Son.volumes["Musique"], absi(Son.volumes["Musique"] - 30) <= 10)
-	verifier("canaux de son", Son.canal("lame_2") == "Combat" and Son.canal("voix/clameur_1") == "Combat" and Son.canal("bois_0") == "Travail" and Son.canal("cor_alerte") == "Alertes")
+	verifier("canaux de son", Son.canal("combat/melee_3_0") == "Combat" and Son.canal("voix/clameur_1") == "Combat" and Son.canal("bois_0") == "Travail" and Son.canal("cor_alerte") == "Alertes")
+	var muets := []
+	for t in Donnees.unites.keys() + ["foyer", "tour", "chateau"]:
+		for a in 10:
+			var st: Dictionary = (Donnees.unites.get(t, {}) if Donnees.unites.has(t) else Donnees.batiments[t])
+			if st.get("attaque", 0) > 0 and Son.arme(t, a) == "":
+				muets.append(t)
+	verifier("chaque unité et chaque bâtiment a son bruit d'attaque %s" % str(muets), muets.is_empty() and Son.arme("melee", 3) == "melee_3" and Son.arme("tour", 7) == "tour_6")
 	await bouton("Terminé")
 	await bouton("Partie libre")
 	await bouton("Japon")
@@ -403,6 +410,7 @@ func _derouler() -> void:
 		await attendre(0.3)
 		await image("38_marine_%d" % a)
 	e.quitter.emit()
+	await faune()
 	await nouveautes()
 	# Campagne
 	await bouton("Campagne")
@@ -555,6 +563,29 @@ func nouveautes() -> void:
 	e.centre = Monde.vers_ecran(fort.x, fort.y)
 	await attendre(0.3)
 	await image("66d_chateau")
+	# Consignes : patrouille puis escorte, données du doigt
+	var gardes := []
+	for q in e.sim._places(e.sim.departs[0] + Vector2i(5, -5), 4):
+		gardes.append(e.sim._creer_unite("melee", 0, q).id)
+	e.selectionner(gardes)
+	var g0: Entite = e.sim.ents[gardes[0]]
+	e.zoom = 1.1
+	e.centre = Monde.vers_ecran(g0.x, g0.y)
+	e._cadrer()
+	await attendre(0.3)
+	await bouton("Consignes")
+	await image("66e_consignes")
+	await bouton("Patrouiller")
+	verifier("on attend le bout de la ronde", e.hud.visee == "patrouille")
+	await doigt(libre(e))
+	await attendre(0.3)
+	avancer(2)
+	verifier("patrouille lancée du doigt", e.sim.ents[gardes[0]].consigne == Entite.PATROUILLE)
+	await image("66f_patrouille")
+	await bouton("Patrouille")
+	await bouton("Libre")
+	avancer(2)
+	verifier("consigne levée", e.sim.ents[gardes[0]].consigne == Entite.LIBRE)
 	# Trois casernes choisies ensemble se partagent la formation
 	for l in e.sim.unites:
 		for u in l:
@@ -721,3 +752,38 @@ func nouveautes() -> void:
 	await image("76_salon")
 	verifier("salon ouvert", p.reseau.hote)
 	p.menu()
+
+func faune() -> void:
+	## La faune, chaque espèce à côté des villageois.
+	p.nouvelle([{"civ": "etats_unis", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 64, "age": 0, "relief": "lac"})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	e.monde.tout_reveler()
+	var ou: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(9, -2), 1)[0]
+	var pl := e.sim._places(ou, 60)
+	var types := ["biche", "cerf", "biche", "sanglier", "bison", "lapin", "lapin", "castor", "oie", "oie", "mammouth"]
+	for i in types.size():
+		e.sim._creer_unite(types[i], -1, pl[i * 5])
+	e.zoom = 1.3
+	e.centre = Monde.vers_ecran(ou.x * 1000, ou.y * 1000)
+	avancer(8)
+	await attendre(0.5)
+	await image("05b_faune")
+	var b: Entite = e.sim.unites[-1].filter(func(u): return u.type == "cerf")[-1]
+	var ch: Entite = e.sim._creer_unite("villageois", 0, e.sim._places(e.sim.case_de(b) + Vector2i(3, 0), 1)[0])
+	avancer(3)
+	await attendre(0.3)
+	e.selectionner([ch.id])
+	e.centre = e.monde.pos(b)
+	e._cadrer()
+	await attendre(0.2)
+	await doigt((e.monde.pos(b) + Vector2(0, -20)) * e.zoom + e.monde.position)
+	avancer(2)
+	verifier("un villageois part à la chasse d'un toucher", ch.etat == Entite.ATTAQUE)
+	if not e.sim.eau.is_empty():
+		e.zoom = 0.9
+		e.centre = e.monde.nature._canards[0]["o"] if not e.monde.nature._canards.is_empty() else e.centre
+		e.monde.nature._attente = 0.0
+		await attendre(2.5)
+		await image("05c_rive")
+	e.quitter.emit()

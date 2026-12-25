@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.6.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.7.** Dix âges, six civilisations avec chacune son unité unique, une campagne de dix missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -48,6 +48,10 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 | Spatial | La fusée |
 
 **Champions :** le château forme aussi une créature ou une machine de légende, différente pour chaque peuple. Elle coûte très cher et il n'en existe qu'une à la fois.
+
+**Faune :** lapins, biches, cerfs, sangliers et bisons, oies et castors au bord de l'eau. Un villageois suffit pour les petites proies, et il les dépèce aussitôt. Sangliers, bisons et mammouths se défendent.
+
+**Consignes :** choisis des troupes, puis « Consignes » : patrouiller, protéger un villageois ou un bâtiment, garder une zone, tenir la position.
 
 **Formation :** touche deux fois un bâtiment pour choisir tous ceux du même type. Les unités demandées se répartissent entre eux, par 1, 5 ou 10.
 
@@ -118,13 +122,21 @@ Pour la partie en réseau, deux jeux sur la même machine :
 godot --headless -- reseau hote & godot --headless -- reseau invite
 ```
 
+### Refaire les bruits de combat
+
+Ils sont calculés à partir des vibrations du métal, du bois et de la pierre, sans aucun enregistrement :
+
+```
+python3 outils/generer_combat.py
+```
+
 ### Refaire les images
 
 ```
 pip install bpy openexr numpy pillow cairocffi
 cd outils/rendu
 python3 batiments.py ; python3 unites.py ; python3 unites.py outils ; python3 marine.py ; python3 nature.py
-python3 nature.py mondes ; python3 ciel.py ; python3 elites.py ; python3 champions.py
+python3 nature.py mondes ; python3 ciel.py ; python3 elites.py ; python3 champions.py ; python3 faune.py
 python3 assembler.py
 ```
 

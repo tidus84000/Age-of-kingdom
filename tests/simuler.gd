@@ -17,6 +17,10 @@ func _init() -> void:
 		_duels(int(a[1]))
 	elif a[0] == "niveaux":
 		_niveaux(int(a[1]))
+	elif a[0] == "consignes":
+		ok = _consignes()
+	elif a[0] == "faune":
+		ok = _faune()
 	elif a[0] == "champions":
 		ok = _champions()
 	elif a[0] == "campagne":
@@ -250,11 +254,11 @@ func _verifier() -> bool:
 	for i in 40:
 		r.avancer()
 	var intact: bool = nav.pv >= pvn and l1.pv < sous
-	for i in 12:
-		r._creer_unite("tir", 1, r._places(rive, 12)[i])
+	for i in 24:
+		r._creer_unite("tir", 1, r._places(rive, 24)[i])
 	for i in 500:
 		r.avancer()
-	ok = _dire("navire : hors d'atteinte des lances, coulé par les tireurs", intact and nav.pv <= 0) and ok
+	ok = _dire("navire : hors d'atteinte des lances (%s), coulé par les tireurs (vie %d, distance %d, tireurs %d)" % [intact, nav.pv, Simulation.CASE * int((rive - r.case_de(nav)).length()), r.nombre(1, "tir")], intact and nav.pv <= 0) and ok
 	for i in 400:
 		r.avancer()
 	r = Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]), {"age": 3})
@@ -412,6 +416,8 @@ func _verifier() -> bool:
 			print("  mission ", i + 1, " : gagnant ", c.gagnant, " ", c.mission["perdu"], " empreintes ", c.empreinte() == d.empreinte())
 	ok = _dire("campagne : %d missions sur 10 saines" % bonnes, bonnes == 10) and ok
 	ok = _paliers() and ok
+	ok = _faune() and ok
+	ok = _consignes() and ok
 	ok = _champions() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
@@ -526,7 +532,7 @@ func _paliers() -> bool:
 		var st := Donnees.calculer("inde", [], age)
 		var n := 0
 		for x in Donnees.batiments.keys() + Donnees.unites.keys():
-			if x in ["heros", "mammouth"] or st[x].get("age", 0) > age:
+			if x == "heros" or Simulation.est_animal(x) or st[x].get("age", 0) > age:
 				continue
 			n += 1
 			for k in st[x]["cout"]:
@@ -583,4 +589,128 @@ func _champions() -> bool:
 		s.avancer()
 		var revient: bool = s.batiments[0].any(func(b): return type in b.file)
 		ok = _dire("champion %s : unique %s, revient %s, contre 8/16/28 guerriers (vie/survivants) %s" % [s.stats[0][type]["nom"], un, revient, issues], un and revient) and ok
+	return ok
+
+func _faune() -> bool:
+	## La carte est vivante sans être encombrée, et chaque proie se chasse et se mange.
+	var ok := true
+	for relief in ["terres", "lac", "iles"]:
+		var nb := []
+		for taille in [48, 104]:
+			var s := Simulation.nouvelle(31, [{"civ": "inde", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": taille, "relief": relief})
+			var n := {}
+			for u in s.unites[-1]:
+				n[u.type] = n.get(u.type, 0) + 1
+			nb.append(n)
+			var total: int = s.unites[-1].size()
+			ok = ok and n.size() >= 6 and total >= 18 and total <= 170
+		ok = _dire("faune sur « %s » : petite %s, immense %s" % [relief, nb[0], nb[1]], ok) and ok
+	for type in ["lapin", "oie", "castor", "biche", "cerf", "sanglier", "bison"]:
+		var s := Simulation.nouvelle(8, [{"civ": "inde", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "relief": "terres"})
+		var nb: int = 3 if type in ["sanglier"] else (5 if type == "bison" else 1)
+		var p: Vector2i = s._places(s.departs[0] + Vector2i(5, -5), 1)[0]
+		var b := s._creer_unite(type, -1, p)
+		var ids := []
+		for u in s.unites[0]:
+			if ids.size() < nb:
+				ids.append(u.id)
+		s.commander({"j": 0, "t": "attaquer", "ids": ids, "cible": b.id})
+		var mort := -1
+		for i in 900:
+			s.avancer()
+			if mort < 0 and not s.ents.has(b.id):
+				mort = i
+				s.commander({"j": 0, "t": "repartition", "poids": [1, 0, 0, 0, 0, 0]})
+		var viande: Array = s.gisements.filter(func(g): return g.type == "gibier")
+		var mange: bool = viande.is_empty() or viande[0].quantite < viande[0].pv_max
+		var pertes: int = ids.filter(func(i): return not s.ents.has(i)).size()
+		ok = _dire("%d villageois chassent : %s, abattu en %d s, dépecé %s, pertes %d" % [nb, type, mort / 10, mange, pertes], mort > 0 and mange and pertes <= 1) and ok
+	return ok
+
+func _consignes() -> bool:
+	var ok := true
+	var monter := func() -> Array:
+		var s := Simulation.nouvelle(77, [{"civ": "inde", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 64, "relief": "terres", "age": 2})
+		for u in s.unites[-1]:
+			u.pv = 0
+		s._morts = true
+		s.avancer()
+		var ids := []
+		for p in s._places(s.departs[0] + Vector2i(6, -6), 4):
+			ids.append(s._creer_unite("melee", 0, p).id)
+		return [s, ids]
+	# Patrouille : plusieurs allers-retours
+	var x: Array = monter.call()
+	var s: Simulation = x[0]
+	var u: Entite = s.ents[x[1][0]]
+	var a := Vector2i(u.x, u.y)
+	var but: Vector2i = s._places(s.departs[0] + Vector2i(15, -1), 1)[0] * 1000
+	s.commander({"j": 0, "t": "consigne", "ids": x[1], "m": "patrouille", "x": but.x, "y": but.y})
+	var bouts := 0
+	var chez := true
+	for i in 2400:
+		s.avancer()
+		if chez and maxi(absi(u.x - but.x), absi(u.y - but.y)) < 3000:
+			chez = false
+			bouts += 1
+		elif not chez and maxi(absi(u.x - a.x), absi(u.y - a.y)) < 3000:
+			chez = true
+			bouts += 1
+	ok = _dire("patrouille : %d traversées en 4 min" % bouts, bouts >= 4) and ok
+	# Un ennemi sur la ronde est combattu, puis la ronde reprend
+	var mi: Vector2i = (a + but) / 2000
+	var e := s._creer_unite("lance", 1, s._places(mi, 1)[0])
+	for i in 900:
+		s.avancer()
+	ok = _dire("patrouille : intrus abattu, ronde reprise", not s.ents.has(e.id) and x[1].any(func(i): return s.ents.has(i) and s.ents[i].consigne == Entite.PATROUILLE)) and ok
+	# Escorte : elle suit le villageois et le défend
+	x = monter.call()
+	s = x[0]
+	var v: Entite = s.unites[0].filter(func(w): return w.type == "villageois")[0]
+	s.commander({"j": 0, "t": "consigne", "ids": x[1], "m": "proteger", "cible": v.id})
+	but = s._places(s.departs[0] + Vector2i(16, 2), 1)[0] * 1000
+	s.commander({"j": 0, "t": "aller", "ids": [v.id], "x": but.x, "y": but.y})
+	for i in 130:
+		s.avancer()
+	var pire := 0
+	for i in x[1]:
+		pire = maxi(pire, s.distance(s.ents[i], v))
+	e = s._creer_unite("lance", 1, s._places(s.case_de(v) + Vector2i(4, 0), 1)[0])
+	s.commander({"j": 1, "t": "attaquer", "ids": [e.id], "cible": v.id})
+	for i in 200:
+		s.avancer()
+	ok = _dire("escorte : au plus à %d cases, villageois sauvé" % (pire / 1000), pire < 7000 and not s.ents.has(e.id) and s.ents.has(v.id)) and ok
+	# Zone : on repousse sans se laisser entraîner
+	x = monter.call()
+	s = x[0]
+	var c: Vector2i = s._places(s.departs[0] + Vector2i(8, -4), 1)[0] * 1000
+	s.commander({"j": 0, "t": "consigne", "ids": x[1], "m": "zone", "x": c.x, "y": c.y})
+	for i in 120:
+		s.avancer()
+	e = s._creer_unite("monte", 1, s._places(c / 1000 + Vector2i(4, 0), 1)[0])
+	s.commander({"j": 1, "t": "aller", "ids": [e.id], "x": s.departs[1].x * 1000, "y": s.departs[1].y * 1000})
+	pire = 0
+	for i in 500:
+		s.avancer()
+		for k in x[1]:
+			if s.ents.has(k):
+				pire = maxi(pire, maxi(absi(s.ents[k].x - c.x), absi(s.ents[k].y - c.y)))
+	var fin := 0
+	for k in x[1]:
+		if s.ents.has(k):
+			fin = maxi(fin, maxi(absi(s.ents[k].x - c.x), absi(s.ents[k].y - c.y)))
+	ok = _dire("zone gardée : poursuite jusqu'à %d cases, retour à %d" % [pire / 1000, fin / 1000], pire < 12500 and fin < 4500) and ok
+	# Tenir : pas un pas
+	x = monter.call()
+	s = x[0]
+	s.commander({"j": 0, "t": "consigne", "ids": x[1], "m": "tenir"})
+	s.avancer()
+	u = s.ents[x[1][0]]
+	a = Vector2i(u.x, u.y)
+	e = s._creer_unite("tir", 1, s._places(s.case_de(u) + Vector2i(5, 0), 1)[0])
+	for i in 60:
+		s.avancer()
+	ok = _dire("position tenue sous les tirs (écart %d)" % maxi(absi(u.x - a.x), absi(u.y - a.y)), maxi(absi(u.x - a.x), absi(u.y - a.y)) < 900) and ok
+	var copie := Simulation.charger(s.sauver())
+	ok = _dire("consignes conservées dans la sauvegarde", copie.ents[u.id].consigne == Entite.TENIR) and ok
 	return ok

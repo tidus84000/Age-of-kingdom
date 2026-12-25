@@ -183,7 +183,7 @@ static func _eliminer(s: Simulation) -> void:
 static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
 	var j: int = v["de"]
 	var ou: Vector2i = Vector2i(v["ou"][0], v["ou"][1]) * s.n / 100 if v.has("ou") else s.departs[j] + Vector2i(1, 1)
-	if s.unites[j].size() > 60:
+	if s.unites[j].size() > 90:
 		return
 	var ids := _garnison(s, j, ou, v["unites"], true)
 	var but: Vector2i = s.departs[0] + Vector2i(1, 1)

@@ -338,7 +338,7 @@ func _descendre() -> void:
 	var niveau := 1 if rapport < 50 else (2 if rapport < 85 else (3 if rapport < 120 else (4 if rapport < 170 else 5)))
 	var monde: Dictionary = Donnees.planetes[m["graine"] % Donnees.planetes.size()]
 	descendre.emit([{"civ": g.empires[moi]["civ"], "niveau": 0, "equipe": 0}, {"civ": g.empires[m["j"]]["civ"], "niveau": niveau, "equipe": 1}],
-		{"taille": 48, "relief": "terres", "age": mini(9, 5 + g.empires[moi]["ere"]), "planete": monde["id"],
+		{"taille": 48, "relief": "terres", "age": 9, "planete": monde["id"],
 		"armees": [clampi(f["n"] / 3, 4, 30), clampi(m["troupes"] / 3000, 4, 30)], "champion": 0 if f["n"] >= 45 else -1})
 
 static func bataille(camps: Array, options: Dictionary) -> Simulation:

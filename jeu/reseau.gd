@@ -13,14 +13,14 @@ signal fermee(raison: String)
 
 const PORT := 24680
 const PORT_ANNONCE := 24681
-const PROTOCOLE := 2
+const PROTOCOLE := 4
 const PLACES := 6
 const RETARD_MAX := 40  # tours d'avance tolérés sur le joueur le plus lent
 const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus
 	"aller": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT}, "assaut": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT},
 	"attaquer": {"ids": TYPE_ARRAY, "cible": TYPE_INT}, "recolter": {"ids": TYPE_ARRAY, "cible": TYPE_INT},
 	"renfort": {"cible": TYPE_INT}, "renfort_ressource": {"r": TYPE_INT}, "abriter": {"ids": TYPE_ARRAY, "cible": TYPE_INT},
-	"alerte": {}, "sortir": {"cible": TYPE_INT}, "batir": {"cible": TYPE_INT}, "construire": {"type": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT},
+	"consigne": {"ids": TYPE_ARRAY, "m": TYPE_STRING}, "alerte": {}, "sortir": {"cible": TYPE_INT}, "batir": {"cible": TYPE_INT}, "construire": {"type": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT},
 	"murer": {"cases": TYPE_ARRAY}, "former": {"type": TYPE_STRING}, "annuler_attente": {"i": TYPE_INT}, "tout_reparer": {},
 	"annuler": {"batiment": TYPE_INT}, "ralliement": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT}, "repartition": {"poids": TYPE_ARRAY},
 	"echanger": {"de": TYPE_INT, "vers": TYPE_INT}, "evoluer": {"voie": TYPE_STRING}, "detruire": {"cible": TYPE_INT}, "abandonner": {},
@@ -304,7 +304,7 @@ static func valide(c) -> bool:
 	for k in ["r", "de", "vers"]:
 		if c.has(k) and (not c[k] is int or c[k] < 0 or c[k] > 5):
 			return false
-	if c["t"] == "former" and (not Donnees.unites.has(c["type"]) or c["type"] in ["heros", "mammouth"]):
+	if c["t"] == "former" and (not Donnees.unites.has(c["type"]) or c["type"] == "heros" or Simulation.est_animal(c["type"])):
 		return false
 	return true
 

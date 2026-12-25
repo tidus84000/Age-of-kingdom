@@ -7,7 +7,10 @@ enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CH
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde"]
+
+# Consignes permanentes d'une troupe
+enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
 
 var id := 0
 var genre := UNITE
@@ -34,6 +37,9 @@ var vu_t := 0
 var abri := 0  # bâtiment où le villageois est caché
 var ancien := 0  # travail à reprendre après un ordre
 var ancien_metier := -1
+var consigne := LIBRE
+var poste := Vector2i(-1, -1)  # l'autre bout de la patrouille, ou le centre de la zone gardée
+var garde := 0  # qui l'on protège
 # Bâtiments et gisements
 var cx := 0
 var cy := 0

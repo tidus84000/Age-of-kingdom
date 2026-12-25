@@ -18,6 +18,7 @@ const MURS := ["mur", "porte"]
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport"]
 const AVIATION := ["ballon", "chasseur", "bombardier", "aigle"]
+const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
 const PAISIBLES := ["transport", "ballon"]  # n'attaquent jamais
 const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
@@ -29,7 +30,7 @@ const FILE_MAX := 15  # unités ou recherches par bâtiment
 
 var tour := 0
 var n := 48  # côté de la carte, en cases
-var pop_max := 60
+var pop_max := 100
 var departs: Array = []
 var graine := 0
 var rng := RandomNumberGenerator.new()
@@ -73,7 +74,6 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	s.graine = p_graine
 	s.rng.seed = p_graine
 	s.n = options.get("taille", 48)
-	s.pop_max = 70 if camps.size() == 2 else (60 if camps.size() <= 4 else 50)
 	var age: int = options.get("age", 0)
 	var c := Carte.generer(p_graine, s.n, camps.size(), options.get("relief", "terres"))
 	s.eau = c.eau
@@ -105,6 +105,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
 	for p in ([] if s.planete != "" else c.mammouths):
 		s._creer_unite("mammouth", NEUTRE, p)
+	for x in ([] if s.planete != "" else c.faune):
+		s._creer_unite(x[0], NEUTRE, x[1])
 	s._apres_joueurs()
 	if options.has("mission"):
 		Mission.preparer(s, options["mission"], options.get("difficulte", 1))
@@ -324,7 +326,10 @@ func case_de(e: Entite) -> Vector2i:
 	return Vector2i(e.x / CASE, e.y / CASE)
 
 func est_militaire(u: Entite) -> bool:
-	return not u.type in ["villageois", "mammouth", "peche"]
+	return not u.type in ["villageois", "peche"] and not est_animal(u.type)
+
+static func est_animal(type: String) -> bool:
+	return Donnees.unites.get(type, {}).get("animal", false)
 
 func population(j: int) -> int:
 	return unites[j].size()
@@ -557,7 +562,10 @@ func _executer(c: Dictionary) -> void:
 				u.etat = Entite.ATTAQUE
 				u.cible = v.id
 				u.metier = -1
+				u.consigne = Entite.LIBRE
 				u.chemin = PackedInt32Array()
+		"consigne":
+			_donner_consigne(j, c)
 		"recolter":
 			var g: Entite = ents.get(c["cible"])
 			if g == null:
@@ -827,6 +835,117 @@ func _servir_attente(j: int) -> void:
 			return
 		file.pop_front()
 
+func _donner_consigne(j: int, c: Dictionary) -> void:
+	var gens := _mes_unites(j, c["ids"]).filter(func(u): return not a_bord(u) and u.type != "villageois" and u.type != "peche")
+	var but := Vector2i(c.get("x", 0), c.get("y", 0))
+	match c["m"]:
+		"libre", "tenir":
+			for u in gens:
+				u.consigne = Entite.TENIR if c["m"] == "tenir" else Entite.LIBRE
+				u.etat = Entite.REPOS
+				u.cible = 0
+				u.chemin = PackedInt32Array()
+				u.dest = Vector2i(u.x, u.y)
+		"patrouille", "zone":
+			var ids := gens.map(func(u): return u.id)
+			var avant := gens.map(func(u): return Vector2i(u.x, u.y))
+			_deplacer_groupe(j, ids, but, Entite.ASSAUT)
+			for i in gens.size():
+				var u: Entite = gens[i]
+				u.consigne = Entite.PATROUILLE if c["m"] == "patrouille" else Entite.ZONE
+				u.poste = avant[i] if c["m"] == "patrouille" else but.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
+		"proteger":
+			var v: Entite = ents.get(c.get("cible", 0))
+			if v == null or v.genre == Entite.GISEMENT or v.joueur < 0 or ennemis(j, v.joueur):
+				return
+			for u in gens:
+				if u.id == v.id:
+					continue
+				_retenir(u)
+				u.consigne = Entite.PROTEGE
+				u.garde = v.id
+				u.etat = Entite.REPOS
+				u.cible = 0
+				u.metier = -1
+				u.chemin = PackedInt32Array()
+
+func _suivre_consigne(u: Entite) -> bool:
+	## Avant le comportement ordinaire. Vrai si la troupe n'a rien d'autre à faire ce tour-ci.
+	if u.etat == Entite.MARCHE:
+		return false
+	var c := carac(u)
+	if u.consigne == Entite.TENIR:
+		if u.etat == Entite.ATTAQUE:
+			return false
+		var v: Entite = ents.get(u.cible)
+		if v == null or v.pv <= 0 or distance(u, v) > c["portee"]:
+			u.cible = 0
+			if (tour + u.id) % 4 == 0:
+				v = _ennemi_proche(u, maxi(1500, c["portee"]), true)
+				if v and distance(u, v) <= c["portee"]:
+					u.cible = v.id
+		if u.cible != 0:
+			_combattre(u)
+		return true
+	var ancre := u.poste
+	var ami: Entite = null
+	if u.consigne == Entite.PROTEGE:
+		ami = ents.get(u.garde)
+		if ami == null or ami.pv <= 0 or ennemis(u.joueur, ami.joueur):
+			# Plus personne à protéger : on garde l'endroit
+			u.consigne = Entite.ZONE
+			u.poste = Vector2i(u.x, u.y)
+			u.dest = u.poste
+			return false
+		ancre = Vector2i(ami.x, ami.y)
+	elif u.consigne == Entite.PATROUILLE:
+		# Le bout de la ronde le plus proche sert de point d'attache
+		var a := maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y))
+		var b := maxi(absi(u.poste.x - u.x), absi(u.poste.y - u.y))
+		if u.cible == 0:
+			u.garde = u.x * 1000000 + u.y  # d'où l'on a quitté la ronde
+			if u.etat == Entite.REPOS and a <= 2500:
+				var ici := u.dest
+				u.dest = u.poste
+				u.poste = ici
+				u.etat = Entite.ASSAUT
+				u.chemin = PackedInt32Array()
+		ancre = Vector2i(u.garde / 1000000, u.garde % 1000000) if u.garde > 0 else (u.dest if a < b else u.poste)
+	var loin := maxi(absi(ancre.x - u.x), absi(ancre.y - u.y))
+	if u.cible != 0 and loin > LAISSE * CASE:
+		# On ne se laisse pas entraîner : retour sans se retourner
+		u.cible = 0
+		if u.consigne != Entite.PATROUILLE:
+			_rejoindre(u, ancre, Entite.MARCHE)
+		else:
+			u.etat = Entite.MARCHE
+			var suite := u.dest
+			_tracer(u, suite / CASE)
+			u.dest = suite
+		return false
+	if u.consigne == Entite.PATROUILLE:
+		return false
+	# Ceux qui montent la garde voient tout ce qui approche de ce qu'ils protègent
+	if u.cible == 0 and (tour + u.id) % 6 == 0 and ami:
+		var v := _ennemi_proche(ami, 7 * CASE, false)
+		if v and _peut_viser(u, v):
+			u.cible = v.id
+			u.chemin = PackedInt32Array()
+	if u.cible == 0 and ami and (tour + u.id) % 8 == 0 and loin > (2 + ami.taille) * CASE:
+		_rejoindre(u, ancre, Entite.ASSAUT)
+	elif u.cible == 0 and ami and loin <= (2 + ami.taille) * CASE and u.etat == Entite.REPOS:
+		u.dest = Vector2i(u.x, u.y)
+	return false
+
+func _rejoindre(u: Entite, p: Vector2i, etat: int) -> void:
+	## Chacun sa place autour du point, pour ne pas s'empiler.
+	var q: Vector2i = p / CASE + [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(2, 0), Vector2i(0, 2)][u.id % 8]
+	var libre: Array = _places(q.clamp(Vector2i.ZERO, Vector2i(n - 1, n - 1)), 1, _libre_pour(u))
+	if libre.is_empty() or not _tracer(u, libre[0]):
+		return
+	u.etat = etat
+	u.dest = libre[0] * CASE + Vector2i(CASE / 2, CASE / 2)
+
 func _deplacer_groupe(j: int, ids: Array, p: Vector2i, etat: int) -> void:
 	p = p.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
 	var tous := _mes_unites(j, ids).filter(func(u): return not a_bord(u))
@@ -847,7 +966,9 @@ func _conduire(groupe: Array, p: Vector2i, etat: int) -> void:
 		_retenir(u)
 		u.cible = 0
 		u.metier = -1
-		u.etat = etat
+		if u.consigne != Entite.TENIR:
+			u.consigne = Entite.LIBRE
+		u.etat = etat if u.consigne != Entite.TENIR else Entite.MARCHE
 		u.dest = q
 		# Les suivants reprennent la route du premier quand ils la voient
 		if chef and chef.chemin.size() > 1 and maxi(absi(chef.x - u.x), absi(chef.y - u.y)) < 7000 \
@@ -1037,8 +1158,8 @@ func avancer() -> void:
 				_pecheur(u)
 			elif u.type == "soin":
 				_soigneur(u)
-			elif u.type == "mammouth":
-				_mammouth(u)
+			elif u.joueur < 0:
+				_animal(u)
 			else:
 				_guerrier(u)
 	for x in _conversions:
@@ -1182,12 +1303,17 @@ func _enterrer() -> void:
 							_morts = true
 				if not mission.is_empty():
 					Mission.compter(self, e)
-				if e.joueur < 0 and e.type == "mammouth":
+				if e.joueur < 0 and est_animal(e.type):
 					var p := case_de(e)
 					if not grille.is_point_solid(p):
 						var g := _creer(Entite.GISEMENT, "gibier", NEUTRE)
-						_poser_gisement(g, p, Donnees.ressources["gisements"]["gibier"]["quantite"])
+						_poser_gisement(g, p, Donnees.unites[e.type]["viande"])
 						_degager_case(p, g)
+						# Les villageois qui l'ont abattu le dépècent aussitôt
+						for l in unites:
+							for u in l:
+								if u.type == "villageois" and u.cible == e.id:
+									_envoyer_recolter(u, g)
 			Entite.BATIMENT:
 				for u in unites[e.joueur]:
 					if u.abri == e.id:
@@ -1380,6 +1506,30 @@ func _chercher(u: Entite, metier: int) -> bool:
 				if d < md:
 					md = d
 					mieux = b
+		# Petit gibier près d'un dépôt : bon à prendre quand les baies s'épuisent
+		if md > 6 * CASE:
+			var proie: Entite = null
+			for v in unites[NEUTRE]:
+				if v.pv <= 0 or carac(v)["attaque"] > 0 or absi(v.x - u.x) > 14 * CASE or absi(v.y - u.y) > 14 * CASE:
+					continue
+				var dep := depot_proche(u.joueur, v)
+				if dep == null or distance(v, dep) > 10 * CASE:
+					continue
+				var d := distance(u, v) + distance(v, dep) * 2 + 5000
+				if d < md:
+					var deja := 0
+					for w in unites[u.joueur]:
+						deja += 1 if w.cible == v.id else 0
+					if deja < 2:
+						md = d
+						proie = v
+			if proie:
+				u.metier = 0
+				u.gisement = 0
+				u.etat = Entite.ATTAQUE
+				u.cible = proie.id
+				u.chemin = PackedInt32Array()
+				return true
 	if mieux == null:
 		u.metier = -1
 		u.gisement = 0
@@ -1696,6 +1846,8 @@ func _inaugurer(u: Entite, b: Entite) -> void:
 func _guerrier(u: Entite) -> void:
 	if (tour + u.id) % 10 == 0 and carac(u).get("champion", false):
 		_champion(u)
+	if u.consigne != Entite.LIBRE and _suivre_consigne(u):
+		return
 	match u.etat:
 		Entite.MARCHE:
 			if _avancer(u) and not _insister(u):
@@ -1832,6 +1984,7 @@ func _convertir(v: Entite, j: int) -> void:
 		unites[de].erase(u)
 		unites[j].append(u)
 		u.joueur = j
+		u.consigne = Entite.LIBRE
 		var pm: int = stats[j][u.type]["pv"] * 100
 		u.pv = maxi(1, u.pv * (pm / 100) / maxi(1, u.pv_max / 100))
 		u.pv_max = pm
@@ -2009,16 +2162,22 @@ func _batiment_proche(u: Entite) -> Entite:
 					mieux = b
 	return mieux
 
-func _mammouth(u: Entite) -> void:
+func _animal(u: Entite) -> void:
+	## Les gros font face, les petits détalent un instant puis se remettent à brouter.
 	if u.cible != 0:
 		var v: Entite = ents.get(u.cible)
-		var loin := maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 7 * CASE
-		if v == null or v.pv <= 0 or loin:
+		if carac(u)["attaque"] == 0:
 			u.cible = 0
-			_tracer(u, u.dest / CASE)
+			if v:
+				_fuir(u, v)
 		else:
-			_combattre(u)
-			return
+			var loin := maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 7 * CASE
+			if v == null or v.pv <= 0 or loin:
+				u.cible = 0
+				_tracer(u, u.dest / CASE)
+			else:
+				_combattre(u)
+				return
 	if not u.chemin.is_empty():
 		if _avancer(u):
 			u.chemin = PackedInt32Array()
@@ -2029,6 +2188,20 @@ func _mammouth(u: Entite) -> void:
 			var p := u.dest / CASE + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2))
 			if dedans(p) and not grille.is_point_solid(p):
 				_tracer(u, p)
+
+func _fuir(u: Entite, de: Entite) -> void:
+	## Une course à l'opposé du chasseur, puis on souffle : on finit toujours par le rattraper.
+	if u.recharge > 0:
+		return
+	u.recharge = 70
+	var v := Vector2i(u.x - de.x, u.y - de.y)
+	var m := maxi(1, maxi(absi(v.x), absi(v.y)))
+	var d: int = Donnees.unites[u.type]["fuite"]
+	for k in [d, d - 2]:
+		var p: Vector2i = case_de(u) + v * int(k) / m + Vector2i(rng.randi_range(-1, 1), rng.randi_range(-1, 1))
+		if dedans(p) and not grille.is_point_solid(p) and _tracer(u, p):
+			u.dest = Vector2i(p.x * CASE + CASE / 2, p.y * CASE + CASE / 2)
+			return
 
 func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 	var mieux: Entite = null
@@ -2089,6 +2262,8 @@ func _combattre(u: Entite) -> void:
 				return
 			u.etat = Entite.REPOS
 			u.dest = Vector2i(u.x, u.y)
+			if u.type == "villageois":
+				u.metier = -1  # proie perdue : on retrouve du travail
 		return
 	var c := carac(u)
 	if distance(u, v) <= c["portee"]:
@@ -2163,14 +2338,14 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	if c.get("champion", false):
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
-	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", "arc" if joueurs[maxi(0, a.joueur)]["age"] < 4 else "fusil"), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
+	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][joueurs[maxi(0, a.joueur)]["age"]]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if v.pv <= 0:
 		_morts = true
 		if a.joueur >= 0 and v.joueur >= 0:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 	elif v.genre == Entite.UNITE and v.cible == 0 and a.genre == Entite.UNITE:
 		# On riposte, sauf si on a reçu l'ordre de se replier
-		if v.type == "mammouth" or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
+		if v.joueur < 0 or (est_militaire(v) and v.type != "soin" and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
 			v.cible = a.id
 			v.chemin = PackedInt32Array()
 

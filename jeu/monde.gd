@@ -37,6 +37,8 @@ var _nb_bat := -1
 var _teintes := {}
 var vus := {}  # bâtiments adverses déjà aperçus
 var _projectiles: Array = []
+var nature: Nature
+var _chocs: Array = []  # [délai, matière, où]
 var _particules: Array = []
 var _marques: Array = []
 var _soins: Array = []
@@ -84,6 +86,7 @@ func couleur(j: int) -> Color:
 
 func _ready() -> void:
 	N = sim.n
+	nature = Nature.new(self)
 	if explore.size() != N * N:
 		explore.resize(N * N)
 	_visible.resize(N * N)
@@ -377,11 +380,13 @@ func _creer_vue(e: Entite) -> Dictionary:
 		(_couche_sol if e.type == "champ" else _couche).add_child(n)
 	else:
 		(_couche_air if e.type in Simulation.AVIATION else _couche).add_child(n)
-		if e.genre == Entite.GISEMENT or e.type == "mammouth":
+		if e.genre == Entite.GISEMENT or e.joueur < 0:
 			_habiller(v, nom, e.joueur)
 		if e.genre == Entite.GISEMENT:
 			# Léger désordre naturel
 			n.position += Vector2((e.cx * 31 + e.cy * 17) % 21 - 10, (e.cx * 13 + e.cy * 29) % 13 - 6)
+			if e.type == "gibier":
+				n.scale = Vector2.ONE * clampf(0.35 + e.pv_max / 1000000.0, 0.4, 1.0)  # une petite proie, un petit tas
 			if e.type in ["arbre", "baies"]:
 				n.scale = Vector2.ONE * (0.88 + ((e.cx * 11 + e.cy * 5) % 7) * 0.04)
 	if e.type == "villageois":
@@ -419,7 +424,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"fusee": return "fusee_9"
 		"villageois": return "villageois_%s_%d" % ["h" if id % 2 == 0 else "f", [0, 1, 1, 1, 1, 2, 2, 2, 3, 4][age]]
-		"mammouth": return "mammouth"
+		"mammouth", "biche", "cerf", "sanglier", "bison", "lapin", "castor", "oie": return type
 		"heros": return "heros_0"
 		"tortue", "aigle", "ours", "dragon", "tigre", "renard": return type
 		"belier": return "belier_%d" % [1, 1, 1, 3, 3, 5, 6, 6, 6, 9][age]
@@ -574,9 +579,11 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	var img := 0
 	var c := sim.carac(e)
 	if absi(dir.x) + absi(dir.y) > 60:
-		img = 1 + int(temps * (9.0 if not c.get("gros", false) and e.type != "mammouth" else 7.0) + v["phase"]) % 4
+		img = 1 + int(temps * (9.0 if not c.get("gros", false) and not e.type in ["mammouth", "bison"] else 7.0) + v["phase"]) % 4
 	else:
 		var g: Entite = null
+		if e.joueur < 0 and e.cible == 0 and sin(temps * 0.35 + v["phase"] * 3.0) > 0.1:
+			img = 5  # tête basse : il broute
 		if e.etat == Entite.RECOLTE or e.etat == Entite.CONSTRUIT:
 			var ph := fmod(temps * 1.3 + v["phase"], 1.0)
 			img = 5 if ph < 0.55 else 6
@@ -677,14 +684,11 @@ func evenement(ev: Dictionary) -> void:
 			var son: String = ev["son"]
 			var proche := ecran.has_point(a) or ecran.has_point(b)
 			if proche:
-				if son == "barrit":
-					Son.jouer("barrit", -4, 1500)
-				else:
-					Son.varier(son, -5 if son in ["canon", "roquette", "catapulte"] else -8)
+				_bruit_combat(ev, a if ev["t"] == "tir" else b)
 			if ev["t"] == "tir":
 				var de: Entite = sim.ents.get(ev["de"])
 				var h := 32.0 if de == null or de.genre == Entite.UNITE else (95.0 if de.type == "tour" else 70.0)
-				_projectiles.append({"a": a + Vector2(0, -h) + (hauteur(de) if de else Vector2.ZERO), "b": b, "t": 0.0, "g": son, "v": {"fusil": 9.0, "mitraille": 9.0, "laser": 7.0, "canon": 5.0, "roquette": 3.2, "catapulte": 1.8}.get(son, 4.5)})
+				_projectiles.append({"a": a + Vector2(0, -h) + (hauteur(de) if de else Vector2.ZERO), "b": b, "t": 0.0, "g": son, "choc": matiere(vise), "v": {"fusil": 9.0, "mitraille": 9.0, "laser": 7.0, "canon": 5.0, "roquette": 3.2, "catapulte": 1.8}.get(son, 4.5)})
 			else:
 				eclats(b, 3, Color("d9c8a8"))
 		"mort":
@@ -757,7 +761,57 @@ func eclats(p: Vector2, n: int, c: Color) -> void:
 func marquer(p: Vector2, c: Color) -> void:
 	_marques.append({"p": p, "t": 0.0, "c": c})
 
+func matiere(e: Entite) -> String:
+	## Ce qui résonne sous le coup ; "" pour un combattant à pied.
+	if e == null:
+		return ""
+	var age: int = sim.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0
+	if e.genre == Entite.UNITE:
+		match Donnees.unites[e.type].get("famille", ""):
+			"marine": return "coque" if age < 5 else "metal"
+			"engins": return "bois" if age < 5 and e.type != "tortue" else "metal"
+			"aviation": return "metal" if age >= 6 else ""
+			"montes": return "metal" if age >= 6 and not Donnees.unites[e.type].get("champion", false) else ""
+		return ""
+	if e.type == "champ":
+		return ""
+	if e.type == "port":
+		return "coque" if age < 5 else "beton"
+	if age == 9 and e.type in Simulation.MURS:
+		return "champ"
+	return ["bois", "bois", "pierre", "pierre", "pierre", "brique", "beton", "beton", "metal", "metal"][age]
+
+func _cote(p: Vector2) -> float:
+	return clampf((p.x - ecran.get_center().x) / maxf(1.0, ecran.size.x * 0.5), -1, 1)
+
+func _choc(nom: String, p: Vector2, volume: float) -> void:
+	if nom != "" and ecran.has_point(p):
+		Son.frapper("choc_" + nom, volume, _cote(p), 130)
+
+func _bruit_combat(ev: Dictionary, p: Vector2) -> void:
+	## Chaque unité, à chaque époque, a son propre bruit ; frapper un bâtiment ne sonne pas comme croiser le fer.
+	var de: Entite = sim.ents.get(ev["de"])
+	if de == null:
+		return
+	var nom := Son.arme(de.type, sim.joueurs[de.joueur]["age"] if de.joueur >= 0 else 0)
+	var vise: Entite = sim.ents.get(ev["vers"])
+	var m := matiere(vise)
+	if vise and vise.joueur < 0:
+		Son.frapper("cri_" + vise.type, -7.0, _cote(p), 1400)
+	if ev["t"] == "coup" and m != "":
+		if ResourceLoader.exists("res://assets/sons/combat/%s_mur_0.ogg" % nom):
+			nom += "_mur"
+		_chocs.append([0.1, m, p])  # l'arme touche un dixième de seconde après le début du geste
+	# Plus c'est loin du centre de l'écran, plus c'est discret
+	Son.frapper(nom, -1.5 - 4.0 * absf(_cote(p)), _cote(p), 1500 if de.type in ["elephant", "mammouth"] and nom.ends_with("_3") or de.type == "mammouth" else 100)
+
 func _avancer_effets(dt: float) -> void:
+	nature.avancer(dt)
+	for x in _chocs:
+		x[0] -= dt
+		if x[0] <= 0:
+			_choc(x[1], x[2], -6)
+	_chocs = _chocs.filter(func(x): return x[0] > 0)
 	for p in _projectiles:
 		p["t"] += dt * p["v"]
 		if p["t"] >= 1.0:
@@ -765,9 +819,10 @@ func _avancer_effets(dt: float) -> void:
 				eclats(p["b"], 12, Color("6b5a44"))
 				if p["g"] != "catapulte":
 					eclats(p["b"], 10, Color("ffb04a"))
-				if ecran.has_point(p["b"]):
-					Son.varier("explosion", -9, 150)
+					_choc("explosion", p["b"], -7)
+				_choc(p.get("choc", "") if p.get("choc", "") != "" else ("pierre" if p["g"] == "catapulte" else ""), p["b"], -3)
 			else:
+				_choc(p.get("choc", ""), p["b"], -13)
 				eclats(p["b"], 2, {"laser": Color("7fe6ff"), "priere": Color("ffd97a")}.get(p["g"], Color("cbbd9f")))
 	_projectiles = _projectiles.filter(func(p): return p["t"] < 1.0)
 	for p in _particules:
@@ -805,6 +860,7 @@ func losange(n: Node2D, cx: float, cy: float, t: float, c: Color, plein: bool) -
 		n.draw_polyline(pts, c, 3, true)
 
 func _dessiner_mer() -> void:
+	nature.dessiner_eau(_sous)
 	## Ombres des avions, bancs de poissons et sillages des navires.
 	for liste in sim.unites:
 		for u in liste:
@@ -884,11 +940,12 @@ func _dessiner_dessous() -> void:
 		if e == null:
 			continue
 		if e.genre == Entite.UNITE:
-			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
+			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type == "bison" else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
 			if e.ralliement.x >= 0 and e.joueur == moi:
 				_sous.draw_dashed_line(vers_ecran(e.x, e.y), vers_ecran(e.ralliement.x, e.ralliement.y), Color(1, 1, 1, 0.6), 2, 10)
+	_dessiner_consignes()
 	for c in _confirmations:
 		var u: Entite = sim.ents.get(c["u"])
 		var g: Entite = sim.ents.get(c["g"])
@@ -913,7 +970,35 @@ func _dessiner_dessous() -> void:
 		var ok: bool = fantome["ok"]
 		losange(_sous, fantome["x"], fantome["y"], fantome["taille"], Color(Style.VERT if ok else Style.ROUGE, 0.45), true)
 
+func _dessiner_consignes() -> void:
+	## Ce que font les troupes choisies : trajet de ronde, zone gardée, protégé.
+	var vus := {}
+	for id in selection:
+		var e: Entite = sim.ents.get(id)
+		if e == null or e.genre != Entite.UNITE or e.joueur != moi or vus.size() > 6:
+			continue
+		match e.consigne:
+			Entite.PATROUILLE:
+				var cle := (e.dest + e.poste) / 6000
+				if not vus.has(cle):
+					vus[cle] = true
+					var a := vers_ecran(e.dest.x, e.dest.y)
+					var b := vers_ecran(e.poste.x, e.poste.y)
+					_sous.draw_dashed_line(a, b, Color(Style.OCRE, 0.75), 3, 12)
+					_ellipse(_sous, a, 16, Color(Style.OCRE, 0.9), 3)
+					_ellipse(_sous, b, 16, Color(Style.OCRE, 0.9), 3)
+			Entite.ZONE:
+				if not vus.has(e.poste):
+					vus[e.poste] = true
+					_ellipse(_sous, vers_ecran(e.poste.x, e.poste.y), vers_ecran(6000, 0).x - vers_ecran(0, 0).x, Color(Style.OCRE, 0.55), 3)
+			Entite.PROTEGE:
+				var g: Entite = sim.ents.get(e.garde)
+				if g and not vus.has(e.garde):
+					vus[e.garde] = true
+					_ellipse(_sous, pos(g), 26.0 * g.taille + 3.0 * sin(temps * 3.0), Color("7fc8ff", 0.9), 3.5)
+
 func _dessiner_dessus() -> void:
+	nature.dessiner_ciel(_sur)
 	var choisis := {}
 	for i in selection:
 		choisis[i] = true
@@ -921,7 +1006,7 @@ func _dessiner_dessus() -> void:
 		for e in l:
 			if (e.pv < e.pv_max or choisis.has(e.id)) and e.abri == 0 and est_visible(e):
 				var grand: bool = e.type == "mammouth" or sim.carac(e).get("gros", false)
-				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else -54)), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
+				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else ({"lapin": -22, "castor": -24, "oie": -34, "sanglier": -44, "bison": -62}.get(e.type, -58) if e.joueur < 0 else -54))), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
 	for l in sim.batiments:
 		for b in l:
 			if b.joueur == moi and sim.carac(b).has("abri") and _nb_abrites.get(b.id, 0) > 0:

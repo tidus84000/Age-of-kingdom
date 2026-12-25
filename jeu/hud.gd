@@ -9,6 +9,8 @@ var ralliement := false
 var onglet := ""  # "", batir, former, evoluer, repartition
 
 var combat := false  # avancer en combattant au lieu d'aller tout droit
+var _defile := 0  # position du défilement des types d'unités
+var visee := ""  # consigne en attente d'un endroit ou d'une unité à toucher
 var debarquement := false  # le prochain toucher choisit où débarquer
 var par := 1  # unités formées par toucher
 var cat_batir := 0
@@ -46,9 +48,11 @@ var _appui := {}
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["tortue", "aigle", "ours", "dragon", "tigre", "renard", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "heros"]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome"]], ["Défense", ["tour", "mur", "porte", "fusee"]]]
 const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier"]]]
+const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
+	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
 const ETAPES := ["Forme des villageois (bouton Former)", "Touche une ressource en haut pour y envoyer un villageois", "Construis une hutte pour loger ton peuple", "Construis un camp de guerre",
 	"Forme 5 guerriers", "Change d'âge : touche le bouton doré en haut", "Atteins l'âge du fer", "Construis un atelier pour les montés", "Bâtis un marché pour échanger tes surplus", "Détruis les foyers adverses, ou vise les étoiles"]
@@ -414,7 +418,7 @@ func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
 	var j := partie.moi
-	var r := [par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
+	var r := [visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
 	var types := {}
 	for i in partie.monde.selection:
 		var e: Entite = s.ents[i]
@@ -508,6 +512,9 @@ func rafraichir() -> void:
 		"evoluer": _panneau_evoluer()
 		"repartition": _panneau_repartition()
 		"echange": _panneau_echange()
+		"ordres":
+			if not partie.choix_militaires().is_empty():
+				_panneau_consignes()
 		"ameliorer":
 			if not partie.batiments_choisis().is_empty() and s.ents[sel[0]].genre == Entite.BATIMENT and s.ents[sel[0]].joueur == partie.moi:
 				_panneau_ameliorer(s.ents[sel[0]])
@@ -588,6 +595,7 @@ func _retour() -> void:
 		onglet = ""
 		ralliement = false
 		debarquement = false
+		visee = ""
 		partie.selectionner([]), Vector2(70, 112))
 	b.icon = Style.image("i_fermer")
 	b.expand_icon = true
@@ -768,6 +776,39 @@ func _flotter(titre: String) -> VBoxContainer:
 	v.add_child(Style.etiquette(titre, 25, Style.OCRE, Style.titre))
 	_flottant.position = Vector2(m.x, m.y + 70)
 	return v
+
+func _panneau_consignes() -> void:
+	var v := _flotter("Consignes pour %d unités" % partie.choix_militaires().size())
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 8)
+	v.add_child(g)
+	for x in CONSIGNES:
+		var b := Style.bouton("", func():
+			onglet = ""
+			if x[0] in ["tenir", "libre"]:
+				partie.consigne(x[0])
+			else:
+				visee = x[0]
+				message({"patrouille": "Touche l'autre bout de la ronde", "proteger": "Touche le villageois, l'unité ou le bâtiment à protéger", "zone": "Touche le centre de la zone à garder"}[x[0]])
+			rafraichir(), Vector2(440, 84))
+		var w := HBoxContainer.new()
+		w.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 10)
+		w.add_theme_constant_override("separation", 12)
+		w.mouse_filter = MOUSE_FILTER_IGNORE
+		w.add_child(Style.icone(x[3], 46))
+		var t := VBoxContainer.new()
+		t.alignment = BoxContainer.ALIGNMENT_CENTER
+		t.add_theme_constant_override("separation", -2)
+		t.mouse_filter = MOUSE_FILTER_IGNORE
+		t.add_child(Style.etiquette(x[1], 20))
+		t.add_child(Style.etiquette(x[2], 15, Style.GRIS))
+		w.add_child(t)
+		b.add_child(w)
+		g.add_child(b)
+	v.add_child(Style.bouton("Fermer", func(): _basculer("ordres"), Vector2(160, 54)))
+	_centrer_flottant.call_deferred()
 
 func _panneau_evoluer() -> void:
 	var s := partie.sim
@@ -1129,11 +1170,39 @@ func _panneau_armee() -> void:
 	var s := partie.sim
 	var j := partie.moi
 	var choix := partie.choix_militaires()
+	var bc := _tuile("Combat : oui" if combat else "Combat : non", Style.icone("i_armee", 50), func():
+		combat = not combat
+		message("L'armée s'arrêtera pour se battre en chemin" if combat else "L'armée ira droit au but, puis se battra")
+		rafraichir(), 116)
+	if combat:
+		bc.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
+	var en_cours: Array = choix.map(func(i): return s.ents[i].consigne)
+	var quoi: int = en_cours[0] if en_cours.all(func(x): return x == en_cours[0]) else Entite.LIBRE
+	var bo := _tuile({"patrouille": "Touche où aller", "proteger": "Touche qui", "zone": "Touche où"}.get(visee, ["Consignes", "Patrouille", "Protège", "Garde", "Tient"][quoi]), Style.icone(["i_drapeau", "i_echange", "i_population", "i_cadre", "i_drapeau"][quoi], 52), func():
+		visee = ""
+		_basculer("ordres"), 122)
+	if visee != "" or quoi != Entite.LIBRE:
+		bo.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	_tuile("Repli", Style.icone("i_repli", 54), _repli)
+	var pleins := choix.filter(func(i): return s.ents[i].type == "transport" and s.abrites(s.ents[i]) > 0)
+	if not pleins.is_empty():
+		var bd := _tuile("Touche la rive" if debarquement else "Débarquer", Style.icone("i_drapeau", 54), func():
+			debarquement = not debarquement
+			message("Touche la terre où débarquer")
+			rafraichir(), 126)
+		if debarquement:
+			bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and s.nombre(j, "transport") > 0:
+		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.choix_militaires()), 120)
+	# Les types d'unités défilent du doigt quand il y en a beaucoup ; les ordres restent toujours visibles
+	var nb_types := 0
+	var debut := _contenu.get_child_count()
 	for l in ARMEE:
 		var tous: Array = s.unites[j].filter(func(u): return u.type == l).map(func(u): return u.id)
 		if tous.is_empty():
 			continue
 		var pris := tous.filter(func(i): return i in choix)
+		nb_types += 1
 		var b := _tuile(s.stats[j][l]["nom"], Style.portrait(l, 62, partie.monde.couleur(j), s.joueurs[j]["age"]), func():
 			var c := partie.choix_militaires()
 			if pris.is_empty():
@@ -1148,6 +1217,23 @@ func _panneau_armee() -> void:
 		else:
 			b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
 			b.add_theme_stylebox_override("hover", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	if nb_types > 5:
+		var rang := HBoxContainer.new()
+		rang.add_theme_constant_override("separation", 8)
+		for b in _contenu.get_children().slice(debut):
+			b.reparent(rang)
+			b.mouse_filter = MOUSE_FILTER_PASS
+		var sc := ScrollContainer.new()
+		sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
+		sc.custom_minimum_size = Vector2(600, 116)
+		sc.scroll_horizontal = _defile
+		sc.get_h_scroll_bar().value_changed.connect(func(x): _defile = int(x))
+		sc.add_child(rang)
+		_contenu.add_child(sc)
+		(func():
+			if is_instance_valid(sc):
+				sc.scroll_horizontal = _defile).call_deferred()
 	if choix.size() == 1:
 		var e: Entite = s.ents[choix[0]]
 		var v := VBoxContainer.new()
@@ -1158,23 +1244,6 @@ func _panneau_armee() -> void:
 		r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		v.add_child(r)
 		_contenu.add_child(v)
-	var bc := _tuile("Combat : oui" if combat else "Combat : non", Style.icone("i_armee", 50), func():
-		combat = not combat
-		message("L'armée s'arrêtera pour se battre en chemin" if combat else "L'armée ira droit au but, puis se battra")
-		rafraichir(), 116)
-	if combat:
-		bc.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
-	_tuile("Repli", Style.icone("i_repli", 54), _repli)
-	var pleins := choix.filter(func(i): return s.ents[i].type == "transport" and s.abrites(s.ents[i]) > 0)
-	if not pleins.is_empty():
-		var bd := _tuile("Touche la rive" if debarquement else "Débarquer", Style.icone("i_drapeau", 54), func():
-			debarquement = not debarquement
-			message("Touche la terre où débarquer")
-			rafraichir(), 126)
-		if debarquement:
-			bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
-	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and s.nombre(j, "transport") > 0:
-		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.choix_militaires()), 120)
 
 func _repli() -> void:
 	for b in partie.sim.batiments[partie.moi]:

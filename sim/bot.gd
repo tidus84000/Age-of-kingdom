@@ -8,9 +8,9 @@ const REGLAGES := [
 	{},
 	{"nom": "Débutant",  "techs": 0, "cadence": 60, "villageois": 10, "camps": 1, "vague": 5,  "debut": 6600, "contre": 0,  "evolue": 4800, "tours": 0, "repli": 0,  "chasse": 0,  "armee": 8,  "groupe": false},
 	{"nom": "Facile",    "techs": 3, "cadence": 45, "villageois": 14, "camps": 1, "vague": 7,  "debut": 6000, "contre": 0,  "evolue": 3300, "tours": 0, "repli": 0,  "chasse": 0,  "armee": 13, "groupe": false},
-	{"nom": "Normal",    "techs": 9, "cadence": 32, "villageois": 18, "camps": 1, "vague": 9,  "debut": 5400, "contre": 30, "evolue": 2400, "tours": 1, "repli": 0,  "chasse": 0,  "armee": 19, "groupe": false},
-	{"nom": "Difficile", "techs": 24, "cadence": 20, "villageois": 22, "camps": 2, "vague": 12, "debut": 4800, "contre": 45, "evolue": 1800, "tours": 2, "repli": 25, "chasse": 10, "armee": 27, "groupe": true},
-	{"nom": "Expert",    "techs": 99, "cadence": 7,  "villageois": 26, "camps": 2, "vague": 13, "debut": 4500, "contre": 65, "evolue": 1300, "tours": 3, "repli": 30, "chasse": 0,  "armee": 42, "groupe": true},
+	{"nom": "Normal",    "techs": 9, "cadence": 32, "villageois": 20, "camps": 1, "vague": 9,  "debut": 5400, "contre": 30, "evolue": 2400, "tours": 1, "repli": 0,  "chasse": 0,  "armee": 25, "groupe": false},
+	{"nom": "Difficile", "techs": 24, "cadence": 20, "villageois": 28, "camps": 2, "vague": 12, "debut": 4800, "contre": 45, "evolue": 1800, "tours": 2, "repli": 25, "chasse": 10, "armee": 45, "groupe": true},
+	{"nom": "Expert",    "techs": 99, "cadence": 7,  "villageois": 34, "camps": 2, "vague": 13, "debut": 4500, "contre": 65, "evolue": 1300, "tours": 3, "repli": 30, "chasse": 0,  "armee": 66, "groupe": true},
 ]
 const LIGNES := ["melee", "lance", "tir", "monte", "siege"]
 const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lance", "siege": "monte"}
@@ -312,7 +312,7 @@ func _armee(s: Simulation) -> void:
 			var proie: Entite = s.ents.get(u.cible)
 			if u.etat == Entite.REPOS and u.cible == 0:
 				libres.append(u.id)
-			elif u.etat == Entite.ATTAQUE and proie and proie.type == "mammouth":
+			elif u.etat == Entite.ATTAQUE and proie and proie.joueur < 0:
 				chasseurs.append(u.id)
 	if tous.is_empty():
 		memoire["assaut"] = false
@@ -397,6 +397,8 @@ func _armee(s: Simulation) -> void:
 		var proie: Entite = null
 		var md := 17000
 		for m in s.unites[-1]:
+			if not m.type in ["mammouth", "bison"]:
+				continue
 			var d := s.distance(m, foyer)
 			if d < md:
 				md = d

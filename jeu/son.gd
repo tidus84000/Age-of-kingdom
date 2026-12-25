@@ -16,13 +16,16 @@ static var tambours := true
 static var bavardage := 1  # 0 discret, 1 normal, 2 pipelette
 static var vibrations := true
 static var volumes := {"Master": 100, "Musique": 80, "Combat": 90, "Travail": 80, "Voix": 100, "Alertes": 90, "Ambiance": 70}
-const COMBAT := ["arc", "canon", "catapulte", "fronde", "fusil", "lame", "laser", "masse", "mitraille", "roquette", "explosion", "ecroulement", "barrit", "galop", "mecha", "moteur", "voix/clameur"]
+const COMBAT := ["ecroulement", "galop", "mecha", "moteur", "voix/clameur"]
+const MELEE_MAX := 10  # bruits de combat simultanés : au-delà, ce n'est plus qu'un brouhaha
 const TRAVAIL := ["bois", "marteau", "pioche", "soin", "pose"]
 static var _pile := {}  # pour ne pas répéter la même réplique
 
 static func canal(nom: String) -> String:
 	var famille := nom.trim_suffix("_" + nom.get_slice("_", nom.get_slice_count("_") - 1)) if nom.right(1).is_valid_int() else nom
-	return "Combat" if famille in COMBAT else ("Travail" if famille in TRAVAIL else "Alertes")
+	if nom == "oiseaux":
+		return "Ambiance"
+	return "Combat" if nom.begins_with("combat/") or famille in COMBAT else ("Travail" if famille in TRAVAIL else "Alertes")
 
 static func appliquer() -> void:
 	## Un canal de mixage par famille de sons.
@@ -36,6 +39,17 @@ static func appliquer() -> void:
 		AudioServer.set_bus_volume_db(i, linear_to_db(maxf(0.0001, pow(volumes[b] / 100.0, 1.6))))
 		AudioServer.set_bus_mute(i, volumes[b] == 0 or (b == "Master" and not actif))
 
+	# Les combats à gauche ou à droite de l'écran s'entendent du bon côté
+	for x in [["CombatG", -0.55], ["CombatD", 0.55]]:
+		if AudioServer.get_bus_index(x[0]) < 0:
+			var i := AudioServer.bus_count
+			AudioServer.add_bus(i)
+			AudioServer.set_bus_name(i, x[0])
+			AudioServer.set_bus_send(i, "Combat")
+			var p := AudioEffectPanner.new()
+			p.pan = x[1]
+			AudioServer.add_bus_effect(i, p)
+
 static func vibrer(ms: int) -> void:
 	if vibrations:
 		Input.vibrate_handheld(ms)
@@ -43,7 +57,7 @@ static func vibrer(ms: int) -> void:
 static func installer(n: Node) -> void:
 	appliquer()
 	_lecteurs.clear()
-	for i in 14:
+	for i in 24:
 		var l := AudioStreamPlayer.new()
 		n.add_child(l)
 		_lecteurs.append(l)
@@ -89,6 +103,42 @@ static func jouer(nom: String, volume := 0.0, ecart := 90) -> void:
 			l.pitch_scale = randf_range(0.95, 1.05)
 			l.play()
 			return
+
+static var _armes := {}
+static var _variante := {}
+
+static func arme(type: String, age: int) -> String:
+	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
+	var cle := "%s_%d" % [type, age]
+	if not _armes.has(cle):
+		_armes[cle] = ""
+		for a in range(age, -1, -1) + range(age + 1, 10):
+			if ResourceLoader.exists("res://assets/sons/combat/%s_%d_0.ogg" % [type, a]):
+				_armes[cle] = "%s_%d" % [type, a]
+				break
+	return _armes[cle]
+
+static func frapper(nom: String, volume: float, cote: float, ecart := 100) -> void:
+	## Bruit de combat. cote : -1 à gauche de l'écran, 1 à droite.
+	var t := Time.get_ticks_msec()
+	if nom == "" or not actif or t - _dernier.get(nom, -10000) < ecart:
+		return
+	var libre: AudioStreamPlayer = null
+	var n := 0
+	for l in _lecteurs:
+		if not l.playing:
+			libre = l
+		elif l.bus.begins_with("Combat"):
+			n += 1
+	if libre == null or n >= MELEE_MAX:
+		return
+	_dernier[nom] = t
+	_variante[nom] = (_variante.get(nom, randi() % 3) + 1 + randi() % 2) % 3  # jamais deux fois la même de suite
+	libre.stream = load("res://assets/sons/combat/%s_%d.ogg" % [nom, _variante[nom]])
+	libre.bus = "CombatG" if cote < -0.33 else ("CombatD" if cote > 0.33 else "Combat")
+	libre.volume_db = volume - 0.6 * n  # plus il y a de bruit, moins chacun ressort
+	libre.pitch_scale = randf_range(0.94, 1.07)
+	libre.play()
 
 static func varier(nom: String, volume := 0.0, ecart := 90) -> void:
 	## Sons qui existent en trois variantes.

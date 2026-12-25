@@ -10,6 +10,7 @@ var rng := RandomNumberGenerator.new()
 var eau := {}
 var gisements := {}
 var mammouths: Array = []
+var faune: Array = []  # [type, case]
 var relief := "terres"  # "terres", "lac", "baies" ou "iles"
 var departs: Array = []  # coin du foyer de chaque joueur
 
@@ -67,6 +68,44 @@ func _remplir(joueurs: int) -> void:
 		var p := _hasard(4)
 		if _loin(p, 13) and _libre(p) and not p in mammouths:
 			mammouths.append(p)
+	_peupler()
+
+func _peupler() -> void:
+	## Du gibier partout, par petits groupes espacés : vivant sans encombrer.
+	var s := mini(n * n, 6400)
+	# Chacun trouve une harde et des lapins à une distance raisonnable de chez lui
+	var tourne := rng.randi_range(0, 7)
+	var foyers: Array = []
+	for d in departs:
+		for x in [["biche", 2, 11], ["lapin", 5, 9]]:
+			foyers.append([x[0], d + Vector2i(1, 1) + _dir(tourne + x[1], x[2])])
+	for x in [["biche", 1000], ["lapin", 900], ["sanglier", 1100], ["bison", 1900], ["oie", 1000], ["castor", 1300]]:
+		for i in maxi(1, s / int(x[1])):
+			var bord: bool = x[0] in ["oie", "castor"]
+			for essai in (200 if bord else 40):
+				var p := _hasard(3)
+				if _loin(p, 9 if bord else 11) and _libre(p) and (not bord or _rive(p)) \
+						and foyers.all(func(q): return (q[1] - p).length_squared() > 30) and mammouths.all(func(q): return (q - p).length_squared() > 16):
+					foyers.append([x[0], p])
+					break
+	for q in foyers:
+		var groupe: Array = {"biche": ["cerf", "biche", "biche", "biche"], "lapin": ["lapin", "lapin"], "sanglier": ["sanglier", "sanglier"], "bison": ["bison", "bison", "bison"],
+			"oie": ["oie", "oie", "oie", "oie"], "castor": ["castor", "castor"]}[q[0]]
+		if q[0] in ["biche", "bison"] and rng.randi_range(0, 1) == 0:
+			groupe.pop_back()
+		for t in groupe:
+			for essai in 12:
+				var p: Vector2i = q[1] + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2))
+				if _libre(p) and _loin(p, 5) and faune.all(func(z): return z[1] != p):
+					faune.append([t, p])
+					break
+
+func _rive(p: Vector2i) -> bool:
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			if eau.has(p + Vector2i(x, y)):
+				return true
+	return false
 
 func _creuser(joueurs: int, angle0: int) -> void:
 	## Grandes eaux, toujours à égale distance des camps, puis bancs de poissons.

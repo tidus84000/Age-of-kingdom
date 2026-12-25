@@ -4,7 +4,7 @@ extends RefCounted
 
 const VOLUMES := [["Master", "Volume général", ""], ["Musique", "Musique", "Thèmes de chaque âge et tambours"], ["Combat", "Combats", "Armes, explosions, écroulements"],
 	["Travail", "Travaux", "Haches, pioches, marteaux"], ["Voix", "Répliques", "Villageois, guerriers et récits"], ["Alertes", "Alertes et interface", "Cors, fins de chantier, touches"], ["Ambiance", "Nature", "Vent et oiseaux"]]
-const ESSAIS := {"Master": "fini", "Combat": "lame_0", "Travail": "bois_0", "Alertes": "cor_alerte"}
+const ESSAIS := {"Master": "fini", "Combat": "combat/melee_3_0", "Travail": "bois_0", "Alertes": "cor_alerte"}
 
 static func panneau(appliquer: Callable = Callable()) -> Control:
 	var h := HBoxContainer.new()
