@@ -41,6 +41,22 @@ func _init() -> void:
 					eres += g.empires[g.gagnant]["ere"]
 			durees.sort()
 			print(cas, " taille ", taille, " : minutes ", durees[0], "/", durees[nb / 2], "/", durees[-1], "  victoires ", gains, "  ère finale ", eres * 10 / nb / 10.0, "  portes ", portes)
+	# Pouvoirs : chacun fait ce qu'il dit, et rien avant son âge
+	var gp := Galaxie.nouvelle(3, [{"civ": "inde", "niveau": 0}, {"civ": "chine", "niveau": 0}], 0)
+	gp._pouvoir(0, 1, 0)
+	var bon: bool = not gp.mondes[0].get("terraforme", false)
+	gp.empires[0]["ere"] = 4
+	var av: Array = [gp.mondes[0]["troupes"], gp.mondes[0]["taille"], gp.defense(0), gp.mondes[1]["troupes"]]
+	for k in 3:
+		gp._pouvoir(0, k, 0)
+	gp._pouvoir(0, 3, 1)
+	gp.commander({"j": 0, "t": "envoyer", "de": [0], "vers": 5, "part": 50})
+	gp.avancer()
+	gp.commander({"j": 0, "t": "pouvoir", "k": 4})
+	gp.avancer()
+	bon = bon and av[0] == 20000 and gp.mondes[0]["taille"] == av[1] + 1 and gp.defense(0) == av[2] * 2 and gp.mondes[1]["troupes"] < av[3] * 7 / 10 and gp.flottes.is_empty() and gp.empires[0]["recharges"].all(func(q): return q > 0)
+	print("pouvoirs : ", "OK" if bon else "ÉCHEC")
+	erreurs += int(not bon)
 	# Sauvegarde : deux copies avancent pareil
 	var g1 := Galaxie.nouvelle(5, [{"civ": "inde", "niveau": 3}, {"civ": "chine", "niveau": 4}], 1)
 	for i in 700:

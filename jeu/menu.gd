@@ -206,7 +206,7 @@ func course() -> void:
 	v.add_theme_constant_override("separation", 12)
 	m.add_child(v)
 	v.add_child(Style.etiquette("Course galactique", 44, Style.OCRE, Style.titre))
-	v.add_child(_texte("Chaque empire part d'un seul monde. Évolue plus vite que les autres : chaque ère porte tes flottes plus loin, plus vite et plus fort. Tiens %d %% des mondes, ou ouvre la Porte galactique, pour gagner." % Galaxie.SEUIL, 21, Style.CREME))
+	v.add_child(_texte("Chaque empire part d'un seul monde. Évolue plus vite que les autres : des colonies orbitales au voyage interstellaire, chaque âge apporte un vaisseau et un pouvoir. Tiens %d %% des mondes, ou ouvre la Porte galactique, pour gagner." % Galaxie.SEUIL, 21, Style.CREME))
 	var p := PanelContainer.new()
 	v.add_child(p)
 	var q := VBoxContainer.new()

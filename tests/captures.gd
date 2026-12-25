@@ -722,6 +722,23 @@ func nouveautes() -> void:
 		await image("80_ere")
 		await bouton("Savoir : Recherche +20 %, défense +10 %")
 		await attendre(0.6)
+		x2.pouvoir(0)
+		await doigt(x2._pos(x2.g.possede(0)[0]))
+		await attendre(0.5)
+		verifier("ravitaillement donné du doigt", x2.g.empires[0]["recharges"][0] > 0 and x2.vise == -1)
+		x2.g.empires[0]["ere"] = 4
+		for j in x2.g.empires.size():
+			var de: int = x2.g.possede(j)[0] if not x2.g.possede(j).is_empty() else 0
+			x2.g.empires[j]["ere"] = [4, 2, 3][j % 3]
+			for q in 2:
+				x2.g.flottes.append({"id": 900 + j * 2 + q, "j": j, "de": de, "vers": (de + 3 + q * 4) % x2.g.mondes.size(), "n": 20 + 40 * q, "fait": 90000, "total": 400000})
+		x2.g._pouvoir(0, 1, chez)
+		x2.g._pouvoir(0, 2, chez)
+		x2._effet_pouvoir({"j": 0, "k": 1, "monde": chez})
+		await attendre(0.3)
+		await image("80b_vaisseaux")
+		x2.g.flottes.clear()
+		x2.g.empires[0]["ere"] = 1
 		verifier("nouvelle ère", x2.g.empires[0]["ere"] == 1)
 	# Un assaut commandé au sol
 	var adverse: int = x2.g.possede(1)[0] if not x2.g.possede(1).is_empty() else x2.g.possede(2)[0]

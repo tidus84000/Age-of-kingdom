@@ -4,17 +4,26 @@ extends RefCounted
 ## pour aller plus loin. Même règle que le reste de `sim/` : que des entiers, le hasard par `rng`,
 ## et tout le monde passe par `commander()`.
 
-const VERSION := 1
+const VERSION := 2
 const PAR_S := 5
 const LARGEUR := 1560
 const HAUTEUR := 560
 const TAILLES := [14, 20, 27]
+# Les âges d'après les fusées. Chacun apporte un vaisseau et un pouvoir, qui reste acquis ensuite.
 const ERES := [
-	{"nom": "Fusées chimiques", "portee": 250, "vitesse": 17, "cout": 0},
-	{"nom": "Voiles solaires", "portee": 340, "vitesse": 24, "cout": 110},
-	{"nom": "Moteurs à fusion", "portee": 460, "vitesse": 34, "cout": 420},
-	{"nom": "Antimatière", "portee": 640, "vitesse": 48, "cout": 1000},
-	{"nom": "Trous de ver", "portee": 5000, "vitesse": 80, "cout": 2100}]
+	{"nom": "Colonies orbitales", "portee": 250, "vitesse": 17, "cout": 0, "vaisseau": "Navette"},
+	{"nom": "Terraformation", "portee": 340, "vitesse": 24, "cout": 110, "vaisseau": "Cargo à serres"},
+	{"nom": "Fusion", "portee": 460, "vitesse": 34, "cout": 290, "vaisseau": "Croiseur à fusion"},
+	{"nom": "Vaisseaux-mondes", "portee": 640, "vitesse": 48, "cout": 560, "vaisseau": "Vaisseau-monde"},
+	{"nom": "Voyage interstellaire", "portee": 5000, "vitesse": 80, "cout": 950, "vaisseau": "Nef interstellaire"}]
+# cible : "mien", "autre" ou "" ; recharge en secondes de course courte
+const POUVOIRS := [
+	{"nom": "Ravitailler", "texte": "+15 troupes sur un de tes mondes", "cible": "mien", "recharge": 45},
+	{"nom": "Terraformer", "texte": "Agrandit un de tes mondes, une fois chacun", "cible": "mien", "recharge": 50},
+	{"nom": "Bouclier", "texte": "Défense doublée sur un monde, un moment", "cible": "mien", "recharge": 60},
+	{"nom": "Frappe orbitale", "texte": "Détruit 35 % des troupes d'un monde à portée", "cible": "autre", "recharge": 70},
+	{"nom": "Saut", "texte": "Toutes tes flottes arrivent d'un coup", "cible": "", "recharge": 80}]
+const BOUCLIER_DUREE := 25 * PAR_S
 # Deux voies à chaque passage d'ère, comme pour les âges
 const VOIES := {"a": {"nom": "Armada", "texte": "Attaque +15 %", "effets": {"attaque": 15}},
 	"b": {"nom": "Savoir", "texte": "Recherche +20 %, défense +10 %", "effets": {"science": 20, "defense": 10}}}
@@ -22,10 +31,10 @@ const PRIORITES := [["Recherche", 75], ["Équilibre", 50], ["Flottes", 20]]  # p
 const NATURES := {
 	"ordinaire": "Monde ordinaire", "science": "Laboratoires : recherche doublée",
 	"industrie": "Chantiers : flottes plus rapides à former", "fort": "Forteresse : défense +50 %"}
-const PORTE_COUT := 4200  # recherche demandée par la Porte galactique
+const PORTE_COUT := 2400  # recherche demandée par la Porte galactique
 const PORTE_DUREE := 90 * PAR_S
-const RYTHMES := [100, 55, 30]  # courte, normale, longue
-const SEUIL := 60  # pour cent des mondes à tenir pour gagner
+const RYTHMES := [90, 52, 30]  # courte, normale, longue
+const SEUIL := 75  # pour cent des mondes à tenir pour gagner
 const NOMS := ["Aldara", "Boréon", "Cyrane", "Drakir", "Élysis", "Fomora", "Galdor", "Hespéra", "Ixion", "Jorun", "Képhra", "Lyssia", "Mirador", "Nébula", "Orphée",
 	"Pélagor", "Quasar", "Rhéa", "Séléna", "Tharsis", "Umbriel", "Véga", "Wotan", "Xanthe", "Yggdra", "Zéphyr", "Ambre", "Brume", "Corail", "Dune"]
 
@@ -48,7 +57,7 @@ static func nouvelle(graine: int, camps: Array, taille: int, duree := 0) -> Gala
 	g.rythme = RYTHMES[duree]
 	g.rng.seed = graine
 	for c in camps:
-		g.empires.append({"civ": c["civ"], "niveau": c["niveau"], "ere": 0, "science": 0, "priorite": 1, "voies": [], "bonus": {"attaque": 0, "science": 0, "defense": 0}, "vivant": true})
+		g.empires.append({"civ": c["civ"], "niveau": c["niveau"], "ere": 0, "science": 0, "priorite": 1, "voies": [], "recharges": [0, 0, 0, 0, 0], "bonus": {"attaque": 0, "science": 0, "defense": 0}, "vivant": true})
 	g._placer(TAILLES[taille], camps.size())
 	return g
 
@@ -134,7 +143,45 @@ func defense(i: int) -> int:
 	var d := 110
 	if m["j"] >= 0:
 		d += 20 * empires[m["j"]]["ere"] + empires[m["j"]]["bonus"]["defense"]
+	if m.get("bouclier", 0) > 0:
+		d *= 2
 	return d * (150 if m["nature"] == "fort" else 100) / 100
+
+func duree_recharge(k: int) -> int:
+	return POUVOIRS[k]["recharge"] * PAR_S * 100 / rythme
+
+func pouvoir_pret(j: int, k: int) -> bool:
+	return empires[j]["ere"] >= k and empires[j]["recharges"][k] <= 0
+
+func cible_valable(j: int, k: int, i: int) -> bool:
+	if i < 0 or i >= mondes.size():
+		return POUVOIRS[k]["cible"] == ""
+	var m: Dictionary = mondes[i]
+	match k:
+		0: return m["j"] == j
+		1: return m["j"] == j and not m.get("terraforme", false)
+		2: return m["j"] == j and m.get("bouclier", 0) <= 0
+		3: return m["j"] != j and m.get("bouclier", 0) <= 0 and possede(j).any(func(q): return accessible(j, q, i))
+	return true
+
+func _pouvoir(j: int, k: int, i: int) -> void:
+	if k < 0 or k >= POUVOIRS.size() or not pouvoir_pret(j, k) or not cible_valable(j, k, i):
+		return
+	match k:
+		0: mondes[i]["troupes"] += 15000
+		1:
+			mondes[i]["taille"] += 1
+			mondes[i]["terraforme"] = true
+		2: mondes[i]["bouclier"] = BOUCLIER_DUREE * 100 / rythme
+		3: mondes[i]["troupes"] = mondes[i]["troupes"] * 65 / 100
+		4:
+			var ici := flottes.filter(func(f): return f["j"] == j)
+			if ici.is_empty():
+				return
+			for f in ici:
+				f["fait"] = f["total"]
+	empires[j]["recharges"][k] = duree_recharge(k)
+	evenements.append({"t": "pouvoir", "j": j, "k": k, "monde": i})
 
 func rendement(j: int) -> Array:
 	## [recherche, troupes] produites par seconde, en millièmes.
@@ -180,6 +227,12 @@ func avancer() -> void:
 			m["troupes"] += p[1]
 		elif m["troupes"] > plafond(i) * 1000 + 1000:
 			m["troupes"] -= 60  # une garnison trop nombreuse se disperse peu à peu
+	for e in empires:
+		for k in 5:
+			e["recharges"][k] = maxi(0, e["recharges"][k] - 1)
+	for m in mondes:
+		if m.get("bouclier", 0) > 0:
+			m["bouclier"] -= 1
 	for f in flottes.duplicate():
 		f["fait"] += ERES[empires[f["j"]]["ere"]]["vitesse"] * 10 * rythme / PAR_S
 		if f["fait"] >= f["total"]:
@@ -214,6 +267,8 @@ func _executer(c: Dictionary) -> void:
 				evenements.append({"t": "depart", "j": j, "de": i})
 		"priorite":
 			e["priorite"] = clampi(c["v"], 0, 2)
+		"pouvoir":
+			_pouvoir(j, c["k"], c.get("monde", -1))
 		"porte":
 			if peut_porte(j) and c["monde"] in possede(j):
 				e["science"] -= PORTE_COUT * 1000
@@ -291,6 +346,8 @@ func _bot(j: int) -> void:
 		var abri := miens.duplicate()
 		abri.sort_custom(func(a, b): return mondes[a]["troupes"] * defense(a) > mondes[b]["troupes"] * defense(b))
 		commander({"j": j, "t": "porte", "monde": abri[0]})
+	if niv > 1:
+		_bot_pouvoirs(j, miens, niv)
 	# Priorité : évoluer tant que personne ne menace, s'armer quand il ne reste que des rivaux à prendre
 	var menace := flottes.any(func(f): return f["j"] != j and mondes[f["vers"]]["j"] == j)
 	var v := 1
@@ -351,6 +408,40 @@ func _bot(j: int) -> void:
 			if mondes[miens[i]]["troupes"] > plafond(miens[i]) * 700 and accessible(j, miens[i], miens[0]):
 				commander({"j": j, "t": "envoyer", "de": [miens[i]], "vers": miens[0], "part": 70})
 				break
+
+func _bot_pouvoirs(j: int, miens: Array, niv: int) -> void:
+	# Le monde que des flottes adverses vont faire tomber
+	var danger := -1
+	for i in miens:
+		var venant := 0
+		for f in flottes:
+			if f["j"] != j and f["vers"] == i:
+				venant += f["n"] * force(f["j"])
+		if venant > mondes[i]["troupes"] / 1000 * defense(i):
+			danger = i
+	if danger >= 0:
+		for k in [2, 0]:
+			if pouvoir_pret(j, k) and cible_valable(j, k, danger):
+				commander({"j": j, "t": "pouvoir", "k": k, "monde": danger})
+				return
+	if niv >= 3 and porte.get("j", -1) == j and pouvoir_pret(j, 2) and cible_valable(j, 2, porte["monde"]):
+		commander({"j": j, "t": "pouvoir", "k": 2, "monde": porte["monde"]})
+	if pouvoir_pret(j, 1):
+		var l := miens.filter(func(i): return cible_valable(j, 1, i))
+		if not l.is_empty():
+			l.sort_custom(func(a, b): return mondes[a]["taille"] * 2 + int(mondes[a]["nature"] == "science") > mondes[b]["taille"] * 2 + int(mondes[b]["nature"] == "science"))
+			commander({"j": j, "t": "pouvoir", "k": 1, "monde": l[0]})
+	elif pouvoir_pret(j, 3):
+		var mieux := -1
+		for i in mondes.size():
+			if mondes[i]["troupes"] > 25000 and cible_valable(j, 3, i) and (mieux < 0 or porte.get("monde", -1) == i or (mondes[i]["troupes"] > mondes[mieux]["troupes"] and porte.get("monde", -1) != mieux)):
+				mieux = i
+		if mieux >= 0:
+			commander({"j": j, "t": "pouvoir", "k": 3, "monde": mieux})
+	elif pouvoir_pret(j, 4) and flottes.any(func(f): return f["j"] == j and f["total"] - f["fait"] > 150000):
+		commander({"j": j, "t": "pouvoir", "k": 4})
+	elif pouvoir_pret(j, 0) and niv >= 3:
+		commander({"j": j, "t": "pouvoir", "k": 0, "monde": miens[0]})
 
 # ---------------------------------------------------------------- sauvegarde
 

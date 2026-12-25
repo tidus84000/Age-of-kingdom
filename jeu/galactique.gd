@@ -32,6 +32,8 @@ var _echelle := 1.0
 var _origine := Vector2.ZERO
 var _t := 0.0
 var _eclats: Array = []
+var vise := -1  # pouvoir qui attend sa cible
+var _pouvoirs: Array = []
 var _glisse_de := -1
 var _doigt := Vector2.ZERO
 var _etoiles := PackedVector3Array()
@@ -71,9 +73,7 @@ func _ready() -> void:
 	_ciel.draw.connect(_dessiner_fond)
 	add_child(_ciel)
 	for i in g.mondes.size():
-		var m: Dictionary = g.mondes[i]
-		var teinte: Color = [Color("7fa6d8"), Color("d8925c"), Color("8fc49a"), Color("cdbb8a"), Color("a58ad0"), Color("c96a55"), Color("6fc3c4")][m["graine"] % 7]
-		var b := Globe.creer(17.0 + 7 * m["taille"], teinte, m["graine"], m["graine"] % 3 == 0, m["graine"] % 5 == 1, 0.35 if m["graine"] % 2 else 0.0)
+		var b := _globe(i)
 		_globes.append(b)
 		add_child(b)
 	_dessus.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -118,11 +118,29 @@ func _ready() -> void:
 	_msg.add_theme_color_override("font_outline_color", Color.BLACK)
 	_msg.mouse_filter = MOUSE_FILTER_IGNORE
 	add_child(_msg)
+	var pv := HBoxContainer.new()
+	pv.add_theme_constant_override("separation", 6)
+	add_child(pv)
+	for k in 5:
+		var b := Pouvoir.new()
+		b.course = self
+		b.k = k
+		b.pressed.connect(func(): pouvoir(k))
+		pv.add_child(b)
+		_pouvoirs.append(b)
+	pv.set_anchors_and_offsets_preset(PRESET_BOTTOM_RIGHT)
+	pv.position = Vector2(size.x - 5 * 70 - 4 - e.z, size.y - 80 - e.w)
 	resized.connect(_placer)
 	_placer()
 	_rafraichir()
 	if not g.debarquement.is_empty():
 		_proposer()
+
+func _globe(i: int) -> Globe:
+	var m: Dictionary = g.mondes[i]
+	var teinte: Color = [Color("7fa6d8"), Color("d8925c"), Color("8fc49a"), Color("cdbb8a"), Color("a58ad0"), Color("c96a55"), Color("6fc3c4")][m["graine"] % 7]
+	var vert: bool = m.get("terraforme", false)
+	return Globe.creer(17.0 + 7 * m["taille"], Color("4d9f6a") if vert else teinte, m["graine"], m["graine"] % 3 == 0 and not vert, m["graine"] % 5 == 1, 0.6 if vert else (0.35 if m["graine"] % 2 else 0.0))
 
 func dire(s: String, c := Style.CREME) -> void:
 	_msg.text = s
@@ -192,7 +210,9 @@ func _evenement(ev: Dictionary) -> void:
 		"ere":
 			if ev["j"] == moi:
 				Son.jouer("age")
-			dire(("Nouvelle ère : " if ev["j"] == moi else _nom(ev["j"]) + " passe à : ") + Galaxie.ERES[ev["ere"]]["nom"], Style.OCRE if ev["j"] == moi else Style.GRIS)
+			dire(("Nouvel âge : " if ev["j"] == moi else _nom(ev["j"]) + " passe à : ") + Galaxie.ERES[ev["ere"]]["nom"], Style.OCRE if ev["j"] == moi else Style.GRIS)
+		"pouvoir":
+			_effet_pouvoir(ev)
 		"porte":
 			Son.jouer("cor_alerte")
 			dire("Ta Porte galactique s'ouvre : tiens %s !" % g.mondes[ev["monde"]]["nom"] if ev["j"] == moi else "%s ouvre une Porte galactique sur %s : prends ce monde, vite !" % [_nom(ev["j"]), g.mondes[ev["monde"]]["nom"]], Style.OCRE if ev["j"] == moi else Style.ROUGE)
@@ -204,6 +224,107 @@ func _evenement(ev: Dictionary) -> void:
 			_proposer()
 	if g.gagnant >= 0 and _fenetre == null:
 		_fin()
+
+func pouvoir(k: int) -> void:
+	var d: Dictionary = Galaxie.POUVOIRS[k]
+	Son.jouer("clic")
+	if g.empires[moi]["ere"] < k:
+		dire("%s : arrive avec l'âge « %s »" % [d["nom"], Galaxie.ERES[k]["nom"]], Style.GRIS)
+	elif not g.pouvoir_pret(moi, k):
+		dire("%s : encore %d s" % [d["nom"], ceili(g.empires[moi]["recharges"][k] * TIC)], Style.GRIS)
+	elif d["cible"] == "":
+		if g.flottes.any(func(f): return f["j"] == moi):
+			ordre({"t": "pouvoir", "k": k})
+		else:
+			dire("Aucune flotte en route", Style.GRIS)
+	elif vise == k:
+		vise = -1
+	else:
+		vise = k
+		choisis = []
+		dire("%s : %s. Touche le monde." % [d["nom"], d["texte"]], Style.OCRE)
+
+func _effet_pouvoir(ev: Dictionary) -> void:
+	var a_moi: bool = ev["j"] == moi
+	var i: int = ev["monde"]
+	var teinte: Color = [Color("ffd97a"), Color("7fe08c"), Color("7fc8ff"), Color("ff7a4a"), Color("c9a2ff")][ev["k"]]
+	if i >= 0:
+		for q in 3:
+			_eclats.append([_pos(i), teinte, -0.18 * q])
+	var n: String = g.mondes[i]["nom"] if i >= 0 else ""
+	match ev["k"]:
+		0:
+			if a_moi:
+				Son.jouer("forme")
+		1:
+			_globes[i].queue_free()
+			_globes[i] = _globe(i)
+			add_child(_globes[i])
+			move_child(_globes[i], 1)
+			_globes[i].placer(_pos(i))
+			if a_moi:
+				Son.jouer("fini")
+				dire("%s verdit et s'agrandit" % n, Style.VERT)
+		2:
+			if a_moi:
+				Son.jouer("soin")
+		3:
+			Son.frapper("bombarde_8", -4, 0.0)
+			if g.mondes[i]["j"] == moi:
+				dire("Frappe orbitale sur %s !" % n, Style.ROUGE)
+			elif a_moi:
+				dire("%s perd un tiers de ses troupes" % n, Style.OCRE)
+		4:
+			Son.frapper("navire_9", -5, 0.0)
+			if a_moi:
+				dire("Saut !", Style.OCRE)
+
+class Pouvoir extends Button:
+	## Bouton rond qui se recharge comme une horloge.
+	var course: Galactique
+	var k := 0
+
+	func _init() -> void:
+		custom_minimum_size = Vector2(64, 70)
+		focus_mode = FOCUS_NONE
+		for e in ["normal", "hover", "pressed", "hover_pressed", "disabled", "focus"]:
+			add_theme_stylebox_override(e, StyleBoxEmpty.new())
+
+	func _process(_dt: float) -> void:
+		queue_redraw()
+
+	func _draw() -> void:
+		var e: Dictionary = course.g.empires[course.moi]
+		var c := Vector2(32, 34)
+		var acquis: bool = e["ere"] >= k
+		var reste: float = e["recharges"][k] / float(course.g.duree_recharge(k))
+		var teinte: Color = [Color("ffd97a"), Color("7fe08c"), Color("7fc8ff"), Color("ff7a4a"), Color("c9a2ff")][k]
+		draw_circle(c, 30, Color("121a22e6"), true, -1, true)
+		draw_arc(c, 30, 0, TAU, 50, Color(1, 1, 1, 0.14) if not acquis or reste > 0 else teinte, 2.5, true)
+		if course.vise == k:
+			draw_circle(c, 29, Color(teinte, 0.3), true, -1, true)
+		var t := teinte if acquis and reste <= 0 else Color(teinte.lerp(Color("66747f"), 0.75), 0.45 if not acquis else 0.7)
+		match k:
+			0:
+				for s in [-1, 0, 1]:
+					draw_colored_polygon(PackedVector2Array([c + Vector2(s * 12, -13 + 5 * absi(s)), c + Vector2(s * 12 + 5, 3 + 5 * absi(s)), c + Vector2(s * 12 - 5, 3 + 5 * absi(s))]), t)
+				draw_line(c + Vector2(-9, 15), c + Vector2(9, 15), t, 4, true)
+			1:
+				draw_arc(c, 15, 0, TAU, 32, t, 2.5, true)
+				draw_colored_polygon(PackedVector2Array([c + Vector2(0, 11), c + Vector2(-9, 1), c + Vector2(-3, -9), c + Vector2(9, -9), c + Vector2(8, 3)]), t)
+			2: draw_colored_polygon(PackedVector2Array([c + Vector2(-13, -13), c + Vector2(0, -17), c + Vector2(13, -13), c + Vector2(11, 4), c + Vector2(0, 17), c + Vector2(-11, 4)]), t)
+			3:
+				draw_line(c + Vector2(0, -20), c + Vector2(0, 6), t, 5, true)
+				for a in 5:
+					draw_line(c + Vector2(0, 9), c + Vector2(0, 9) + Vector2.from_angle(PI + a * PI / 4) * 15, t, 3, true)
+			4:
+				for s in [-10, 0, 10]:
+					draw_polyline(PackedVector2Array([c + Vector2(s - 5, -11), c + Vector2(s + 5, 0), c + Vector2(s - 5, 11)]), t, 4, true)
+		if acquis and reste > 0:
+			draw_arc(c, 30, -PI / 2, -PI / 2 + TAU * (1.0 - reste), 50, teinte, 4, true)
+		if not acquis:
+			draw_rect(Rect2(c + Vector2(9, 11), Vector2(15, 11)), Color("a3b2c0"))
+			draw_arc(c + Vector2(16.5, 11), 4.5, PI, TAU, 12, Color("a3b2c0"), 2.5, true)
 
 # ---------------------------------------------------------------- panneaux
 
@@ -220,7 +341,7 @@ func _rafraichir() -> void:
 		var r: int = g.rendement(moi)[0]
 		_evol.text = "Dans %d s" % maxi(1, int((cout * 1000 - e["science"]) / float(maxi(r, 1)) * TIC * Galaxie.PAR_S)) if cout * 1000 > e["science"] else "Porte adverse !"
 	for j in _score.size():
-		_score[j].text = "%s : %d (ère %d)" % [_nom(j), g.possede(j).size(), g.empires[j]["ere"] + 1]
+		_score[j].text = "%s : %d (âge %d)" % [_nom(j), g.possede(j).size(), g.empires[j]["ere"] + 1]
 		_score[j].visible = g.empires[j]["vivant"]
 	var sig := [choisis, part, e["priorite"], g.mondes.size()]
 	if sig.hash() == _signature.hash() and _bas.get_child_count() > 0:
@@ -230,19 +351,19 @@ func _rafraichir() -> void:
 		c.hide()
 		c.queue_free()
 	for i in 3:
-		_choix(Galaxie.PRIORITES[i][0], e["priorite"] == i, func(): ordre({"t": "priorite", "v": i}), 132)
+		_choix(Galaxie.PRIORITES[i][0], e["priorite"] == i, func(): ordre({"t": "priorite", "v": i}), 122)
 	var vide := Control.new()
-	vide.custom_minimum_size.x = 26
+	vide.custom_minimum_size.x = 12
 	_bas.add_child(vide)
 	var t := Style.etiquette("Envoyer", 18, Style.GRIS)
 	t.custom_minimum_size.y = 60
 	t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_bas.add_child(t)
 	for p in [25, 50, 100]:
-		_choix("%d %%" % p, part == p, func(): part = p, 86)
-	_choix("Tous mes mondes", false, func(): choisis = g.possede(moi), 190)
+		_choix("%d %%" % p, part == p, func(): part = p, 80)
+	_choix("Tous mes mondes", false, func(): choisis = g.possede(moi), 176)
 	if not choisis.is_empty():
-		_choix("Annuler", false, func(): choisis = [], 120)
+		_choix("Annuler", false, func(): choisis = [], 100)
 	(func(): _bas.position = Vector2(maxf(Style.marges().x + 10, 10), size.y - 70 - Style.marges().w)).call_deferred()
 
 func _choix(texte: String, actif: bool, f: Callable, l: float) -> void:
@@ -288,7 +409,7 @@ func _texte(v: VBoxContainer, s: String, c := Style.CREME) -> void:
 
 func _menu() -> void:
 	var v := _ouvrir("Pause")
-	_texte(v, "Tiens %d %% des mondes, ou ouvre la Porte galactique et protège-la, pour gagner. Chaque ère porte tes flottes plus loin, plus vite et plus fort." % Galaxie.SEUIL)
+	_texte(v, "Tiens %d %% des mondes, ou ouvre la Porte galactique et protège-la, pour gagner. Chaque âge porte tes flottes plus loin, apporte un vaisseau et un pouvoir." % Galaxie.SEUIL)
 	_texte(v, "Petits signes sur les mondes : éprouvette = recherche doublée, marteau = flottes plus rapides, bouclier = défense +50 %.", Style.GRIS)
 	v.add_child(Style.bouton("Reprendre", _fermer, Vector2(0, 74), true))
 	v.add_child(Style.bouton("Sauvegarder et quitter", func():
@@ -307,6 +428,18 @@ func _evoluer() -> void:
 		return
 	var s: Dictionary = Galaxie.ERES[e["ere"] + 1]
 	var v := _ouvrir(s["nom"])
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 18)
+	h.add_child(Style.portrait("vaisseau", 120, couleur(moi), e["ere"] + 1))
+	var hv := VBoxContainer.new()
+	hv.alignment = BoxContainer.ALIGNMENT_CENTER
+	hv.add_child(Style.etiquette("Vaisseau : " + s["vaisseau"], 23, Style.CREME, Style.titre))
+	var po: Dictionary = Galaxie.POUVOIRS[e["ere"] + 1]
+	hv.add_child(Style.etiquette("Pouvoir : " + po["nom"], 23, Style.OCRE, Style.titre))
+	hv.add_child(Style.etiquette(po["texte"], 19, Style.GRIS))
+	h.add_child(hv)
+	v.add_child(h)
 	_texte(v, "Portée %s, flottes %d %% plus rapides, plus de garnison." % ["sans limite" if s["portee"] > 2000 else "+%d %%" % (100 * s["portee"] / Galaxie.ERES[e["ere"]]["portee"] - 100), 100 * s["vitesse"] / Galaxie.ERES[e["ere"]]["vitesse"] - 100])
 	for k in Galaxie.VOIES:
 		v.add_child(Style.bouton("%s : %s" % [Galaxie.VOIES[k]["nom"], Galaxie.VOIES[k]["texte"]], func():
@@ -418,10 +551,18 @@ func _gui_input(ev: InputEvent) -> void:
 		toucher_monde(i)
 	elif _glisse_de < 0:
 		choisis = []
+		vise = -1
 	_glisse_de = -1
 
 func toucher_monde(i: int) -> void:
 	Son.jouer("clic")
+	if vise >= 0:
+		if g.cible_valable(moi, vise, i):
+			ordre({"t": "pouvoir", "k": vise, "monde": i})
+			vise = -1
+		else:
+			dire("Ce monde ne convient pas", Style.ROUGE)
+		return
 	if g.mondes[i]["j"] == moi:
 		if i in choisis:
 			choisis.erase(i)
@@ -474,6 +615,11 @@ func _dessiner_dessus() -> void:
 		_dessus.draw_arc(p, r, 0, TAU, 44, Color(c, 0.9 if m["j"] >= 0 else 0.3), 3, true)
 		if i in choisis:
 			_dessus.draw_arc(p, r + 6 + 2 * sin(_t * 5), 0, TAU, 44, Style.CREME, 3, true)
+		if m.get("bouclier", 0) > 0:
+			_dessus.draw_circle(p, r + 9, Color(0.5, 0.8, 1.0, 0.13 + 0.05 * sin(_t * 4)), true, -1, true)
+			_dessus.draw_arc(p, r + 9, 0, TAU, 44, Color(0.5, 0.8, 1.0, 0.85), 2.5, true)
+		if vise >= 0 and g.cible_valable(moi, vise, i):
+			_dessus.draw_arc(p, r + 8 + 4 * sin(_t * 6), 0, TAU, 44, Style.OCRE, 3, true)
 		if g.porte.get("monde", -1) == i:
 			var x: float = 1.0 - g.porte["reste"] / float(Galaxie.PORTE_DUREE)
 			_dessus.draw_arc(p, r + 15, -PI / 2, -PI / 2 + TAU * x, 50, Style.OCRE, 6, true)
@@ -496,13 +642,23 @@ func _dessiner_dessus() -> void:
 		var c := couleur(f["j"]).lightened(0.2)
 		if f["j"] == moi:
 			_dessus.draw_dashed_line(p, b, Color(c, 0.35), 2, 9)
-		for k in clampi(1 + f["n"] / 8, 1, 9):
-			var o := p - u * (10.0 * ((k + 1) / 2)) + w * (9.0 * ((k + 1) / 2) * (1 if k % 2 else -1))
-			_dessus.draw_line(o - u * 5, o - u * (13 + 3 * sin(_t * 20 + k)), Color(1.0, 0.75, 0.4, 0.8), 2.5)
-			_dessus.draw_colored_polygon(PackedVector2Array([o + u * 9, o - u * 6 + w * 5, o - u * 3, o - u * 6 - w * 5]), c)
+		# Le vaisseau de son âge, plus gros quand la flotte est nombreuse, et son escorte
+		var ere: int = g.empires[f["j"]]["ere"]
+		var nb: int = 1 if ere == 3 else clampi(1 + f["n"] / 14, 1, 5)
+		for k in range(nb - 1, -1, -1):
+			var o := p - u * (24.0 * ((k + 1) / 2)) + w * (22.0 * ((k + 1) / 2) * (1 if k % 2 else -1))
+			var t: float = ([36.0, 42.0, 48.0, 56.0, 56.0][ere] + minf(14.0, f["n"] * 0.16)) * (1.0 if k == 0 else 0.66)
+			_dessus.draw_line(o - u * t * 0.34, o - u * t * (0.5 + 0.07 * sin(_t * 22 + k)), Color([Color("ffb15a"), Color("9affc0"), Color("8fd4ff"), Color("c9a2ff"), Color("d7c2ff")][ere], 0.75), t * 0.11, true)
+			_dessus.draw_set_transform(o, u.angle())
+			var cadre := Rect2(-t / 2, -t / 2, t, t)
+			_dessus.draw_texture_rect(Style.image("vaisseau_%d" % ere), cadre, false)
+			_dessus.draw_texture_rect(Style.image("vaisseau_%d_e" % ere), cadre, false, couleur(f["j"]))
+			_dessus.draw_set_transform(Vector2.ZERO)
 		_dessus.draw_string_outline(police, p + Vector2(-30, -14), str(f["n"]), HORIZONTAL_ALIGNMENT_CENTER, 60, 18, 6, Color.BLACK)
 		_dessus.draw_string(police, p + Vector2(-30, -14), str(f["n"]), HORIZONTAL_ALIGNMENT_CENTER, 60, 18, Color.WHITE)
 	for x in _eclats:
+		if x[2] < 0:
+			continue
 		_dessus.draw_arc(x[0], 25 + 70 * x[2], 0, TAU, 44, Color(x[1], 1.0 - x[2]), 6 * (1 - x[2]) + 1, true)
 
 func _symbole(nature: String, p: Vector2) -> void:
