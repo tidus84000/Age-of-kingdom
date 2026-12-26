@@ -1,7 +1,7 @@
 """Acte V, Vers les étoiles : la ville sous la pluie, Ama, la fusée à l'aube, le départ."""
 from habits import *
 import finition as F
-L_, H_ = 960, 408; IPS = {"A": 12, "B": 8, "C": 8, "D": 12}; DUREE = {"A": 6., "B": 5.5, "C": 5., "D": 8.}
+L_, H_ = 960, 408; IPS = {"A": 24, "B": 8, "C": 8, "D": 12}; DUREE = {"A": 6., "B": 5.5, "C": 5., "D": 8.}
 AMA = dict(sexe=0, age=.55, race=(.08, .17, .75), muscle=.6, taille=.6, visage=[("cheek/*-cheek-bones-incr", .5)], teint="#6b4330", iris="#2a180e", rides=.2)
 
 

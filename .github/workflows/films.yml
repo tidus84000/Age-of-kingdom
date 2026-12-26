@@ -16,7 +16,40 @@ defaults:
     shell: bash
 
 jobs:
+  plan:
+    strategy:
+      matrix:
+        de: [0, 25, 50, 75, 100, 125]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MPFB: /tmp/mh/mpfb2
+      CMU: /tmp/mh/cmu-mocap/data
+      FILM: /tmp/films
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Images
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6
+          pip install -q bpy==5.3.1 numpy==2.5.3 opencv-python-headless==5.0.0.93 scipy OpenEXR==3.5.5 pillow fonttools brotli sherpa_onnx==2.0.4 soundfile
+          git init -q $MPFB && git -C $MPFB remote add origin https://github.com/makehumancommunity/mpfb2.git && git -C $MPFB fetch -q --depth 1 origin 30c159e4632ce72a6c0c6ec9650987cf432608cc && git -C $MPFB checkout -q FETCH_HEAD
+          git clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/una-dinosauria/cmu-mocap.git /tmp/mh/cmu-mocap
+          git -C /tmp/mh/cmu-mocap checkout -q HEAD -- data/007/07_01.bvh data/009/09_01.bvh
+          cd outils/films; python film.py acte5 A ${{ matrix.de }} $((${{ matrix.de }} + 25))
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ville-${{ matrix.de }}
+          path: |
+            /tmp/films/acte5/*.npy
+            /tmp/films/acte5/*.json
+          if-no-files-found: error
+          retention-days: 3
+
   montage:
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 60
     env:
@@ -30,18 +63,22 @@ jobs:
           python-version: "3.13"
       - uses: actions/download-artifact@v4
         with:
-          pattern: "acte?-[A-D]"
+          pattern: "acte5-[B-D]"
           path: /tmp/films/recu
           run-id: 51944266211
           github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: "ville-*"
+          path: /tmp/films/recu
       - name: Montage
         run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6
           pip install -q bpy==5.3.1 numpy==2.5.3 opencv-python-headless==5.0.0.93 scipy OpenEXR==3.5.5 pillow fonttools brotli sherpa_onnx==2.0.4 soundfile
           git init -q $MPFB && git -C $MPFB remote add origin https://github.com/makehumancommunity/mpfb2.git && git -C $MPFB fetch -q --depth 1 origin 30c159e4632ce72a6c0c6ec9650987cf432608cc && git -C $MPFB checkout -q FETCH_HEAD
           mkdir -p muets; cd outils/films
-          for a in acte2 acte3 acte4 acte5; do
-            mkdir -p $FILM/$a; mv $FILM/recu/$a-*/* $FILM/$a/
+          for a in acte5; do
+            mkdir -p $FILM/$a; mv $FILM/recu/*/* $FILM/$a/
             python monter.py $a muet
             ffmpeg -y -loglevel error -i $FILM/${a}_muet.mkv -c:v libx264 -preset slow -crf 19 -pix_fmt yuv420p ../../muets/$a.mkv
           done
@@ -49,4 +86,4 @@ jobs:
       - name: Déposer dans la branche films
         run: |
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add muets; git commit -qm "Films muets des actes II à V [skip ci]"; git push -q
+          git add muets; git commit -qm "Films muets de l'acte V [skip ci]"; git push -q
