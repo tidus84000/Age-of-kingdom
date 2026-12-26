@@ -106,7 +106,36 @@ def oie(r, i):
     segments(cou, [.045, .028, .026], s_, c); h = cou[-1]; boule(h[0] + .015, 0, h[2] + .012, .036, s_, 1.25, .9, .95, 3, parent=c); segments([(h[0] + .045, 0, h[2] + .008), (h[0] + .1, 0, h[2] - .008)], [.02, .007], o, c); boule(h[0] + .02, 0, h[2] - .01, .024, b, parent=c); [boule(h[0] + .03, s * .028, h[2] + .02, .007, mat("#0d0a08", .1), parent=c) for s in (-1, 1)]
 
 
-P = {"biche": ((108, 104, 48, 84), 1.05), "cerf": ((124, 136, 54, 112), 1.05), "sanglier": ((104, 84, 48, 62), 1.1), "bison": ((140, 116, 64, 88), 1.1), "lapin": ((64, 60, 30, 44), 1.05), "castor": ((84, 60, 46, 42), 1.1), "oie": ((84, 76, 40, 56), 1.05)}
+def canard(r, i, male=True):
+    """À flot, au ras de l'eau. 0-3 : il nage ; 4 : la tête sous l'eau, la queue en l'air ; 5-6 : il s'ébroue."""
+    random.seed(5); np.random.seed(5)
+    c = vide(0, 0, .006 * math.sin(i * math.pi / 2) if i < 4 else 0, r)
+    flanc = mat("#b9b6ae" if male else "#8d6f4b", .8, .18 if male else .45, 34, .3); dos = mat("#6f655a" if male else "#6b5236", .85, .35, 30, .4); poitr = mat("#5b3322" if male else "#94724a", .8, .25, 30, .3); noir = mat("#1c1b1c", .6, .2, 20, .2)
+    tete = mat("#0f5a3c", .28, .25, 14, .1, .25) if male else mat("#7d6240", .8, .4, 30, .3); bec = mat("#d9b32e" if male else "#b5722c", .4); blanc = mat("#f1eee6", .8, .1, 20, .1); bleu = mat("#2b4fa8", .35, .15, 20, .1, .2)
+    k = vide(0, 0, .03, c)
+    if i == 4: k.rotation_euler = (0, .95, 0); k.location = V(-.02, 0, .02)
+    boule(0, 0, .035, .085, flanc, 1.75, .98, .78, 3, .03, parent=k); boule(-.02, 0, .062, .07, dos, 1.75, .9, .62, 3, .04, parent=k); boule(.095, 0, .04, .066, poitr, 1.05, 1.02, .95, 3, .03, parent=k)
+    segments([(-.12, 0, .06), (-.17, 0, .078), (-.21, 0, .088)], [.045, .026, .005], noir if male else dos, k); boule(-.14, 0, .045, .038, blanc if male else flanc, 1.2, .95, .7, 2, parent=k)
+    if male: segments([(-.165, 0, .09), (-.18, 0, .115), (-.16, 0, .12)], [.008, .007, .003], noir, k)
+    ouvert = i in (5, 6)
+    for s in (-1, 1):
+        if ouvert:
+            h = .1 if i == 5 else .02
+            for p in range(8): q = p / 7; objet([V(.05 - q * .03, s * (.05 + q * .17), .08 + q * h), V(.03 - q * .03, s * (.085 + q * .17), .082 + q * h), V(-.09 - .02 * (1 - q), s * (.1 + q * .2), .077 + q * h), V(-.07, s * (.055 + q * .19), .078 + q * h)], [(0, 1, 2, 3)], dos if p % 3 else flanc, parent=k)
+        else:
+            boule(-.03, s * .062, .066, .05, dos, 1.75, .38, .72, 3, .05, parent=k); segments([(-.09, s * .06, .072), (-.17, s * .02, .083)], [.024, .004], dos, k); boite(-.055, s * .083, .06, .045, .006, .018, bleu, .002, 0, k); boite(-.028, s * .083, .06, .008, .006, .02, blanc, 0, 0, k)
+    if i != 4:
+        a = (0, .012, .02, .008)[i] if i < 4 else -.005; h = vide(a, 0, .03 if ouvert else 0, k)
+        segments([(.105, 0, .06), (.135, 0, .11), (.14, 0, .15)], [.042, .031, .028], tete, h)
+        if male: segments([(.121 + .031 * math.cos(t), .034 * math.sin(t), .098 - .008 * math.cos(t)) for t in np.linspace(0, 6.28, 14)], [.0065] * 14, blanc, h)
+        boule(.147, 0, .165, .038, tete, 1.18, .88, .95, 3, parent=h); segments([(.18, 0, .16), (.205, 0, .153), (.23, 0, .149)], [.018, .015, .01], bec, h); boule(.226, 0, .149, .012, bec, 1.1, 1.5, .6, 2, parent=h)
+        for s in (-1, 1): boule(.163, s * .031, .174, .0065, mat("#0a0908", .1), parent=h)
+
+
+def cane(r, i): canard(r, i, False)
+
+
+P = {"biche": ((108, 104, 48, 84), 1.05), "cerf": ((124, 136, 54, 112), 1.05), "sanglier": ((104, 84, 48, 62), 1.1), "bison": ((140, 116, 64, 88), 1.1), "lapin": ((64, 60, 30, 44), 1.05), "castor": ((84, 60, 46, 42), 1.1), "oie": ((84, 76, 40, 56), 1.05), "canard": ((64, 56, 32, 38), 1.0), "cane": ((64, 56, 32, 38), 1.0)}
 if __name__ == "__main__":
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         c, k = P[g]; planche(g, globals()[g], *c, ech=k)

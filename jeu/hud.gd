@@ -1453,7 +1453,7 @@ func fin(victoire: bool) -> void:
 		if victoire:
 			v.add_child(Style.etiquette("%s est à toi. Pour toujours : %s" % [mo["nom"], mo["gain"]], 22, Style.OCRE))
 		v.add_child(Style.bouton("Retour au système solaire", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
-	elif victoire and partie.reseau == null and s.joueurs[partie.moi]["compte"] == 1:
+	elif victoire and partie.reseau == null and s.joueurs[partie.moi]["compte"] == 1 and Campagne.terminee():
 		v.add_child(Style.etiquette("Ta fusée a décollé. Le système solaire t'attend !", 22, Style.OCRE))
 		v.add_child(Style.bouton("Cap sur la Lune", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), s.planete == ""))

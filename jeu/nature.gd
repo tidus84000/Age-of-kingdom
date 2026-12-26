@@ -20,7 +20,7 @@ func _init(m: Monde) -> void:
 	for i in mini(14, eaux.size() / 22):
 		var c: Vector2i = eaux[rng.randi_range(0, eaux.size() - 1)]
 		if [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN].all(func(v): return m.sim.eau.has(c + v)):
-			_canards.append({"c": c, "o": Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500), "ph": rng.randf() * TAU, "n": rng.randi_range(2, 4)})
+			_canards.append({"c": c, "o": Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500), "ph": rng.randf() * TAU, "n": [2, 2, 1, 5, 6][rng.randi() % 5], "r": 62.0 if [Vector2i(-2, 0), Vector2i(2, 0), Vector2i(0, -2), Vector2i(0, 2), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(2, -1), Vector2i(-1, 2)].all(func(v): return m.sim.eau.has(c + v)) else 24.0})
 	for g in m.sim.gisements:
 		if g.type == "baies" and rng.randf() < 0.22:
 			_papillons.append({"c": Vector2i(g.cx, g.cy), "o": Monde.vers_ecran(g.x, g.y), "ph": rng.randf() * TAU, "t": [Color("f7d154"), Color("f2f2f2"), Color("e8834a"), Color("8fb8f0")][rng.randi() % 4]})
@@ -45,21 +45,47 @@ func avancer(dt: float) -> void:
 func dessiner_eau(o: CanvasItem) -> void:
 	var t := monde.temps
 	for d in _canards:
-		if not monde.a_explore(d["c"]) or not monde.ecran.has_point(d["o"]):
+		if not monde.a_explore(d["c"]) or not monde.ecran.grow(90).has_point(d["o"]):
 			continue
-		var c: Vector2 = d["o"] + Vector2(cos(t * 0.13 + d["ph"]) * 26, sin(t * 0.13 + d["ph"]) * 10)
-		var s := 1.0 if sin(t * 0.13 + d["ph"]) < 0 else -1.0
+		var l := []
 		for i in d["n"]:
-			var p := c + Vector2(-s * i * 24, (i % 2) * 11 + sin(t * 1.7 + i) * 0.8)
-			var petit := 1.6 if i < 2 else 1.05
-			o.draw_line(p + Vector2(-9 * s, 4) * petit, p + Vector2(-24 * s, 7) * petit, Color(1, 1, 1, 0.22), 1.5)
-			o.draw_set_transform(p, 0, Vector2(petit * s, petit))
-			o.draw_colored_polygon(PackedVector2Array([Vector2(-11, -3), Vector2(-7, 2), Vector2(4, 3), Vector2(8, -1), Vector2(4, -4), Vector2(-5, -4)]), Color("8a7355") if i % 2 else Color("b9b4a8"))
-			o.draw_colored_polygon(PackedVector2Array([Vector2(-8, -3), Vector2(-2, 0), Vector2(3, -3), Vector2(-3, -5)]), Color("5f4d38"))
-			o.draw_circle(Vector2(8, -8), 3.4, Color("2f6b45") if i % 2 == 0 else Color("7a6348"))
-			o.draw_line(Vector2(7, -5), Vector2(6, -1), Color("e9e4d6"), 2.5)
-			o.draw_line(Vector2(11, -7.5), Vector2(15, -7), Color("e9a93a"), 2.2)
-			o.draw_set_transform(Vector2.ZERO)
+			var p := _nage(d, t - i * 1.5)
+			l.append([p + Vector2(0, (i % 3) * 5.0 - 5.0 if i > 1 else 0.0), _nage(d, t - i * 1.5 + 0.2) - p, i])
+		l.sort_custom(func(x, y): return x[0].y < y[0].y)
+		for x in l:
+			_canard(o, d, x[0], x[1], x[2], t)
+
+func _nage(d: Dictionary, t: float) -> Vector2:
+	## Une promenade paresseuse, avec des haltes.
+	var a: float = d["ph"] + t * 0.16 + 0.32 * sin(t * 0.45 + d["ph"])
+	return d["o"] + Vector2(cos(a) * d["r"] + 9.0 * sin(t * 0.21), (sin(a) * d["r"] + 7.0 * sin(t * 0.33 + d["ph"])) * 0.5)
+
+func _canard(o: CanvasItem, d: Dictionary, p: Vector2, v: Vector2, i: int, t: float) -> void:
+	## Le mâle devant, la cane derrière, et les petits à la file.
+	var petit := i > 1
+	var k := (0.42 + 0.03 * (i % 2)) if petit else 0.86
+	var sens := 1.0 if v.x >= 0 else -1.0
+	var pente := v.y / maxf(0.01, absf(v.x))
+	var ligne := 0 if pente > 0.28 else (2 if pente < -0.28 else 1)
+	var vite := clampf(v.length() / 1.2, 0.0, 1.0)
+	var image := int(t * (3.0 + 2.0 * vite) + i * 1.7) % 4
+	var cycle := fposmod(t + i * 5.3 + d["ph"] * 7.0, 23.0)
+	if not petit and cycle < 2.6:
+		image = 4  # la tête sous l'eau
+	elif not petit and cycle > 12.0 and cycle < 13.0:
+		image = 5 + int(t * 9.0) % 2  # il s'ébroue
+	var u := v.normalized()
+	for c in 2:
+		var h := fposmod(t * 0.7 + c * 0.5 + i * 0.3, 1.0)
+		var q := p - u * (9.0 + 22.0 * h) * k
+		var n := u.orthogonal() * (4.0 + 9.0 * h) * k
+		o.draw_line(q + n, q + n - u * 7.0 * k, Color(1, 1, 1, 0.34 * vite * (1.0 - h)), 1.3)
+		o.draw_line(q - n, q - n - u * 7.0 * k, Color(1, 1, 1, 0.34 * vite * (1.0 - h)), 1.3)
+	if image >= 4:
+		monde._ellipse(o, p, (9.0 + 14.0 * fposmod(t * 0.9, 1.0)) * k, Color(1, 1, 1, 0.4 * (1.0 - fposmod(t * 0.9, 1.0))), 1.3)
+	o.draw_set_transform(p + Vector2(0, 0.7 * sin(t * 1.7 + i)), 0, Vector2(k * sens, k))
+	o.draw_texture_rect_region(Style.image("canard" if i == 0 else "cane"), Rect2(-32, -38, 64, 56), Rect2(image * 128, ligne * 112, 128, 112), Color(1.25, 1.12, 0.62) if petit else Color.WHITE)
+	o.draw_set_transform(Vector2.ZERO)
 
 func dessiner_ciel(o: CanvasItem) -> void:
 	var t := monde.temps

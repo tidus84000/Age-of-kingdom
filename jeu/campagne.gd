@@ -50,6 +50,12 @@ static func ouverte(id: int) -> bool:
 	## Une mission gagnée ouvre la suivante, et laisse ouvertes celles d'avant.
 	return id == 0 or etoiles.slice(id - 1).any(func(x): return x > 0)
 
+static func terminee() -> bool:
+	## Toutes les missions gagnées : le système solaire et la galaxie s'ouvrent.
+	if etoiles.is_empty():
+		charger()
+	return etoiles.all(func(x): return x > 0)
+
 static func didacticiel_fini() -> void:
 	forme = true
 	enregistrer()

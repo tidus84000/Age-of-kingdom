@@ -126,6 +126,7 @@ func accueil() -> void:
 	h.add_child(g)
 	var galactique: Globe = Globe.creer(30, Color("8f7be0"), 11, true, true, 0.0)
 	var solaire: Globe = Globe.creer(33, Color("d3603c"), 21, false, false, 0.2)
+	var verrou := "Finis la campagne : %d / %d" % [faites, Campagne.etoiles.size()]
 	var cartes := []
 	if suite or not Campagne.forme:
 		cartes.append(["Campagne", "%d mission%s sur %d" % [faites, "s" if faites > 1 else "", Campagne.etoiles.size()], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
@@ -134,8 +135,8 @@ func accueil() -> void:
 	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
 	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
 		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0})])
-	cartes.append(["Système solaire", "%d monde%s sur %d" % [Conquete.conquis.size(), "s" if Conquete.conquis.size() > 1 else "", Donnees.planetes.size()] if Conquete.ouverte else "Après ta première fusée", _vignette(solaire), func(): espace()])
-	cartes.append(["Course galactique", "Course en cours" if Galactique.existe() else "Évolue vite, envahis tout", _vignette(galactique), func(): course()])
+	cartes.append(["Système solaire", "%d monde%s sur %d" % [Conquete.conquis.size(), "s" if Conquete.conquis.size() > 1 else "", Donnees.planetes.size()] if Conquete.ouverte else verrou, _vignette(solaire), func(): espace()])
+	cartes.append(["Course galactique", ("Course en cours" if Galactique.existe() else "Évolue vite, envahis tout") if Conquete.ouverte else verrou, _vignette(galactique), func(): course()])
 	cartes.append(["Entre amis", "Sur le même Wi-Fi", Style.portrait("villageois", 96, civ, 2), func(): amis()])
 	# Deux rangées qui remplissent toute la largeur, qu'il y ait cinq ou six cartes
 	var haut_ := cartes.size() / 2
@@ -144,7 +145,11 @@ func accueil() -> void:
 		l.add_theme_constant_override("separation", 12)
 		g.add_child(l)
 		for x in rang:
-			l.add_child(_carte(x[0], x[1], x[2], x[3], Vector2(0, 160), false))
+			var ca := _carte(x[0], x[1], x[2], x[3], Vector2(0, 160), false)
+			if x[1] == verrou:
+				ca.disabled = true
+				ca.get_child(0).modulate.a = 0.45
+			l.add_child(ca)
 
 func _vignette(b: Globe) -> Control:
 	var c := Control.new()
@@ -295,7 +300,7 @@ func espace(choisi := "") -> void:
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
 	if not Conquete.ouverte:
-		f.add_child(_texte("Fais décoller une fusée en partie libre, ou termine la campagne, pour ouvrir le système solaire.", 19, Style.ROUGE))
+		f.add_child(_texte("Termine les vingt missions de la campagne pour ouvrir le système solaire.", 19, Style.ROUGE))
 	elif not Conquete.accessible(i):
 		f.add_child(_texte("Trop loin pour l'instant : conquiers d'abord des mondes plus proches.", 19, Style.ROUGE))
 	var civs: Array = Donnees.civilisations.keys()

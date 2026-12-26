@@ -142,27 +142,39 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
 
 func scenes() -> void:
-	## Toutes les scènes d'ouverture, une image par plan, sans erreur ni acteur manquant.
+	## Toutes les scènes d'ouverture et de fin, une image par plan, sans erreur ni acteur manquant.
 	var l: Array = Donnees.campagne["missions"]
 	var choix := OS.get_environment("SCENES").split(",", false)
 	for i in l.size():
 		if not choix.is_empty() and not l[i]["cle"] in choix:
 			continue
 		p.mission(i)
-		var c: Cinematique = p.ecran
-		for k in c.plans.size():
-			var attendus := 0
-			for x in c.plans[k].get("acteurs", []):
-				attendus += int(x["n"])
-			verifier("%s, plan %d : %d acteurs" % [l[i]["cle"], k + 1, attendus], c._plan == k and c._acteurs.size() == attendus)
-			if DisplayServer.get_name() != "headless":
-				await attendre(2.4 if k == 0 else 3.3)
-				await image("c%02d_%d" % [i, k])
-			if k < c.plans.size() - 1:
-				c._suivant()
-		c._suivant()
+		await jouer_scene(p.ecran, "c%02d" % i)
 		await attendre(0.2)
 		verifier("%s : la mission suit la scène" % l[i]["cle"], p.ecran is Partie and p.ecran.sim.mission["id"] == i)
+		var e: Partie = p.ecran
+		e.sim.gagnant = 0
+		await attendre(2.0)
+		var c := e.get_children().filter(func(x): return x is Cinematique)
+		verifier("%s : une scène suit la victoire" % l[i]["cle"], c.size() == 1)
+		if c.size() == 1:
+			await jouer_scene(c[0], "f%02d" % i)
+			await attendre(0.3)
+			verifier("%s : puis le bilan" % l[i]["cle"], e.hud._modale != null and e.monde.visible)
+
+func jouer_scene(c: Cinematique, nom: String) -> void:
+	for k in c.plans.size():
+		var attendus := 0
+		for x in c.plans[k].get("acteurs", []):
+			attendus += int(x["n"])
+		var voix: bool = c.plans[k]["texte"] == "" or ResourceLoader.exists("res://assets/sons/voix/scene_%s_%d.ogg" % [c._cle, k])
+		verifier("%s, plan %d : %d acteurs, voix" % [c._cle, k + 1, attendus], c._plan == k and c._acteurs.size() == attendus and voix)
+		if DisplayServer.get_name() != "headless":
+			await attendre(2.4 if k == 0 and not c.epilogue else (6.0 if c._cle == "etoiles_fin" and k == 0 else 3.3))
+			await image("%s_%d" % [nom, k])
+		if k < c.plans.size() - 1:
+			c._suivant()
+	c._suivant()
 
 func peche() -> void:
 	## Les bateaux au travail, leur compteur, le banc de poissons, et la limite de maisons.
@@ -700,7 +712,9 @@ func _derouler() -> void:
 	e.sim.mission["faits"] = [true, true, true, true]
 	e.sim.mission["bonus"] = true
 	e.sim.gagnant = 0
-	await attendre(1.6)
+	await attendre(2.2)
+	await bouton("Passer")  # la scène de fin
+	await attendre(0.4)
 	await image("32_victoire")
 	verifier("trois étoiles gardées", Campagne.etoiles[0] == 3)
 	# Une progression d'avant la 0.9 retrouve ses missions à leur nouvelle place
@@ -960,9 +974,14 @@ func nouveautes() -> void:
 	await image("69_ile")
 	e.quitter.emit()
 	# Système solaire
-	verifier("système solaire fermé au départ", not Conquete.ouverte)
-	Conquete.decoller()
 	p.menu()
+	var cartes := p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
+	verifier("système solaire et galaxie fermés avant la fin de la campagne", not Conquete.ouverte and cartes.size() == 2 and cartes.all(func(b): return b.disabled))
+	await image("70_verrou")
+	for i in Campagne.etoiles.size():
+		Campagne.gagner(i, 1)
+	p.menu()
+	verifier("campagne terminée : ils s'ouvrent", Conquete.ouverte)
 	p.ecran.espace()
 	await attendre(0.3)
 	await image("70_espace")

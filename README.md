@@ -57,7 +57,7 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Église :** les prêtres soignent les tiens et convertissent les unités adverses.
 
-**Système solaire :** il s'ouvre après un décollage réussi, ou à la fin de la campagne. Chaque monde a sa règle et donne un avantage permanent pour les suivants.
+**Système solaire et course galactique :** ils s'ouvrent quand les vingt missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
 
 **Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. Cinq âges se suivent : colonies orbitales, terraformation, fusion, vaisseaux-mondes, voyage interstellaire. Chacun apporte un vaisseau et un pouvoir (ravitailler, terraformer, bouclier, frappe orbitale, saut). On gagne en tenant 75 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
 

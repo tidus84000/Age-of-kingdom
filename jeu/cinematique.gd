@@ -10,6 +10,7 @@ const TEINTES := {"": Color.WHITE, "nuit": Color(0.46, 0.54, 0.86), "aube": Colo
 const FONDU := 0.45
 
 var id := 0
+var epilogue := false  # la scène qui suit la victoire
 var sim: Simulation
 var monde := Monde.new()
 var plans: Array = []
@@ -33,17 +34,20 @@ var _qui: Label
 var _texte: Label
 var _titre: VBoxContainer
 var _termine := false
+var _cle := ""
+var _parole: AudioStream
 
 static func scenes() -> Dictionary:
 	# Lu ici et non par Donnees, qui arrondit tout à l'entier pour la simulation
 	return JSON.parse_string(FileAccess.get_file_as_string("res://data/cinematiques.json"))
 
-static func existe(id_: int) -> bool:
-	return id_ >= 0 and scenes().has(Donnees.campagne["missions"][id_]["cle"])
+static func existe(id_: int, fin := false) -> bool:
+	return id_ >= 0 and scenes().has(Donnees.campagne["missions"][id_]["cle"] + ("_fin" if fin else ""))
 
 func _ready() -> void:
 	var m: Dictionary = Donnees.campagne["missions"][id]
-	plans = scenes()[m["cle"]]
+	_cle = m["cle"] + ("_fin" if epilogue else "")
+	plans = scenes()[_cle]
 	var o := Mission.options(id, Campagne.civ, 1)
 	sim = Simulation.nouvelle(int(m["graine"]), o[0], o[1])
 	sim.bots = []  # chacun joue son rôle, personne ne joue la partie
@@ -116,6 +120,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _fin() -> void:
 	if not _termine:
 		_termine = true
+		Son.se_taire()
 		finie.emit()
 
 # ---------------------------------------------------------------- repères
@@ -213,7 +218,13 @@ func _suivant() -> void:
 	_qui.text = p.get("qui", "")
 	_qui.visible = _qui.text != ""
 	_texte.text = p.get("texte", "")
-	_titre.visible = _plan == 0
+	_titre.visible = _plan == 0 and not epilogue
+	# Le personnage dit sa réplique ; le plan attend qu'il ait fini
+	Son.se_taire()
+	var son := "res://assets/sons/voix/scene_%s_%d.ogg" % [_cle, _plan]
+	_parole = load(son) if _texte.text != "" and ResourceLoader.exists(son) else null
+	if _parole:
+		_duree = maxf(_duree, _parole.get_length() + 1.5)
 	_cadrer()
 
 func _process(dt: float) -> void:
@@ -228,6 +239,9 @@ func _process(dt: float) -> void:
 		_evenements()
 		monde.maj_brouillard()
 	monde.melange = clampf(_reste / DT, 0, 1)
+	if _parole and _t > 0.6:
+		Son.parler(_parole)
+		_parole = null
 	while not _effets.is_empty() and _effets[0][0] <= _t:
 		_effet(_effets.pop_front())
 	_secousse = move_toward(_secousse, 0.0, dt * 1.4)
@@ -266,6 +280,18 @@ func _effet(x: Array) -> void:
 		"son": Son.jouer(x[2], x[3] if x.size() > 3 else 0.0)
 		"cri": Son.guerrier(x[2], sim.joueurs[0]["age"], true)
 		"secousse": _secousse = x[2]
+		"decollage":
+			for l in sim.batiments:
+				for b in l:
+					if b.type == "fusee":
+						_secousse = 1.6
+						monde.decoller(b)
+		"fete":
+			var p := _case(ancre, x[2]) * 1000.0
+			var haut := Monde.vers_ecran(p.x, p.y) + Vector2(0, -150)
+			for k in 3:
+				monde.eclats(haut, 22, [Color("ffd36b"), Color("ff7a59"), Color("9fe0ff")][(k + int(p.x)) % 3])
+			Son.varier("bois", -8, 0)
 		"boum":
 			var p := _case(ancre, x[2]) * 1000.0
 			_secousse = 1.0

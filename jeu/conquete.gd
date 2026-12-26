@@ -4,34 +4,23 @@ extends RefCounted
 
 const FICHIER := "user://espace.cfg"
 
-static var ouverte := false
+static var ouverte := false  # seulement une fois la campagne terminée
 static var conquis: Array = []
 
 static func charger() -> void:
 	var c := ConfigFile.new()
-	ouverte = false
+	ouverte = Campagne.terminee()
 	conquis = []
 	if c.load(FICHIER) == OK:
-		ouverte = c.get_value("espace", "ouverte", false)
 		conquis = c.get_value("espace", "conquis", [])
-	# La dernière mission de la campagne finit elle aussi par un décollage
-	if not Campagne.etoiles.is_empty() and Campagne.etoiles[-1] > 0:
-		ouverte = true
 
 static func _enregistrer() -> void:
 	var c := ConfigFile.new()
-	c.set_value("espace", "ouverte", ouverte)
 	c.set_value("espace", "conquis", conquis)
 	c.save(FICHIER)
 
-static func decoller() -> void:
-	charger()
-	ouverte = true
-	_enregistrer()
-
 static func gagner(id: String) -> void:
 	charger()
-	ouverte = true
 	if not id in conquis:
 		conquis.append(id)
 	_enregistrer()

@@ -2892,5 +2892,1934 @@
     }
    ]
   }
+ ],
+ "premier_feu_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    7,
+    1
+   ],
+   "a": [
+    3,
+    0
+   ],
+   "zoom": [
+    1.3,
+    1.7
+   ],
+   "qui": "Ama",
+   "texte": "Une défense chacun ? Non. Une histoire chacun, et la défense au mur.",
+   "duree": 6,
+   "teinte": "nuit",
+   "meteo": "braises",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 9,
+     "camp": "moi",
+     "en": [
+      5,
+      0
+     ],
+     "vers": [
+      3,
+      1
+     ]
+    }
+   ],
+   "chantiers": [
+    [
+     "hutte",
+     [
+      5,
+      -4
+     ],
+     true
+    ],
+    [
+     "hutte",
+     [
+      4,
+      5
+     ],
+     true
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    3,
+    0
+   ],
+   "a": [
+    10,
+    -1
+   ],
+   "zoom": [
+    1.6,
+    1.0
+   ],
+   "qui": "Ama",
+   "texte": "Dormez. Je garde la braise.",
+   "duree": 5.5,
+   "teinte": "nuit",
+   "meteo": "neige"
+  }
+ ],
+ "grande_chasse_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    9,
+    2
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.2,
+    1.6
+   ],
+   "qui": "Toma, chasseur",
+   "texte": "Les réserves débordent. On a même du lapin d'avance.",
+   "duree": 5.5,
+   "teinte": "hiver",
+   "meteo": "neige",
+   "acteurs": [
+    {
+     "type": "lance",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      14,
+      2
+     ],
+     "vers": [
+      5,
+      1
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      4,
+      -1
+     ]
+    }
+   ],
+   "chantiers": [
+    [
+     "depot",
+     [
+      5,
+      4
+     ],
+     true
+    ],
+    [
+     "hutte",
+     [
+      5,
+      -4
+     ],
+     true
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    2,
+    0
+   ],
+   "zoom": [
+    1.5,
+    1.8
+   ],
+   "qui": "Ama",
+   "texte": "Alors que la neige tombe. Nous, on mange.",
+   "duree": 5,
+   "teinte": "nuit",
+   "meteo": "neige",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      4,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "nuit_cendre_fin": [
+  {
+   "lieu": "centre",
+   "de": [
+    -3,
+    1
+   ],
+   "a": [
+    4,
+    -2
+   ],
+   "zoom": [
+    1.3,
+    1.1
+   ],
+   "qui": "Guetteur",
+   "texte": "Ils s'en vont ! Ils s'en vont, et ils boudent !",
+   "duree": 5.5,
+   "teinte": "aube",
+   "meteo": "cendres",
+   "acteurs": [
+    {
+     "type": "lance",
+     "n": 5,
+     "camp": "ennemi",
+     "en": [
+      -4,
+      1
+     ],
+     "vers": [
+      10,
+      -2
+     ]
+    },
+    {
+     "type": "tir",
+     "n": 3,
+     "camp": "ennemi",
+     "en": [
+      -2,
+      2
+     ],
+     "vers": [
+      11,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    7,
+    0
+   ],
+   "a": [
+    3,
+    0
+   ],
+   "zoom": [
+    1.4,
+    1.8
+   ],
+   "qui": "Ama",
+   "texte": "Ils reviendront. Ils connaissent le chemin, maintenant.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "lance",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      6,
+      0
+     ],
+     "vers": [
+      8,
+      1
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      4,
+      2
+     ]
+    }
+   ]
+  }
+ ],
+ "gens_du_lac_fin": [
+  {
+   "lieu": "poisson",
+   "de": [
+    3,
+    3
+   ],
+   "a": [
+    -1,
+    0
+   ],
+   "zoom": [
+    1.1,
+    1.5
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "peche",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      1,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    6,
+    2
+   ],
+   "a": [
+    3,
+    0
+   ],
+   "zoom": [
+    1.5,
+    1.7
+   ],
+   "qui": "Nalo, pêcheuse",
+   "texte": "Un proverbe d'ici : la Cendre flotte, mais elle ne sait pas nager.",
+   "duree": 6,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      6,
+      2
+     ],
+     "vers": [
+      4,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "caravane_fin": [
+  {
+   "lieu": "allie",
+   "de": [
+    10,
+    1
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.1,
+    1.5
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      12,
+      1
+     ],
+     "vers": [
+      3,
+      1
+     ]
+    },
+    {
+     "type": "monte",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      10,
+      -2
+     ],
+     "vers": [
+      4,
+      -2
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "allie",
+   "de": [
+    4,
+    1
+   ],
+   "a": [
+    3,
+    0
+   ],
+   "zoom": [
+    1.6,
+    1.8
+   ],
+   "qui": "Karo, marchande",
+   "texte": "Un vase cassé ? Parfait. L'autre est unique, donc deux fois plus cher.",
+   "duree": 6,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      4,
+      1
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 3,
+     "camp": "allie",
+     "en": [
+      2,
+      3
+     ]
+    }
+   ]
+  }
+ ],
+ "route_or_fin": [
+  {
+   "lieu": "ennemi",
+   "de": [
+    8,
+    -2
+   ],
+   "a": [
+    4,
+    1
+   ],
+   "zoom": [
+    1.3,
+    1.5
+   ],
+   "qui": "Seigneur de la Cendre",
+   "texte": "Ma cape ! Rendez-moi au moins ma cape !",
+   "duree": 5,
+   "teinte": "cendre",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      6,
+      1
+     ],
+     "vers": [
+      4,
+      0
+     ]
+    },
+    {
+     "type": "monte",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      8,
+      -2
+     ],
+     "vers": [
+      5,
+      -2
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.2,
+     "feu",
+     [
+      3,
+      3
+     ]
+    ],
+    [
+     1.8,
+     "ruine",
+     [
+      4,
+      -4
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    12,
+    0
+   ],
+   "a": [
+    5,
+    0
+   ],
+   "zoom": [
+    1.1,
+    1.4
+   ],
+   "qui": "Karo, marchande",
+   "texte": "Écoute. Des pièces qui tintent, et personne qui en vole. Quelle musique.",
+   "duree": 6,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      14,
+      1
+     ],
+     "vers": [
+      4,
+      1
+     ]
+    },
+    {
+     "type": "monte",
+     "n": 2,
+     "camp": "moi",
+     "en": [
+      15,
+      -1
+     ],
+     "vers": [
+      5,
+      -1
+     ]
+    }
+   ]
+  }
+ ],
+ "siege_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    17,
+    2
+   ],
+   "a": [
+    11,
+    0
+   ],
+   "zoom": [
+    1.0,
+    1.3
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "monte",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      22,
+      1
+     ],
+     "vers": [
+      13,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.6,
+     "son",
+     "cor_attaque",
+     -2
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    9,
+    1
+   ],
+   "a": [
+    6,
+    0
+   ],
+   "zoom": [
+    1.5,
+    1.7
+   ],
+   "qui": "Capitaine Aude",
+   "texte": "Il manque onze pierres au mur. Il ne manque personne derrière.",
+   "duree": 6,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "tir",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      7,
+      2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      8,
+      -2
+     ],
+     "vers": [
+      6,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "convertis_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    8,
+    1
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.3,
+    1.6
+   ],
+   "qui": "Frère Anselme",
+   "texte": "Ils chantent faux. Mais alors, avec une conviction !",
+   "duree": 5.5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "pretre",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      5,
+      0
+     ]
+    },
+    {
+     "type": "lance",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      8,
+      1
+     ],
+     "vers": [
+      6,
+      2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      9,
+      -2
+     ],
+     "vers": [
+      6,
+      -2
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    8,
+    0
+   ],
+   "zoom": [
+    1.7,
+    1.5
+   ],
+   "qui": "Ancien soldat de la Cendre",
+   "texte": "La soupe est chaude. Je ne rentre plus.",
+   "duree": 5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "lance",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      5,
+      0
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      6,
+      2
+     ]
+    }
+   ]
+  }
+ ],
+ "carte_perdue_fin": [
+  {
+   "lieu": "allie",
+   "de": [
+    9,
+    0
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.3,
+    1.6
+   ],
+   "qui": "Lena",
+   "texte": "Deux moitiés de carte, un navire, et aucune idée de la suite.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "heros",
+     "n": 1,
+     "camp": "moi",
+     "en": [
+      7,
+      0
+     ],
+     "vers": [
+      4,
+      0
+     ]
+    },
+    {
+     "type": "tir",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      9,
+      1
+     ],
+     "vers": [
+      6,
+      1
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 4,
+     "camp": "allie",
+     "en": [
+      3,
+      2
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "allie",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    -4,
+    2
+   ],
+   "zoom": [
+    1.6,
+    1.0
+   ],
+   "qui": "Lena",
+   "texte": "C'est le plus beau jour de ma vie.",
+   "duree": 5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "heros",
+     "n": 1,
+     "camp": "moi",
+     "en": [
+      4,
+      0
+     ]
+    }
+   ]
+  }
+ ],
+ "archipel_fin": [
+  {
+   "lieu": "ennemi",
+   "de": [
+    14,
+    2
+   ],
+   "a": [
+    6,
+    0
+   ],
+   "zoom": [
+    1.0,
+    1.3
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 8,
+     "camp": "moi",
+     "en": [
+      8,
+      0
+     ],
+     "vers": [
+      4,
+      0
+     ]
+    },
+    {
+     "type": "navire",
+     "n": 2,
+     "camp": "moi",
+     "en": [
+      16,
+      2
+     ],
+     "vers": [
+      12,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.2,
+     "feu",
+     [
+      3,
+      2
+     ]
+    ],
+    [
+     1.6,
+     "ruine",
+     [
+      4,
+      -3
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "ennemi",
+   "de": [
+    6,
+    1
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.6,
+    1.8
+   ],
+   "qui": "Lena",
+   "texte": "Et voilà, l'île porte ton nom. Avec un h en trop, c'est plus chic.",
+   "duree": 6,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "tir",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      6,
+      1
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      5,
+      -2
+     ]
+    }
+   ]
+  }
+ ],
+ "vapeur_fin": [
+  {
+   "lieu": "ennemi",
+   "de": [
+    9,
+    2
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.1,
+    1.4
+   ],
+   "qui": "Contremaître de la Cendre",
+   "texte": "Fermé. Pour cause de… de trou dans le mur.",
+   "duree": 5.5,
+   "teinte": "cendre",
+   "meteo": "cendres",
+   "acteurs": [
+    {
+     "type": "siege",
+     "n": 2,
+     "camp": "moi",
+     "en": [
+      10,
+      1
+     ],
+     "vers": [
+      8,
+      1
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      8,
+      -2
+     ],
+     "vers": [
+      5,
+      -1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.3,
+     "feu",
+     [
+      4,
+      2
+     ]
+    ],
+    [
+     1.5,
+     "ruine",
+     [
+      5,
+      1
+     ]
+    ],
+    [
+     3.0,
+     "ruine",
+     [
+      4,
+      -3
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "ennemi",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    9,
+    0
+   ],
+   "zoom": [
+    1.4,
+    1.0
+   ],
+   "qui": "Ingénieure Sol",
+   "texte": "Regarde. Il était bleu, là-haut. Personne ne s'en souvenait.",
+   "duree": 6,
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      6,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "lumieres_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    -3,
+    -3
+   ],
+   "a": [
+    3,
+    2
+   ],
+   "zoom": [
+    1.4,
+    1.1
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "nuit",
+   "meteo": "braises",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      5,
+      2
+     ],
+     "vers": [
+      3,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    5,
+    2
+   ],
+   "a": [
+    2,
+    0
+   ],
+   "zoom": [
+    1.6,
+    1.8
+   ],
+   "qui": "Ingénieure Sol",
+   "texte": "Toutes les fenêtres allumées. On dirait un feu qui ne brûle rien.",
+   "duree": 6,
+   "teinte": "nuit",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      4,
+      2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      6,
+      -1
+     ]
+    }
+   ]
+  }
+ ],
+ "ailes_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    12,
+    -2
+   ],
+   "a": [
+    3,
+    1
+   ],
+   "zoom": [
+    0.95,
+    1.2
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "chasseur",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      20,
+      -2
+     ],
+     "vers": [
+      -6,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.3,
+     "son",
+     "moteur",
+     -4
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    5,
+    1
+   ],
+   "a": [
+    3,
+    0
+   ],
+   "zoom": [
+    1.5,
+    1.7
+   ],
+   "qui": "Lieutenante Iris",
+   "texte": "Il ne reste que des oiseaux, là-haut. Ils ont l'air vexés.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "tir",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      5,
+      2
+     ],
+     "vers": [
+      4,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.6,
+     "son",
+     "oiseaux",
+     -6
+    ]
+   ]
+  }
+ ],
+ "ligne_fin": [
+  {
+   "lieu": "centre",
+   "de": [
+    -6,
+    0
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.0,
+    1.2
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5.5,
+   "teinte": "aube",
+   "meteo": "cendres",
+   "acteurs": [
+    {
+     "type": "monte",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      -8,
+      -1
+     ],
+     "vers": [
+      4,
+      -1
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 9,
+     "camp": "moi",
+     "en": [
+      -8,
+      2
+     ],
+     "vers": [
+      3,
+      2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 8,
+     "camp": "allie",
+     "en": [
+      -7,
+      -4
+     ],
+     "vers": [
+      4,
+      -4
+     ]
+    }
+   ],
+   "effets": [
+    [
+     1.2,
+     "cri",
+     "melee"
+    ]
+   ]
+  },
+  {
+   "lieu": "allie",
+   "de": [
+    6,
+    1
+   ],
+   "a": [
+    4,
+    0
+   ],
+   "zoom": [
+    1.6,
+    1.8
+   ],
+   "qui": "Général Brun",
+   "texte": "Belle ligne. Lâche ma main, maintenant. Non ? Bon. Encore un peu.",
+   "duree": 6,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 5,
+     "camp": "allie",
+     "en": [
+      5,
+      1
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      7,
+      -1
+     ],
+     "vers": [
+      5,
+      -1
+     ]
+    }
+   ]
+  }
+ ],
+ "zone_fin": [
+  {
+   "lieu": [
+    66,
+    34
+   ],
+   "de": [
+    3,
+    2
+   ],
+   "a": [
+    0,
+    0
+   ],
+   "zoom": [
+    1.3,
+    1.6
+   ],
+   "qui": "Professeure Ilin",
+   "texte": "Tout est copié. Les plans, les codes, et une recette de tarte.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "tir",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      2,
+      1
+     ]
+    },
+    {
+     "type": "soin",
+     "n": 2,
+     "camp": "moi",
+     "en": [
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "lieu": [
+    66,
+    34
+   ],
+   "de": [
+    0,
+    0
+   ],
+   "a": [
+    -6,
+    -2
+   ],
+   "zoom": [
+    1.4,
+    1.0
+   ],
+   "qui": "Professeure Ilin",
+   "texte": "On commence par la tarte.",
+   "duree": 5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      1,
+      1
+     ],
+     "vers": [
+      -7,
+      -1
+     ]
+    },
+    {
+     "type": "monte",
+     "n": 2,
+     "camp": "moi",
+     "en": [
+      2,
+      -1
+     ],
+     "vers": [
+      -8,
+      -3
+     ]
+    }
+   ]
+  }
+ ],
+ "atome_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    6,
+    -3
+   ],
+   "a": [
+    3,
+    1
+   ],
+   "zoom": [
+    1.1,
+    1.5
+   ],
+   "qui": "Professeure Ilin",
+   "texte": "Éteins la lumière. … Rallume. … Ça marche. Ça marche !",
+   "duree": 6,
+   "teinte": "nuit",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 6,
+     "camp": "moi",
+     "en": [
+      5,
+      1
+     ],
+     "vers": [
+      3,
+      1
+     ]
+    }
+   ],
+   "chantiers": [
+    [
+     "centrale",
+     [
+      7,
+      -2
+     ],
+     true
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    9,
+    2
+   ],
+   "zoom": [
+    1.5,
+    1.0
+   ],
+   "qui": "Professeure Ilin",
+   "texte": "Maintenant, il va falloir être très, très sages.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      4,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "silence_fin": [
+  {
+   "lieu": "ennemi",
+   "de": [
+    9,
+    -1
+   ],
+   "a": [
+    6,
+    0
+   ],
+   "zoom": [
+    1.3,
+    1.5
+   ],
+   "qui": "La voix de la tour",
+   "texte": "Dormez… Obéissez… Bonne nuit.",
+   "duree": 5.5,
+   "teinte": "nuit",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      9,
+      1
+     ],
+     "vers": [
+      7,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     2.0,
+     "ruine",
+     [
+      7,
+      0
+     ]
+    ],
+    [
+     3.0,
+     "ruine",
+     [
+      5,
+      4
+     ]
+    ],
+    [
+     3.8,
+     "ruine",
+     [
+      5,
+      -4
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "ennemi",
+   "de": [
+    5,
+    1
+   ],
+   "a": [
+    10,
+    -1
+   ],
+   "zoom": [
+    1.4,
+    1.0
+   ],
+   "qui": "Agent Vega",
+   "texte": "Écoute. Rien. C'est le plus beau son de l'année.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "tir",
+     "n": 5,
+     "camp": "moi",
+     "en": [
+      7,
+      1
+     ]
+    }
+   ]
+  }
+ ],
+ "champion_fin": [
+  {
+   "lieu": "base",
+   "de": [
+    12,
+    0
+   ],
+   "a": [
+    6,
+    0
+   ],
+   "zoom": [
+    1.2,
+    1.6
+   ],
+   "qui": "",
+   "texte": "",
+   "duree": 5.5,
+   "teinte": "soir",
+   "meteo": "braises",
+   "acteurs": [
+    {
+     "type": "champion",
+     "n": 1,
+     "camp": "moi",
+     "en": [
+      14,
+      0
+     ],
+     "vers": [
+      6,
+      0
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 8,
+     "camp": "moi",
+     "en": [
+      4,
+      3
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      4,
+      -3
+     ]
+    }
+   ],
+   "effets": [
+    [
+     1,
+     "son",
+     "victoire",
+     -6
+    ],
+    [
+     1.6,
+     "fete",
+     [
+      6,
+      -3
+     ]
+    ],
+    [
+     2.3,
+     "fete",
+     [
+      8,
+      3
+     ]
+    ],
+    [
+     3.0,
+     "fete",
+     [
+      4,
+      1
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    6,
+    0
+   ],
+   "a": [
+    5,
+    0
+   ],
+   "zoom": [
+    1.8,
+    1.9
+   ],
+   "qui": "Agent Vega",
+   "texte": "Les enfants le dessinent déjà. Avec beaucoup trop de dents.",
+   "duree": 5.5,
+   "teinte": "soir",
+   "acteurs": [
+    {
+     "type": "champion",
+     "n": 1,
+     "camp": "moi",
+     "en": [
+      6,
+      0
+     ]
+    },
+    {
+     "type": "villageois",
+     "n": 4,
+     "camp": "moi",
+     "en": [
+      7,
+      2
+     ]
+    }
+   ]
+  }
+ ],
+ "rebours_fin": [
+  {
+   "lieu": "fusee",
+   "de": [
+    6,
+    -3
+   ],
+   "a": [
+    0,
+    0
+   ],
+   "zoom": [
+    1.1,
+    1.4
+   ],
+   "qui": "Maréchal de la Cendre",
+   "texte": "Dix. Neuf. Huit. … Où est passé le sept ?",
+   "duree": 6,
+   "teinte": "cendre",
+   "meteo": "cendres",
+   "acteurs": [
+    {
+     "type": "melee",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      6,
+      2
+     ],
+     "vers": [
+      3,
+      2
+     ]
+    }
+   ],
+   "effets": [
+    [
+     1.0,
+     "feu",
+     [
+      0,
+      0
+     ]
+    ],
+    [
+     3.4,
+     "boum",
+     [
+      1,
+      1
+     ]
+    ],
+    [
+     4.0,
+     "ruine",
+     [
+      0,
+      0
+     ]
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    4,
+    0
+   ],
+   "a": [
+    9,
+    0
+   ],
+   "zoom": [
+    1.5,
+    1.1
+   ],
+   "qui": "Commandante Ama",
+   "texte": "La leur est par terre. La nôtre attend. Allons-y.",
+   "duree": 5.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "monte",
+     "n": 3,
+     "camp": "moi",
+     "en": [
+      3,
+      -2
+     ],
+     "vers": [
+      8,
+      -2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      3,
+      2
+     ],
+     "vers": [
+      8,
+      2
+     ]
+    }
+   ]
+  }
+ ],
+ "etoiles_fin": [
+  {
+   "lieu": "fusee",
+   "de": [
+    5,
+    3
+   ],
+   "a": [
+    1,
+    1
+   ],
+   "zoom": [
+    1.2,
+    1.0
+   ],
+   "qui": "Commandante Ama",
+   "texte": "Accroche-toi, Ama. On monte.",
+   "duree": 7.5,
+   "teinte": "nuit",
+   "meteo": "braises",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 9,
+     "camp": "moi",
+     "en": [
+      6,
+      2
+     ]
+    },
+    {
+     "type": "melee",
+     "n": 7,
+     "camp": "moi",
+     "en": [
+      6,
+      -3
+     ]
+    }
+   ],
+   "chantiers": [
+    [
+     "fusee",
+     [
+      8,
+      0
+     ],
+     true
+    ]
+   ],
+   "effets": [
+    [
+     0.2,
+     "son",
+     "compte",
+     -2
+    ],
+    [
+     1.2,
+     "son",
+     "compte",
+     -2
+    ],
+    [
+     2.2,
+     "decollage"
+    ]
+   ]
+  },
+  {
+   "lieu": "base",
+   "de": [
+    4,
+    2
+   ],
+   "a": [
+    2,
+    0
+   ],
+   "zoom": [
+    1.4,
+    1.0
+   ],
+   "qui": "Commandante Ama",
+   "texte": "Dix mille ans de marche. Et le voyage commence.",
+   "duree": 6.5,
+   "teinte": "aube",
+   "acteurs": [
+    {
+     "type": "villageois",
+     "n": 10,
+     "camp": "moi",
+     "en": [
+      5,
+      1
+     ]
+    }
+   ],
+   "effets": [
+    [
+     0.8,
+     "fete",
+     [
+      6,
+      -4
+     ]
+    ],
+    [
+     1.5,
+     "fete",
+     [
+      9,
+      2
+     ]
+    ],
+    [
+     2.2,
+     "fete",
+     [
+      3,
+      4
+     ]
+    ],
+    [
+     2.8999999999999995,
+     "fete",
+     [
+      7,
+      0
+     ]
+    ],
+    [
+     3.5999999999999996,
+     "fete",
+     [
+      5,
+      -6
+     ]
+    ]
+   ]
+  }
  ]
 }
