@@ -1,2 +1,177 @@
-# Age-of-kingdom
-Jeu str sur mobile
+# Age of Kingdom
+
+Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
+
+**État : version d'essai 0.11.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+
+Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
+
+## Jouer
+
+Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/tidus84000/Age-of-kingdom/releases/tag/essai) et ouvre-le sur un téléphone Android 64 bits.
+
+| Geste | Effet |
+|---|---|
+| Glisser, pincer | Déplacer la carte, zoomer |
+| Toucher un compteur de ressource, en haut | Y envoyer un villageois, pris sur la ressource la plus fournie |
+| Appui long sur ce compteur | Régler toutes les priorités |
+| Toucher des guerriers l'un après l'autre | Les ajouter à la sélection (ou les retirer) |
+| Toucher deux fois une unité | Choisir toutes celles du même type à l'écran |
+| Bouton cadre, ou appui long puis glisser | Encadrer un groupe |
+| Toucher le sol | Aller jusqu'au bout, puis reprendre son activité |
+| Construire > mur, puis tracer du doigt | Dresser un rempart ; une porte se pose dessus |
+| Bouton du cor | Mettre les villageois à l'abri, puis les renvoyer au travail |
+| Boutons 1, 2, 3 | Rappeler un groupe (appui long pour le mémoriser) |
+
+**Gagner :** détruire tous les foyers adverses, ou construire la fusée à l'âge spatial et la protéger 90 secondes.
+
+**Remparts et siège :** un mur arrête l'ennemi tant qu'il n'a pas ouvert de brèche. Les béliers et l'artillerie sont faits pour ça ; les hommes d'armes sont faits contre les béliers.
+
+**Mer :** sur les cartes « Grand lac » et « Baies », un port posé contre la rive forme des bateaux de pêche, des navires de guerre et des bombardiers. Sur la carte « Îles », seul un transport mène chez l'adversaire : choisis des troupes puis « Embarquer », choisis le bateau puis « Débarquer » et touche la rive.
+
+**Ciel :** l'aérodrome forme des montgolfières (éclaireurs), puis des chasseurs et des bombardiers. Seuls les tireurs, les tours, les navires et les chasseurs touchent un appareil en vol.
+
+**Améliorations :** touche un bâtiment, les siennes s'affichent aussitôt, avec leur prix et leur durée. Plus le bonus est fort, plus la recherche est longue ; elle n'empêche pas de former des unités. L'université porte sur toute l'armée et sur les récoltes.
+
+**Ce qui arrive à chaque âge :**
+
+| Âge | Nouveautés |
+|---|---|
+| Pierre | Foyer, hutte, dépôt, champ, camp ; lanciers et frondeurs ; nourriture, bois, pierre |
+| Bronze | Métal ; tour, palissade, porte, ponton ; guerriers à la hache, pêche et chalands |
+| Fer | Atelier, marché ; cavaliers, béliers, galères |
+| Médiéval | Or ; château, église ; trébuchets, prêtres, unité unique |
+| Renaissance | Université ; chirurgiens, champion, galiotes |
+| Industriel | Énergie ; champ de ballons ; montgolfières et dirigeables |
+| Guerres mondiales | Chasseurs, chars |
+| Atomique et numérique | Les unités se modernisent, dernières améliorations |
+| Spatial | La fusée |
+
+**Champions :** le château forme aussi une créature ou une machine de légende, différente pour chaque peuple. Elle coûte très cher et il n'en existe qu'une à la fois.
+
+**Faune :** lapins, biches, cerfs, sangliers et bisons, oies et castors au bord de l'eau. Un villageois suffit pour les petites proies, et il les dépèce aussitôt. Sangliers, bisons et mammouths se défendent.
+
+**Consignes :** choisis des troupes, puis « Consignes » : patrouiller, protéger un villageois ou un bâtiment, garder une zone, tenir la position.
+
+**Formation :** touche deux fois un bâtiment pour choisir tous ceux du même type. Les unités demandées se répartissent entre eux, par 1, 5 ou 10.
+
+**Église :** les prêtres soignent les tiens et convertissent les unités adverses.
+
+**Système solaire et course galactique :** ils s'ouvrent quand les vingt missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
+
+**Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. Cinq âges se suivent : colonies orbitales, terraformation, fusion, vaisseaux-mondes, voyage interstellaire. Chacun apporte un vaisseau et un pouvoir (ravitailler, terraformer, bouclier, frappe orbitale, saut). On gagne en tenant 75 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
+
+**Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. Un bot remplace celui qui s'en va.
+
+**Styles des ordinateurs :** équilibré, agressif, bâtisseur ou savant, au choix ou tirés au sort pour chaque rival (`STYLES` dans `sim/bot.gd`).
+
+**Didacticiel :** 37 leçons en six chapitres, dont un avancé (marché, mer, ciel, piratage, missile), avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
+
+**Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
+
+**Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).
+
+## Contribuer
+
+Le jeu utilise [Godot 4.5](https://godotengine.org) et GDScript. Ouvre le dossier dans Godot, lance avec F5.
+
+| Dossier | Contenu |
+|---|---|
+| `data/` | Civilisations, unités, bâtiments, âges, améliorations, mondes, missions de la campagne. **Pas besoin de coder** pour les modifier. |
+| `sim/` | Règles du jeu et bots, sans aucun affichage |
+| `jeu/` | Affichage, gestes tactiles, interface |
+| `assets/films/`, `data/films.json` | Un film par acte de la campagne, et ses sous-titres. Fabriqués par `outils/films/` |
+| `outils/` | Scripts Python : modèles 3D rendus avec Blender (`outils/rendu/`), bruitages, musiques et répliques |
+| `tests/` | Vérifications et mesures d'équilibrage |
+
+### Ajouter une civilisation
+
+Copie un bloc de `data/civilisations.json`. Les `effets` sont des pourcentages, au format `cible.propriété` :
+
+- cibles : `unite`, `militaire`, `batiment`, ou un nom précis (`villageois`, `tour`...)
+- propriétés : `pv`, `attaque`, `vitesse`, `temps`, `cout` (l'armure se règle dans `data/unites.json`)
+- cas à part : `recolte`, `recolte.bois`, `construction`, `hutte.population` (nombre de places)
+
+On s'appuie sur la géographie, l'histoire et les techniques, avec une touche de fiction. Pas de clichés sur les habitants.
+
+### Ajouter une mission
+
+Tout est dans `data/campagne.json` : camps de départ, `objectifs` (`nombre`, `stock`, `tuer`, `survivre`, `detruire`, `vaincre`, `atteindre`, `allie`, `fusee`, `convertir`, `tech`, `tenir`), `vagues` d'assaut et `textes`. Le moteur est `sim/mission.gd`.
+
+### Ajouter une amélioration ou un monde
+
+`data/technologies.json` et `data/planetes.json` utilisent les mêmes `effets` que les civilisations.
+
+### Règles de la simulation
+
+En réseau, chaque téléphone calcule la partie de son côté à partir des mêmes ordres (`jeu/reseau.gd`). Le moindre écart de calcul désaccorde les joueurs. Donc, dans `sim/` :
+
+- uniquement des nombres entiers ;
+- le hasard passe toujours par `rng` ;
+- joueurs et bots n'agissent que par `commander()`.
+
+### Tester
+
+```
+godot --headless --import
+godot --headless -s tests/simuler.gd                # vérifications
+godot --headless -s tests/simuler.gd -- duels 12    # équilibrage des civilisations
+godot --headless -s tests/simuler.gd -- niveaux 24  # progression des bots
+godot --headless -s tests/simuler.gd -- styles 12   # équilibre des caractères (équilibré, agressif, bâtisseur, savant)
+godot --headless -s tests/simuler.gd -- tardif      # missile, dôme, piratage, centrale, robots
+godot --headless -s tests/simuler.gd -- campagne 4 1 # un bot joue les missions
+godot --headless -s tests/simuler.gd -- voir 1 104 3 3 3 3 3 3  # suivre une partie à six
+godot --headless -s tests/galaxie.gd -- 6            # course galactique : durées et niveaux
+godot -- captures                                   # essai tactile complet, avec images
+```
+
+Pour la partie en réseau, deux jeux sur la même machine :
+
+```
+godot --headless -- reseau hote & godot --headless -- reseau invite
+```
+
+### Refaire les bruits de combat
+
+Ils sont calculés à partir des vibrations du métal, du bois et de la pierre, sans aucun enregistrement :
+
+```
+python3 outils/generer_combat.py
+```
+
+### Refaire les images
+
+```
+pip install bpy openexr numpy pillow cairocffi
+cd outils/rendu
+python3 batiments.py ; python3 unites.py ; python3 unites.py outils ; python3 marine.py ; python3 nature.py
+python3 nature.py mondes ; python3 ciel.py ; python3 elites.py ; python3 champions.py ; python3 faune.py ; python3 vaisseaux.py
+python3 assembler.py
+```
+
+Compte trois bonnes heures en tout. Pour une seule image : `python3 batiments.py foyer 3`.
+
+Les musiques se refont avec `python3 outils/generer_musique.py`.
+
+## Feuille de route
+
+1. Les dix âges et la course à l'espace : fait
+2. Campagne solo, remparts, marine : fait
+3. Système solaire, aviation, îles, améliorations, parties en Wi-Fi local : fait
+4. Course galactique : **version actuelle**
+5. Parties en ligne (à l'étude)
+
+## Licence
+
+Code, images et sons : [GNU GPL version 3](LICENSE) ou ultérieure. Tu peux utiliser, modifier et partager le jeu, à condition de garder la même licence et de publier tes sources.
+
+Exceptions et crédits :
+
+- Modèles, textures, musiques et bruitages : créés pour ce projet par les scripts de `outils/`, sans élément repris d'un autre jeu.
+- Clameurs de bataille : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
+- Films, répliques et leçons : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
+- Films (`outils/films/`) : corps MakeHuman (CC0) générés avec MPFB, mouvements de la base CMU Motion Capture (mocap.cs.cmu.edu).
+- Polices Cinzel et Nunito : licence SIL Open Font (voir `assets/polices/`).
+- Moteur : [Godot](https://godotengine.org), licence MIT.
+
+`outils/debug.keystore` est une clé de test publique : elle permet de mettre à jour la version d'essai sans la désinstaller. Une vraie publication utilisera une clé privée, jamais déposée ici.

@@ -1,0 +1,284 @@
+{
+ "puissance": [
+  100,
+  120,
+  144,
+  173,
+  207,
+  249,
+  299,
+  358,
+  430,
+  516
+ ],
+ "ages": [
+  {
+   "id": "pierre",
+   "nom": "Âge de pierre"
+  },
+  {
+   "id": "bronze",
+   "nom": "Âge du bronze",
+   "cout": {
+    "nourriture": 450,
+    "bois": 200,
+    "pierre": 150
+   },
+   "temps": 400,
+   "voies": {
+    "a": {
+     "nom": "Voie guerrière",
+     "texte": "Guerriers : +10 % d'attaque et de vie",
+     "effets": {
+      "militaire.attaque": 10,
+      "militaire.pv": 10
+     }
+    },
+    "b": {
+     "nom": "Voie savante",
+     "texte": "Récolte +12 %, construction +25 %",
+     "effets": {
+      "recolte": 12,
+      "construction": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "fer",
+   "nom": "Âge du fer",
+   "cout": {
+    "nourriture": 600,
+    "bois": 250,
+    "pierre": 150,
+    "metal": 200
+   },
+   "temps": 420,
+   "voies": {
+    "a": {
+     "nom": "Grandes armées",
+     "texte": "Guerriers formés 15 % plus vite",
+     "effets": {
+      "militaire.temps": -15
+     }
+    },
+    "b": {
+     "nom": "Routes pavées",
+     "texte": "Toutes les unités : +8 % de vitesse",
+     "effets": {
+      "unite.vitesse": 8
+     }
+    }
+   }
+  },
+  {
+   "id": "medieval",
+   "nom": "Âge médiéval",
+   "cout": {
+    "nourriture": 750,
+    "bois": 350,
+    "pierre": 350,
+    "metal": 350
+   },
+   "temps": 440,
+   "voies": {
+    "a": {
+     "nom": "Forteresses",
+     "texte": "Bâtiments : +25 % de vie et d'attaque",
+     "effets": {
+      "batiment.pv": 25,
+      "batiment.attaque": 25
+     }
+    },
+    "b": {
+     "nom": "Guildes",
+     "texte": "Bâtiments : −15 % de coût, construction +15 %",
+     "effets": {
+      "batiment.cout": -15,
+      "construction": 15
+     }
+    }
+   }
+  },
+  {
+   "id": "renaissance",
+   "nom": "Renaissance",
+   "cout": {
+    "nourriture": 900,
+    "bois": 350,
+    "pierre": 250,
+    "metal": 300,
+    "or": 250
+   },
+   "temps": 460,
+   "voies": {
+    "a": {
+     "nom": "Grandes découvertes",
+     "texte": "Récolte d'or et de métal : +20 %",
+     "effets": {
+      "recolte.or": 20,
+      "recolte.metal": 20
+     }
+    },
+    "b": {
+     "nom": "Mécènes",
+     "texte": "Villageois : −20 % de coût et de temps",
+     "effets": {
+      "villageois.cout": -20,
+      "villageois.temps": -20
+     }
+    }
+   }
+  },
+  {
+   "id": "industriel",
+   "nom": "Âge industriel",
+   "cout": {
+    "nourriture": 1050,
+    "bois": 400,
+    "pierre": 300,
+    "metal": 450,
+    "or": 250
+   },
+   "temps": 480,
+   "voies": {
+    "a": {
+     "nom": "Machine de guerre",
+     "texte": "Montés et siège : −15 % de coût",
+     "effets": {
+      "monte.cout": -15,
+      "siege.cout": -15
+     }
+    },
+    "b": {
+     "nom": "Machine à vapeur",
+     "texte": "Récolte : +12 %",
+     "effets": {
+      "recolte": 12
+     }
+    }
+   }
+  },
+  {
+   "id": "guerres",
+   "nom": "Guerres mondiales",
+   "cout": {
+    "nourriture": 1200,
+    "bois": 300,
+    "pierre": 300,
+    "metal": 600,
+    "or": 300,
+    "energie": 200
+   },
+   "temps": 500,
+   "voies": {
+    "a": {
+     "nom": "Mobilisation",
+     "texte": "Guerriers : −12 % de coût",
+     "effets": {
+      "militaire.cout": -12
+     }
+    },
+    "b": {
+     "nom": "Blindage",
+     "texte": "Montés : +18 % de vie",
+     "effets": {
+      "monte.pv": 18
+     }
+    }
+   }
+  },
+  {
+   "id": "atomique",
+   "nom": "Âge atomique",
+   "cout": {
+    "nourriture": 1350,
+    "bois": 300,
+    "pierre": 350,
+    "metal": 700,
+    "or": 400,
+    "energie": 350
+   },
+   "temps": 520,
+   "voies": {
+    "a": {
+     "nom": "Dissuasion",
+     "texte": "Guerriers : +10 % d'attaque",
+     "effets": {
+      "militaire.attaque": 10
+     }
+    },
+    "b": {
+     "nom": "Énergie nucléaire",
+     "texte": "Récolte d'énergie +35 %, de métal +10 %",
+     "effets": {
+      "recolte.energie": 35,
+      "recolte.metal": 10
+     }
+    }
+   }
+  },
+  {
+   "id": "numerique",
+   "nom": "Âge numérique",
+   "cout": {
+    "nourriture": 1500,
+    "bois": 300,
+    "pierre": 350,
+    "metal": 850,
+    "or": 550,
+    "energie": 450
+   },
+   "temps": 540,
+   "voies": {
+    "a": {
+     "nom": "Drones de combat",
+     "texte": "Tireurs : +15 % d'attaque et de vie",
+     "effets": {
+      "tir.attaque": 15,
+      "tir.pv": 15
+     }
+    },
+    "b": {
+     "nom": "Automatisation",
+     "texte": "Récolte +15 %, construction +25 %",
+     "effets": {
+      "recolte": 15,
+      "construction": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "spatial",
+   "nom": "Âge spatial",
+   "cout": {
+    "nourriture": 1800,
+    "bois": 300,
+    "pierre": 400,
+    "metal": 1100,
+    "or": 750,
+    "energie": 650
+   },
+   "temps": 600,
+   "voies": {
+    "a": {
+     "nom": "Empire galactique",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    },
+    "b": {
+     "nom": "Programme spatial",
+     "texte": "Fusée : −25 % de coût et de temps",
+     "effets": {
+      "fusee.cout": -25,
+      "fusee.temps": -25
+     }
+    }
+   }
+  }
+ ]
+}

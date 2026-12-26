@@ -1,0 +1,79 @@
+{
+ "ordre": [
+  "nourriture",
+  "bois",
+  "pierre",
+  "metal",
+  "or",
+  "energie"
+ ],
+ "noms": [
+  "Nourriture",
+  "Bois",
+  "Pierre",
+  "Métal",
+  "Or",
+  "Énergie"
+ ],
+ "age": [
+  0,
+  0,
+  0,
+  1,
+  3,
+  5
+ ],
+ "gisements": {
+  "baies": {
+   "nom": "Baies",
+   "donne": "nourriture",
+   "quantite": 220
+  },
+  "gibier": {
+   "nom": "Viande de mammouth",
+   "donne": "nourriture",
+   "quantite": 700
+  },
+  "arbre": {
+   "nom": "Arbre",
+   "donne": "bois",
+   "quantite": 130
+  },
+  "rocher": {
+   "nom": "Rocher",
+   "donne": "pierre",
+   "quantite": 420
+  },
+  "minerai": {
+   "nom": "Minerai",
+   "donne": "metal",
+   "quantite": 500
+  },
+  "filon": {
+   "nom": "Mine d'or",
+   "donne": "or",
+   "quantite": 450
+  },
+  "petrole": {
+   "nom": "Nappe de pétrole",
+   "donne": "energie",
+   "quantite": 900
+  },
+  "poisson": {
+   "nom": "Banc de poissons",
+   "donne": "nourriture",
+   "quantite": 650
+  }
+ },
+ "vitesse": {
+  "baies": 75,
+  "gibier": 110,
+  "arbre": 68,
+  "rocher": 64,
+  "minerai": 62,
+  "filon": 58,
+  "petrole": 64,
+  "champ": 60,
+  "poisson": 105
+ }
+}

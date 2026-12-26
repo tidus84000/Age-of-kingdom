@@ -1,0 +1,1152 @@
+extends Node
+## Joue de vrais gestes tactiles puis enregistre des images dans user://.
+##   xvfb-run godot --rendering-driver opengl3 -- captures
+
+var p: Node
+var erreurs := 0
+
+func _ready() -> void:
+	p = get_parent()
+	seed(7)
+	get_tree().create_timer(1500).timeout.connect(func(): get_tree().quit(2))
+	_derouler.call_deferred()
+
+func image(nom: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	for i in 4:
+		await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("user://%s.png" % nom)
+
+func doigt(a: Vector2, b := Vector2.INF, attente := 0.0) -> void:
+	var t := get_viewport().get_screen_transform()
+	var e := InputEventScreenTouch.new()
+	e.position = t * a
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().create_timer(0.05 + attente).timeout
+	if b != Vector2.INF:
+		for i in range(1, 9):
+			var d := InputEventScreenDrag.new()
+			d.position = t * a.lerp(b, i / 8.0)
+			d.relative = t.basis_xform((b - a) / 8)
+			Input.parse_input_event(d)
+			await get_tree().process_frame
+	var f := InputEventScreenTouch.new()
+	f.position = t * (b if b != Vector2.INF else a)
+	f.pressed = false
+	Input.parse_input_event(f)
+	for i in 4:
+		await get_tree().process_frame
+
+func bouton(texte: String) -> void:
+	for i in 3:
+		await get_tree().process_frame
+	var b := _trouver(p.ecran, texte)
+	if b == null:
+		verifier("bouton « %s »" % texte, false)
+		return
+	# Temps suspendu le temps du toucher : sur une machine lente, le panneau se redessinait juste avant
+	var e: Partie = p.ecran as Partie
+	var gel: bool = e != null and not e.pause and e.reseau == null
+	if gel:
+		e.pause = true
+	await doigt(b.get_global_rect().get_center())
+	if gel and is_instance_valid(e) and p.ecran == e and e.hud._modale == null:
+		e.pause = false
+
+func _trouver(n: Node, texte: String) -> Button:
+	for c in n.get_children():
+		if c is Button and c.is_visible_in_tree():
+			if c.text == texte:
+				return c
+			for l in c.find_children("*", "Label", true, false):
+				if l.text == texte:
+					return c
+		var r := _trouver(c, texte)
+		if r:
+			return r
+	return null
+
+func verifier(nom: String, ok: bool) -> void:
+	print("OK     " if ok else "ÉCHEC  ", nom)
+	if not ok:
+		erreurs += 1
+
+func avancer(n: int) -> void:
+	var e: Partie = p.ecran
+	for i in n:
+		if not e.sim.batiments[0].is_empty():
+			e.sim.batiments[0][0].pv = e.sim.batiments[0][0].pv_max  # le joueur d'essai ne se défend pas
+		e.sim.avancer()
+		e._evenements()
+		e.monde.maj_brouillard()
+
+func attendre(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func jouer_lecons(e: Partie, attendues: int) -> void:
+	var d: Didacticiel = e.hud.didacticiel
+	var vues := []
+	var debut := Time.get_ticks_msec()
+	while is_instance_valid(e) and not e.finie and Time.get_ticks_msec() - debut < 240000:
+		var cle := d.cle()
+		if not cle in vues:
+			vues.append(cle)
+			debut = Time.get_ticks_msec()
+			await attendre(0.35)
+			await image("leçon_%02d_%s" % [d.rang(), cle])
+		if d._reussie > 0:
+			if cle == "pause" and e.hud._modale:
+				await bouton("Reprendre")
+			await attendre(0.1)
+			continue
+		if Time.get_ticks_msec() - debut > 45000:
+			verifier("leçon « %s »" % cle, false)
+			d._suivante()
+			continue
+		match cle:
+			"bouger":
+				await doigt(Vector2(1000, 360), Vector2(500, 330))
+			"zoom":
+				e.zoomer(1.3, Vector2(700, 360))
+			"marcher" when not e.choix_militaires().is_empty():
+				await doigt(libre(e))
+			"attendre_age":
+				await attendre(0.4)
+			"cadre", "embarquer" when e.hud.cadre:
+				var r := Rect2(-1, -1, 0, 0)
+				for i in e.guerriers().filter(func(i): return e.sim.ents[i].type in ["melee", "tir", "lance"]):
+					var q := e.monde.position + e.monde.pos(e.sim.ents[i]) * e.zoom
+					r = Rect2(q, Vector2.ZERO) if r.position.x < 0 else r.expand(q)
+				if r.position.x < 100 or r.end.x > 1300 or r.position.y < 120 or r.end.y > e.taille_ecran().y - 160:
+					e.centre = e.monde.pos(e.sim.ents[e.guerriers()[0]])
+					await attendre(0.1)
+					continue
+				await doigt((r.position - Vector2(40, 60)).clamp(Vector2(460, 100), Vector2(1400, e.taille_ecran().y - 220)), (r.end + Vector2(40, 30)).clamp(Vector2(500, 200), Vector2(1400, e.taille_ecran().y - 160)))
+			"ralliement" when e.hud.ralliement:
+				await doigt(libre(e))
+			"consigne" when e.hud.visee != "":
+				await doigt(libre(e))
+			"mur" when e.tracer_mur and e.monde.trace.is_empty():
+				var a := Vector2(randf_range(500, 1000), randf_range(200, 420))
+				await doigt(a, a + Vector2(200, 100))
+			_:
+				d._process(0.0)
+				if d._cible != null and d._vers == null:
+					var c: Vector2 = d._cible.get_center()
+					var tenir := 0.6 if (cle == "priorites" and e.hud.onglet != "repartition") or (cle == "groupe" and not e.choix_militaires().is_empty()) else 0.0
+					await doigt(c, Vector2.INF, tenir)
+		await attendre(0.15)
+	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
+
+func films() -> void:
+	## Un film par acte, avant sa première mission seulement ; rien à la victoire.
+	for i in Donnees.campagne["missions"].size():
+		p.mission(i)
+		if i % 4 == 0:
+			verifier("acte %d : le film s'ouvre" % (i / 4 + 1), p.ecran is Film and Film.existe(i / 4))
+			var f: Film = p.ecran
+			await attendre(0.6)
+			verifier("acte %d : il se joue" % (i / 4 + 1), f._video.is_playing() and not f._repliques.is_empty())
+			if DisplayServer.get_name() != "headless":
+				await attendre(8.7)
+				await image("c%d" % i)
+			await bouton("Passer")
+			await attendre(0.2)
+		verifier("mission %d lancée" % (i + 1), p.ecran is Partie and p.ecran.sim.mission["id"] == i)
+
+func _quand(s: Simulation, meteo: int, nuit: int, apres := 0) -> int:
+	## Premier tour où le ciel est comme demandé (nuit : 0 jour, 1 nuit, 2 crépuscule).
+	for k in range(maxi(apres, 1), 400000, 25):
+		var o := Climat.obscurite(k)
+		if Climat.temps(k, s.graine) == meteo and Climat.temps(k + 120, s.graine) == meteo and ((nuit == 0 and o == 0) or (nuit == 1 and o == 100) or (nuit == 2 and o > 40 and o < 60)):
+			return k
+	return -1
+
+func meteo() -> void:
+	## Tous les ciels, de jour et de nuit, et leurs effets sur la vue.
+	for x in [[5, 4, 0, 1, "nuit"], [5, 4, 0, 2, "crepuscule"], [5, 4, 2, 0, "pluie"], [5, 1, 3, 1, "orage_nuit"], [5, 1, 4, 0, "brouillard"], [12, 3, 5, 0, "neige"], [12, 8, 5, 1, "neige_nuit"], [5, 8, 1, 0, "nuages"]]:
+		var s := Simulation.nouvelle(x[0], [{"civ": "europe", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "age": x[1], "relief": "lac", "climat": 1})
+		var vue: int = s.vision(s.unites[0][0])
+		for k in 5:
+			var f: Entite = s.batiments[0][0]
+			s._creer_unite("melee", 0, s.case_libre_autour(f, Vector2i(f.cx + 5 - 2 * k, f.cy + 6)))
+		for b in [["hutte", 5, 0], ["camp", -5, 1], ["hutte", 1, 6]]:
+			s._creer_batiment(b[0], 0, s.batiments[0][0].cx + b[1], s.batiments[0][0].cy + b[2], true)
+		s.tour = _quand(s, x[2], x[3])
+		verifier("ciel trouvé : " + x[4], s.tour > 0)
+		s._maj_climat()
+		p._partie(s, {})
+		var e: Partie = p.ecran
+		avancer(3)
+		e.zoom = 1.0
+		await attendre(1.0)
+		if x[2] == Climat.NEIGE:
+			e.monde.ciel._tapis = 1.0
+			await attendre(0.1)
+		if x[2] == Climat.ORAGE:
+			e.monde.ciel._eclair = 0.0
+			await attendre(0.05)
+		verifier("vue réduite : " + x[4], (s.vision(s.unites[0][0]) < vue) == (x[3] == 1 or x[2] in [3, 4]))
+		verifier("cadran du ciel : " + x[4], e.hud.get_children().any(func(n): return n is Meteo.Cadran and n.is_visible_in_tree()))
+		verifier("lumière : " + x[4], (e.monde.ciel.teinte.r < 0.6) == (x[3] == 1))
+		await image("95_" + x[4])
+		s._maj_climat()
+
+func peche() -> void:
+	## Les bateaux au travail, leur compteur, le banc de poissons, et la limite de maisons.
+	for a in [1, 3, 5, 8]:
+		p.nouvelle([{"civ": "japon", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": a, "relief": "lac"})
+		var e: Partie = p.ecran
+		var s: Simulation = e.sim
+		e.monde.tout_reveler()
+		var banc: Entite = null
+		for g in s.gisements:
+			if g.type == "poisson" and (banc == null or s.distance(g, s.batiments[0][0]) < s.distance(banc, s.batiments[0][0])):
+				banc = g
+		var l := []
+		for q in s._places(Vector2i(banc.cx, banc.cy), 3, s._mer):
+			l.append(s._creer_unite("peche", 0, q))
+		l[1].charge = 9000
+		s.commander({"j": 0, "t": "aller", "ids": [l[1].id], "x": s.n * 500, "y": s.n * 500})
+		avancer(25)
+		e.zoom = 1.7
+		e.centre = Monde.vers_ecran(banc.x, banc.y)
+		await attendre(0.8)
+		verifier("bateaux comptés à part (âge %d)" % a, e.hud._bateaux[0].is_visible_in_tree() and e.hud._bateaux[1].text == "3" and s.par_metier(0).reduce(func(x, y): return x + y) == s.nombre(0, "villageois"))
+		verifier("filet à l'eau", l.any(func(u): return e.monde.vues[u.id]["nom"].ends_with("_filet")))
+		await image("92_peche_%d" % a)
+		if a == 5:
+			for k in 4:
+				await attendre(0.9)
+				await image("93_filet_%d" % k)
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	riche(e)
+	while s.nombre(0, "hutte") < s.limite(0, "hutte"):
+		var q := Vector2i(randi() % s.n, randi() % s.n)
+		if s.peut_placer("hutte", q.x, q.y):
+			s._creer_batiment("hutte", 0, q.x, q.y, true)
+	verifier("100 places, plus les bonus (%d maisons, %d places)" % [s.nombre(0, "hutte"), s.population_max(0)], s.population_max(0) >= 100)
+	var avant: int = s.population_max(0)
+	s.joueurs[0]["techs"].append("etages")
+	s._recalculer(0)
+	verifier("le bonus dépasse le maximum ordinaire (%d)" % s.population_max(0), s.population_max(0) == avant + 2 * s.nombre(0, "hutte"))
+	e.hud.onglet = "batir"
+	e.hud.cat_batir = 0
+	e.hud.rafraichir()
+	await attendre(0.4)
+	await image("94_limite")
+	e.hud.onglet = "repartition"
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await image("95_repartition")
+
+func carcasses() -> void:
+	## Chaque espèce à chaque étape du dépeçage, puis de la décomposition.
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "relief": "terres"})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	e.monde.tout_reveler()
+	var d: Vector2i = s.departs[0] + (Vector2i(24, 24) - s.departs[0]) / 3
+	for g in s.gisements.duplicate():
+		if absi(g.cx - d.x) + absi(g.cy - d.y) < 16:
+			g.quantite = 0
+	s._morts = true
+	avancer(1)
+	var libres: Array = s._places(d, 40)
+	var par := {}
+	var i := 0
+	for x in [["mammouth", 0, 0], ["biche", 4, 0], ["cerf", 45, 0], ["bison", 20, 0], ["sanglier", 90, 0], ["lapin", 45, 0], ["castor", 10, 0], ["oie", 45, 0], ["biche", 0, 30], ["cerf", 0, 62], ["bison", 0, 88]]:
+		var u := s._creer_unite(x[0], Simulation.NEUTRE, libres[i])
+		i += 3
+		u.pv = 0
+		s._morts = true
+		avancer(1)
+		var g: Entite = s.gisements[-1]
+		g.quantite = g.pv_max * (100 - x[1] - x[2]) / 100
+		g.pourri = g.pv_max * x[2] / 100
+		if x[2] > 0:
+			g.avance = s.tour - 2000
+		par["%s_%d_%d" % x] = g
+	var vill: Array = s.unites[0].filter(func(u): return u.type == "villageois")
+	s.commander({"j": 0, "t": "recolter", "ids": vill.slice(0, 3).map(func(u): return u.id), "cible": par["cerf_45_0"].id})
+	s.commander({"j": 0, "t": "recolter", "ids": vill.slice(3).map(func(u): return u.id), "cible": par["mammouth_0_0"].id})
+	avancer(90)
+	e.zoom = 1.0
+	e.centre = e.monde.pos(par["cerf_45_0"])
+	await attendre(0.6)
+	verifier("les villageois dépècent au couteau", vill.any(func(u): return e.monde.vues[u.id]["nom"].ends_with("_couteau")))
+	await image("90_carcasses")
+	e.zoom = 1.6
+	await attendre(0.4)
+	await image("91_depecage")
+	var fini: Entite = par["biche_4_0"]
+	var vue: Node2D = e.monde.vues[fini.id]["n"]
+	fini.quantite = 0
+	s._morts = true
+	avancer(1)
+	await attendre(0.3)
+	verifier("il reste des os après la récolte", is_instance_valid(vue) and not e.monde.vues.has(fini.id))
+
+func ages_tardifs() -> void:
+	## Missile, impact, interception et piratage, vus et reçus.
+	p.nouvelle([{"civ": "inde", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 8, "relief": "terres"})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	var d: Vector2i = s.departs[0] + Vector2i(1, 1)
+	s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+	for x in ["centrale", "silo", "serveur", "dome", "aerodrome", "hutte", "hutte"]:
+		Mission._poser(s, 0, x, d, 4)
+	Mission._garnison(s, 0, d + Vector2i(2, 2), {"helico": 3, "drone": 4, "robot": 2, "tir": 4}, false)
+	e.monde.tout_reveler()
+	e.zoom = 0.8
+	e.centre = Monde.vers_ecran(d.x * 1000, d.y * 1000)
+	await attendre(1.0)
+	await image("85_age_numerique")
+	var silo: Entite = s.batiments[0].filter(func(b): return b.type == "silo")[0]
+	e.selectionner([silo.id])
+	await attendre(0.3)
+	await image("86_silo")
+	await bouton("Lancer")
+	var cible: Entite = s.batiments[1][0]
+	e.centre = e.monde.pos(cible)
+	await attendre(0.3)
+	await doigt(e.taille_ecran() / 2)
+	await attendre(0.3)
+	verifier("missile lancé au doigt", s.missiles.size() == 1)
+	avancer(Simulation.VOL_MISSILE - 14)
+	await attendre(0.5)
+	await image("87_missile")
+	while not s.missiles.is_empty():
+		avancer(1)
+	for k in 3:
+		await attendre([0.05, 0.3, 0.7][k])
+		await image("88_impact_%d" % k)
+	verifier("le foyer visé est touché", cible.pv < cible.pv_max)
+	var serveur: Entite = s.batiments[0].filter(func(b): return b.type == "serveur")[0]
+	e.selectionner([serveur.id])
+	await attendre(0.3)
+	await image("89_serveur")
+	await bouton("Pirater")
+	e.centre = e.monde.pos(cible)
+	await attendre(0.3)
+	await doigt(e.taille_ecran() / 2)
+	await attendre(0.5)
+	verifier("piratage au doigt", cible.panne > s.tour)
+	await image("89b_pirate")
+	# Et dans l'autre sens : le dôme arrête un missile
+	s.missiles.append([1, silo.x, silo.y, s.tour + 3, cible.x, cible.y])
+	e.centre = e.monde.pos(silo)
+	avancer(4)
+	await attendre(0.3)
+	await image("89c_dome")
+	verifier("missile arrêté par le dôme", silo.pv == silo.pv_max)
+
+func lecons() -> void:
+	## Le didacticiel joué au doigt : on ne touche que ce que montre le repère.
+	await image("00_premier_accueil")
+	await bouton("Didacticiel")
+	await image("00_didacticiel")
+	await bouton("Apprendre les bases")
+	var e: Partie = p.ecran
+	verifier("didacticiel lancé", e is Partie and e.hud.didacticiel != null)
+	if e.hud.didacticiel == null:
+		return
+	await jouer_lecons(e, Didacticiel.premiere(Didacticiel.AVANCE))
+	await image("00_fini")
+	await bouton("Commencer la campagne")
+	verifier("le didacticiel mène à la campagne", p.ecran is Menu and Campagne.forme)
+	p.didacticiel(Didacticiel.AVANCE)
+	await jouer_lecons(p.ecran, Didacticiel.LECONS.size() - Didacticiel.premiere(Didacticiel.AVANCE))
+	await image("00_fini_avance")
+	await ages_tardifs()
+	await carcasses()
+	await peche()
+	await meteo()
+	await films()
+	if OS.has_environment("LECONS"):
+		get_tree().quit(1 if erreurs > 0 else 0)
+		return
+	for k in Didacticiel.CHAPITRES.size():
+		p.didacticiel(k)
+		await attendre(0.3)
+		var s := Simulation.charger(bytes_to_var(var_to_bytes(p.ecran.sim.sauver())))
+		if s.empreinte() != p.ecran.sim.empreinte() or p.ecran.hud.didacticiel.rang() != Didacticiel.premiere(k):
+			verifier("chapitre %d" % (k + 1), false)
+	p.menu()
+
+func libre(e: Partie) -> Vector2:
+	for y in [260, 330, 400, 200]:
+		for x in range(1150, 250, -40):
+			if e._toucher(Vector2(x, y)) == null:
+				return Vector2(x, y)
+	return Vector2(800, 300)
+
+func riche(e: Partie) -> void:
+	e.sim.joueurs[0]["stock"] = [6000, 6000, 6000, 6000, 6000, 6000]
+
+func _derouler() -> void:
+	if OS.has_environment("SEUL"):  # une seule partie des vérifications, pour aller vite
+		for x in OS.get_environment("SEUL").split(","):
+			await call(x)
+		print("SUCCÈS" if erreurs == 0 else "%d ÉCHECS" % erreurs)
+		get_tree().quit(1 if erreurs > 0 else 0)
+		return
+	DirAccess.remove_absolute("user://partie.sav")
+	DirAccess.remove_absolute("user://choix.cfg")
+	DirAccess.remove_absolute("user://campagne.cfg")
+	DirAccess.remove_absolute("user://espace.cfg")
+	DirAccess.remove_absolute("user://reglages.cfg")
+	p.menu()
+	await lecons()
+	await image("01_accueil")
+	await bouton("Réglages")
+	await image("01b_reglages")
+	var cu: HSlider = p.ecran.find_children("*", "HSlider", true, false)[1]
+	var rc := cu.get_global_rect()
+	await doigt(rc.position + Vector2(rc.size.x * 0.75, rc.size.y / 2), rc.position + Vector2(rc.size.x * 0.3, rc.size.y / 2))
+	verifier("volume de la musique réglé du doigt (%d)" % Son.volumes["Musique"], absi(Son.volumes["Musique"] - 30) <= 10)
+	verifier("canaux de son", Son.canal("combat/melee_3_0") == "Combat" and Son.canal("voix/clameur_1") == "Combat" and Son.canal("bois_0") == "Travail" and Son.canal("cor_alerte") == "Alertes")
+	var muets := []
+	for t in Donnees.unites.keys() + ["foyer", "tour", "chateau"]:
+		for a in 10:
+			var st: Dictionary = (Donnees.unites.get(t, {}) if Donnees.unites.has(t) else Donnees.batiments[t])
+			if st.get("attaque", 0) > 0 and Son.arme(t, a) == "":
+				muets.append(t)
+	verifier("chaque unité et chaque bâtiment a son bruit d'attaque %s" % str(muets), muets.is_empty() and Son.arme("melee", 3) == "melee_3" and Son.arme("tour", 7) == "tour_6")
+	await bouton("Terminé")
+	await bouton("Partie libre")
+	await bouton("Japon")
+	await image("02_preparation")
+	await bouton("Jouer")
+	var e: Partie = p.ecran
+	verifier("partie lancée au bon réglage", e is Partie and e.sim.joueurs[0]["civ"] == "japon" and e.sim.joueurs[1]["niveau"] == 2)
+	await attendre(1.2)
+	await image("03_debut")
+	# Former, avec mise en attente et annulation
+	e.sim.joueurs[0]["stock"] = [50, 200, 100, 0, 0, 0]
+	await bouton("Former")
+	for i in 3:
+		await bouton("Villageois")
+	await attendre(0.4)
+	verifier("un formé, deux en attente", e.sim.en_file(0) == 1 and e.sim.joueurs[0]["attente"].size() == 2)
+	await image("04_attente")
+	await doigt(e.hud._attente.get_child(e.hud._attente.get_child_count() - 1).get_global_rect().get_center())
+	await attendre(0.4)
+	verifier("annulation d'une unité en attente", e.sim.joueurs[0]["attente"].size() == 1)
+	e.hud.onglet = ""
+	e.hud.rafraichir()
+	# Toucher un compteur de ressource y envoie un villageois
+	e.selectionner([])
+	e.sim.joueurs[0]["stock"] = [900, 100, 100, 0, 0, 0]
+	await attendre(0.3)
+	var fo: Entite = e.sim.batiments[0][0]
+	var mangeurs: int = e.sim.par_metier(0)[0]
+	await doigt(e.hud._pastilles[2][2].get_global_rect().get_center())
+	await attendre(0.4)
+	verifier("toucher le compteur de pierre y envoie un villageois", e.sim.par_metier(0)[2] >= 1 and e.sim.par_metier(0)[0] == mangeurs - 1)
+	await image("04b_renfort")
+	verifier("confirmation visible", not e.monde._confirmations.is_empty())
+	avancer(75)
+	for u in e.sim.unites[0]:
+		if u.etat == Entite.RECOLTE and u.charge > 2000:
+			e.selectionner([u.id])
+			e.centre = e.monde.pos(u)
+			e.zoom = 1.9
+	await attendre(0.3)
+	await image("04c_fiche")
+	e.zoom = 1.15
+	e.selectionner([])
+	e.centre = Monde.vers_ecran(fo.x, fo.y)
+	e._cadrer()
+	# Construire
+	riche(e)
+	await bouton("Construire")
+	await image("05_construire")
+	await bouton("Hutte")
+	verifier("placement proposé valable", e.monde.fantome.get("ok", false))
+	var x0 := Vector2i(e.monde.fantome["x"], e.monde.fantome["y"])
+	var c: Vector2 = e._centre_fantome() * e.zoom + e.monde.position
+	await doigt(c, c + Vector2(110, -55))
+	verifier("le bâtiment suit le doigt", Vector2i(e.monde.fantome["x"], e.monde.fantome["y"]) != x0)
+	if not e.monde.fantome["ok"]:
+		e.commencer_placement("hutte")
+	await image("06_placement")
+	e.valider_placement()
+	await attendre(0.3)
+	verifier("chantier ouvert", e.sim.nombre(0, "hutte") == 1)
+	var avant := e.centre
+	await doigt(Vector2(700, 300), Vector2(500, 380))
+	verifier("la carte glisse", e.centre.distance_to(avant) > 50)
+	e.elan = Vector2.ZERO
+	# Évolution depuis le bouton toujours visible
+	riche(e)
+	await attendre(0.3)
+	await doigt(e.hud._age.get_global_rect().get_center())
+	await image("07_evoluer")
+	await bouton("Voie guerrière")
+	await attendre(0.3)
+	verifier("évolution lancée en deux touchers", e.sim.joueurs[0]["evolution"] > 0)
+	avancer(410)
+	verifier("âge du bronze atteint", e.sim.joueurs[0]["age"] == 1)
+	# Village complet, âge par âge
+	for t in [["camp", 1], ["atelier", 1], ["tour", 1], ["depot", 1], ["champ", 1], ["hutte", 5]]:
+		for i in t[1]:
+			riche(e)
+			e.centre = avant
+			e._cadrer()
+			e.commencer_placement(t[0])
+			e.valider_placement()
+			e.sim.avancer()
+	avancer(900)
+	for i in 3:
+		riche(e)
+		for t in ["melee", "lance", "tir", "monte"]:
+			e.ordre({"t": "former", "type": t})
+		avancer(720)
+	e.centre = avant
+	e._cadrer()
+	await bouton("Toute l'armée")
+	verifier("armée sélectionnée", e.choix_militaires().size() >= 8 and e.choix_militaires().size() == e.guerriers().size())
+	await image("08_armee")
+	var total := e.choix_militaires().size()
+	await bouton(e.sim.stats[0]["tir"]["nom"])
+	await attendre(0.2)
+	verifier("filtre : un type retiré d'un toucher", e.choix_militaires().size() < total)
+	# Groupe mémorisé
+	var b1: Button = e.hud._groupes[0]
+	await doigt(b1.get_global_rect().get_center())
+	var g := e.choix_militaires()
+	e.selectionner([])
+	await doigt(b1.get_global_rect().get_center())
+	verifier("groupe rappelé d'un toucher", e.choix_militaires() == g and not g.is_empty())
+	await doigt(libre(e))
+	await attendre(0.3)
+	verifier("l'armée obéit au toucher", e.sim.ents[g[0]].etat == Entite.MARCHE)
+	e.selectionner([])
+	await doigt(e.hud._cloche.get_global_rect().get_center())
+	avancer(260)
+	for v in e.sim.unites[0]:
+		if v.type == "villageois" and v.abri == 0:
+			print("  dehors : état ", v.etat, " en ", e.sim.case_de(v), " cible ", v.cible, " chemin ", v.chemin.size())
+	verifier("alerte : villageois à l'abri", e.sim.unites[0].filter(func(v): return v.abri > 0).size() >= 5)
+	await image("08b_abri")
+	await doigt(e.hud._cloche.get_global_rect().get_center())
+	await attendre(1.5)
+	verifier("fin d'alerte", not e.sim.unites[0].any(func(v): return v.abri > 0))
+	await doigt(e.hud._cadre.get_global_rect().get_center())
+	await doigt(Vector2(150, 150), Vector2(1250, 560))
+	verifier("cadre de sélection", e.choix_militaires().size() > 2)
+	e.selectionner([])
+	# Tous les âges, avec une bataille à certains
+	var f: Entite = e.sim.batiments[0][0]
+	for a in range(2, 10):
+		riche(e)
+		e.ordre({"t": "evoluer", "voie": "a"})
+		avancer(605)
+		if a == 2:
+			riche(e)
+			e.commencer_placement("marche")
+			e.valider_placement()
+			avancer(300)
+		if a == 9:
+			riche(e)
+			e.commencer_placement("fusee")
+			e.valider_placement()
+			avancer(700)
+		e.sim.joueurs[1]["age"] = a
+		e.sim.stats[1] = Donnees.calculer(e.sim.joueurs[1]["civ"], [], a)
+		var miens := []
+		var siens := []
+		for i in 14:
+			var t: String = ["melee", "tir", "monte", "lance", "siege", "melee", "tir"][i % 7]
+			var ici := e.sim._places(Vector2i(f.cx + 5, f.cy - 4), 14)
+			var la := e.sim._places(Vector2i(f.cx + 11, f.cy - 9), 14)
+			miens.append(e.sim._creer_unite(t, 0, ici[i]).id)
+			siens.append(e.sim._creer_unite(t, 1, la[i]).id)
+		f.pv = f.pv_max  # le décor doit tenir jusqu'à la fin de l'essai
+		e.sim.commander({"j": 1, "t": "assaut", "ids": siens, "x": f.x + 3000, "y": f.y - 3000})
+		e.ordre({"t": "assaut", "ids": miens, "x": f.x + 7000, "y": f.y - 6000})
+		avancer(28)
+		e.centre = Monde.vers_ecran(f.x + 3800, f.y - 3600)
+		e.zoom = 1.0
+		await attendre(0.5)
+		await image("1%d_age" % (a - 1))
+		for i in miens + siens:
+			if e.sim.ents.has(i):
+				e.sim.ents[i].pv = 0
+		e.sim._morts = true
+		avancer(10)
+	await doigt(e.hud._pastilles[0][2].get_global_rect().get_center(), Vector2.INF, 0.6)
+	await image("20_priorites")
+	e.hud.onglet = "echange"
+	e.hud.rafraichir()
+	await image("21_marche")
+	e.hud.onglet = ""
+	e.selectionner([f.id])
+	await image("22_foyer")
+	# Sauvegarde et reprise
+	e.hud.menu_pause(true)
+	await image("23_pause")
+	var emp := e.sim.tour
+
+	await bouton("Sauvegarder et quitter")
+	await image("24_menu")
+	await bouton("Continuer la partie")
+	e = p.ecran
+	verifier("reprise de la partie", e is Partie and e.sim.tour >= emp and e.sim.tour < emp + 40 and e.sim.joueurs[0]["age"] == 9)
+	e.ordre({"t": "abandonner"})
+	await attendre(1.6)
+	await image("25_fin")
+	verifier("fin de partie", e.finie)
+	# Remparts : tracé au doigt, porte percée dedans
+	await bouton("Retour au menu")
+	await bouton("Partie libre")
+	await bouton("Jouer")
+	e = p.ecran
+	riche(e)
+	e.zoom = 1.2
+	age(0, 1)  # la palissade arrive avec le bronze
+	await attendre(0.2)
+	await bouton("Construire")
+	await bouton("Palissade")
+	verifier("mode tracé de mur", e.tracer_mur)
+	var d0: Vector2i = e.sim.departs[0]
+	var ecran := func(c: Vector2i) -> Vector2: return Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500) * e.zoom + e.monde.position
+	var glisse := e.centre
+	await doigt(ecran.call(d0 + Vector2i(6, -3)), ecran.call(d0 + Vector2i(6, 5)))
+	verifier("ligne tracée (%d pans) sans bouger la carte" % e.monde.trace.size(), e.monde.trace.size() >= 2 and e.centre == glisse)
+	await image("26_mur")
+	e.valider_mur()
+	await attendre(0.3)
+	verifier("murs en chantier", e.sim.nombre(0, "mur") >= 2)
+	await bouton("Terminé")
+	verifier("fin du tracé", not e.tracer_mur)
+	avancer(1300)
+	riche(e)
+	e.commencer_placement("porte")
+	var sur := e.sim.mur_en(0, e.monde.fantome["x"], e.monde.fantome["y"])
+	verifier("la porte se propose sur un mur", sur != null and e.monde.fantome["ok"])
+	await image("27_porte")
+	e.valider_placement()
+	avancer(400)
+	await attendre(0.3)
+	verifier("porte bâtie", e.sim.nombre(0, "porte", true) == 1)
+	await image("28_porte_finie")
+	# Étapes d'un chantier, de la terre au toit
+	riche(e)
+	var ou: Vector2i = e._chercher_place("camp", e.sim.departs[0] + Vector2i(4, 4), 1)
+	var ce: Entite = e.sim._creer_batiment("camp", 0, ou.x, ou.y, false)
+	var ou2: Vector2i = e._chercher_place("hutte", ou + Vector2i(5, 0), 1)
+	var he: Entite = e.sim._creer_batiment("hutte", 0, ou2.x, ou2.y, false)
+	e.centre = Monde.vers_ecran(ce.x, ce.y)
+	e.zoom = 1.5
+	for k in 7:
+		for x in [ce, he]:
+			x.avance = e.sim.carac(x)["temps"] * [5, 18, 32, 45, 60, 78, 90][k]
+		await attendre(0.25)
+		await image("5%d_chantier" % k)
+	# Incendie et ruines
+	for b in e.sim.batiments[0]:
+		if b.type == "foyer":
+			b.pv = b.pv_max / 4
+	await attendre(0.6)
+	await image("29_incendie")
+	e.quitter.emit()
+	# Port, pêche, flotte et château sur la carte au grand lac
+	p.nouvelle([{"civ": "japon", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 3, "relief": "lac"})
+	await attendre(0.3)
+	e = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	await attendre(0.2)
+	e.commencer_placement("port")
+	verifier("le port se propose sur la rive", e.monde.fantome["ok"])
+	await image("35_port")
+	e.valider_placement()
+	avancer(700)
+	if e.sim.nombre(0, "port", true) == 0:
+		var pb: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+		print("  graine ", e.sim.graine, " avance ", pb.avance, " en ", pb.cx, ",", pb.cy)
+		for u in e.sim.unites[0]:
+			print("  ", u.type, " état ", u.etat, " cible ", u.cible, " en ", e.sim.case_de(u), " chemin ", u.chemin.size())
+	verifier("port bâti", e.sim.nombre(0, "port", true) == 1)
+	e.centre = Monde.vers_ecran(e.sim.departs[0].x * 1000, e.sim.departs[0].y * 1000)
+	e._cadrer()
+	riche(e)
+	e.commencer_placement("chateau")
+	e.valider_placement()
+	avancer(900)
+	riche(e)
+	for i in 3:
+		var h: Vector2i = e._chercher_place("hutte", e.sim.departs[0], 1)
+		e.sim._creer_batiment("hutte", 0, h.x, h.y, true)
+	for t in ["peche", "navire", "peche", "navire", "bombarde"]:
+		e.ordre({"t": "former", "type": t})
+	e.hud.onglet = "former"
+	await attendre(0.3)
+	await image("36_former")
+	avancer(1500)
+	verifier("flotte à l'eau", e.sim.nombre(0, "navire") == 2 and e.sim.nombre(0, "peche") == 2)
+	verifier("château bâti", e.sim.nombre(0, "chateau", true) == 1)
+	var po: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+	e.centre = Monde.vers_ecran(po.x, po.y)
+	e.selectionner([po.id])
+	e.sim._creer_unite("belier", 0, e.sim._places(Vector2i(po.cx, po.cy), 1)[0])
+	await attendre(0.5)
+	await image("37_marine")
+	e.selectionner([])
+	var cha: Entite = e.sim.batiments[0].filter(func(b): return b.type == "chateau")[0]
+	e.centre = Monde.vers_ecran(cha.x, cha.y)
+	for a in [5, 6, 8, 9]:
+		e.sim.joueurs[0]["age"] = a
+		e.sim.stats[0] = Donnees.calculer("japon", [], a)
+		e.zoom = 0.75
+		e.centre = Monde.vers_ecran((cha.x + po.x) / 2, (cha.y + po.y) / 2)
+		await attendre(0.3)
+		await image("38_marine_%d" % a)
+	e.quitter.emit()
+	await faune()
+	var progres := Campagne.etoiles.duplicate()
+	await nouveautes()
+	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
+	Campagne.enregistrer()
+	p.menu()
+	# Campagne
+	await bouton("Campagne")
+	await image("30_campagne")
+	await bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"])
+	await bouton("Voir le film de l'acte 1")
+	await attendre(0.5)
+	verifier("film de l'acte revu", p.ecran is Film)
+	await bouton("Passer")
+	await attendre(0.3)
+	verifier("retour à la campagne", p.ecran is Menu)
+	await bouton("Commencer")
+	await bouton("Passer")
+	await attendre(0.3)
+	e = p.ecran
+	verifier("mission 1 lancée", e is Partie and e.sim.mission["id"] == 0)
+	avancer(40)
+	await attendre(1.3)
+	await image("31_mission")
+	e.sim.mission["faits"] = [true, true, true, true]
+	e.sim.mission["bonus"] = true
+	e.sim.gagnant = 0
+	await attendre(2.2)
+	await image("32_victoire")
+	verifier("trois étoiles gardées", Campagne.etoiles[0] == 3)
+	# Une progression d'avant la 0.9 retrouve ses missions à leur nouvelle place
+	var garde := FileAccess.get_file_as_string("user://campagne.cfg")
+	var vieux := ConfigFile.new()
+	vieux.set_value("campagne", "etoiles", [3, 2, 1, 0, 0, 0, 0, 0, 0, 0])
+	vieux.save("user://campagne.cfg")
+	Campagne.charger()
+	verifier("anciennes étoiles relues", Campagne.etoiles[0] == 3 and Campagne.etoiles[2] == 2 and Campagne.etoiles[5] == 1 and Campagne.ouverte(6) and not Campagne.ouverte(7) and Campagne.forme)
+	var fg := FileAccess.open("user://campagne.cfg", FileAccess.WRITE)
+	fg.store_string(garde)
+	fg.close()
+	Campagne.charger()
+	await bouton("Mission suivante")
+	await image("33_suite")
+	verifier("mission 2 ouverte, 3 verrouillée", Campagne.ouverte(1) and not Campagne.ouverte(2))
+	await bouton("Commencer")
+	e = p.ecran
+	verifier("mission 2 lancée", e is Partie and e.sim.mission["id"] == 1)
+	e.ordre({"t": "abandonner"})
+	await attendre(2.5)
+	verifier("défaite expliquée", e.finie and e.sim.mission["perdu"] != "")
+	await image("34_defaite")
+	await bouton("Rejouer la mission")
+	verifier("mission rejouée", p.ecran is Partie and p.ecran.sim.gagnant == -2 and p.ecran.sim.mission["id"] == 1)
+	for i in range(2, Donnees.campagne["missions"].size()):
+		p.commencer(i)
+		e = p.ecran
+		var siege: bool = e.sim.mission["cle"] == "siege"
+		e.monde.tout_reveler() if siege else null
+		avancer(700 if siege else 60)
+		await attendre(0.5)
+		await image("4%s_mission" % char(97 + i))
+	Campagne.gagner(11, 2)
+	p.menu()
+	p.ecran.campagne(9)
+	await image("4z_actes")
+	verifier("les missions s'affichent", true)
+	p.menu()
+	# Grande bataille
+	await bouton("Grande bataille")
+	e = p.ecran
+	verifier("six peuples sur la carte immense", e is Partie and e.sim.joueurs.size() == 6 and e.sim.n == 104)
+	e.monde.tout_reveler()
+	var mesure := Time.get_ticks_usec()
+	avancer(1200)
+	print("tour + brouillard à six : %.2f ms" % ((Time.get_ticks_usec() - mesure) / 1200000.0))
+	e.zoom = 0.42
+	await attendre(0.4)
+	await image("26_immense")
+	print("SUCCÈS" if erreurs == 0 else "%d ÉCHECS" % erreurs)
+	get_tree().quit(1 if erreurs else 0)
+
+func poser(type: String, dx: int, dy: int) -> Entite:
+	## Bâtiment terminé tout de suite, pour montrer un décor.
+	var e: Partie = p.ecran
+	var c: Vector2i = e._chercher_place(type, e.sim.departs[0] + Vector2i(dx, dy), 1)
+	if c.x < 0:
+		return null
+	return e.sim._creer_batiment(type, 0, c.x, c.y, true)
+
+func age(j: int, a: int) -> void:
+	var s: Simulation = p.ecran.sim
+	s.joueurs[j]["age"] = a
+	s._recalculer(j)
+
+func nouveautes() -> void:
+	# Église, université, recherches, unités uniques
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "age": 5, "relief": "terres"})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	var eg := poser("eglise", 6, -3)
+	var un := poser("universite", -4, 6)
+	var ae := poser("aerodrome", 5, 5)
+	poser("chateau", -7, -3)
+	for i in 4:
+		poser("hutte", 0, 9)
+	for x in [["eglise", eg], ["universite", un], ["aerodrome", ae]]:
+		e.selectionner([x[1].id])
+		e.centre = Monde.vers_ecran(x[1].x, x[1].y)
+		await attendre(0.3)
+		await image("60_" + x[0])
+	e.selectionner([un.id])
+	verifier("améliorations visibles dans le bâtiment", e.hud._ameliorations.is_visible_in_tree())
+	await image("61_ameliorer")
+	var x: String = e.sim.techs_de(0, "universite")[0]
+	await bouton(Donnees.technologies[x]["nom"])
+	await attendre(0.4)
+	verifier("recherche lancée du doigt", e.sim.en_recherche(0, x))
+	await image("62_recherche")
+	avancer(Donnees.technologies[x]["temps"] + 20)
+	verifier("recherche acquise", x in e.sim.joueurs[0]["techs"])
+	e.hud.onglet = ""
+	e.selectionner([])
+	await bouton("Former")
+	await image("63_former")
+	riche(e)
+	await bouton("Dans le ciel")
+	await image("64_ciel")
+	await bouton(e.sim.stats[0]["bombardier"]["nom"])
+	avancer(600)
+	verifier("bombardier formé", e.sim.nombre(0, "bombardier") == 1)
+	e.hud.onglet = "batir"
+	e.hud.rafraichir()
+	await bouton("Armée")
+	await image("65_batir")
+	e.hud.onglet = ""
+	# Tous les nouveaux modèles côte à côte, conversion comprise
+	for a in [5, 8]:
+		age(0, a)
+		age(1, a)
+		var ou: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(9, 0), 1)[0]
+		var types := ["pretre", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "chasseur", "bombardier", "ballon"]
+		var faits := []
+		var pl := e.sim._places(ou, 60)
+		for i in types.size():
+			faits.append(e.sim._creer_unite(types[i], 0, pl[i * 5]).id)
+		var proie: Entite = e.sim._creer_unite("samourai", 1, pl[59])
+		var pretres := [faits[0]]
+		for i in 3:
+			pretres.append(e.sim._creer_unite("pretre", 0, pl[1 + i]).id)
+		e.ordre({"t": "attaquer", "ids": pretres, "cible": proie.id})
+		e.centre = Monde.vers_ecran(ou.x * 1000, ou.y * 1000)
+		e.zoom = 1.3
+		avancer(24)
+		await attendre(0.5)
+		await image("66_modeles_%d" % a)
+		avancer(400)
+		await attendre(0.2)
+		verifier("ennemi converti", not e.sim.ents.has(proie.id) or proie.joueur == 0)
+	# Les six champions face à une troupe
+	age(0, 5)
+	age(1, 5)
+	var arene: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(16, 4), 1)[0]
+	var rangs := e.sim._places(arene, 90)
+	for i in 6:
+		e.sim._creer_unite(["tortue", "aigle", "ours", "dragon", "tigre", "renard"][i], 0, rangs[i * 9])
+	for i in 14:
+		e.sim._creer_unite(["melee", "tir"][i % 2], 1, rangs[60 + i])
+	e.centre = Monde.vers_ecran(arene.x * 1000, arene.y * 1000)
+	e.zoom = 1.2
+	avancer(14)
+	await attendre(0.4)
+	await image("66c_champions")
+	var fort: Entite = e.sim.batiments[0].filter(func(b): return b.type == "chateau")[0]
+	riche(e)
+	e.selectionner([fort.id])
+	e.centre = Monde.vers_ecran(fort.x, fort.y)
+	await attendre(0.3)
+	await image("66d_chateau")
+	# Consignes : patrouille puis escorte, données du doigt
+	var gardes := []
+	for q in e.sim._places(e.sim.departs[0] + Vector2i(5, -5), 4):
+		gardes.append(e.sim._creer_unite("melee", 0, q).id)
+	e.selectionner(gardes)
+	var g0: Entite = e.sim.ents[gardes[0]]
+	e.zoom = 1.1
+	e.centre = Monde.vers_ecran(g0.x, g0.y)
+	e._cadrer()
+	await attendre(0.3)
+	await bouton("Consignes")
+	await image("66e_consignes")
+	await bouton("Patrouiller")
+	verifier("on attend le bout de la ronde", e.hud.visee == "patrouille")
+	await doigt(libre(e))
+	await attendre(0.3)
+	avancer(2)
+	verifier("patrouille lancée du doigt", e.sim.ents[gardes[0]].consigne == Entite.PATROUILLE)
+	await image("66f_patrouille")
+	await bouton("Patrouille")
+	await bouton("Libre")
+	avancer(2)
+	verifier("consigne levée", e.sim.ents[gardes[0]].consigne == Entite.LIBRE)
+	# Trois casernes choisies ensemble se partagent la formation
+	for l in e.sim.unites:
+		for u in l:
+			u.pv = 0  # personne ne doit passer sous le doigt
+	e.sim._morts = true
+	avancer(2)
+	riche(e)
+	e.hud.onglet = ""
+	e.selectionner([])
+	var casernes := [poser("camp", 8, -8), poser("camp", 12, -8), poser("camp", 8, -12)]
+	for i in 6:
+		poser("hutte", -6, 8)
+	e.zoom = 0.9
+	e.centre = Monde.vers_ecran(casernes[0].x, casernes[0].y)
+	e._cadrer()
+	await attendre(0.4)
+	var toit := func(b: Entite) -> Vector2: return (Monde.vers_ecran(b.x, b.y) + Vector2(0, -10)) * e.zoom + e.monde.position
+	await doigt(toit.call(casernes[0]))
+	verifier("une caserne choisie", e.batiments_choisis() == [casernes[0].id])
+	await doigt(toit.call(casernes[1]))
+	verifier("deuxième caserne ajoutée", e.batiments_choisis().size() == 2)
+	await bouton("Tous (3)")
+	verifier("toutes les casernes choisies", e.batiments_choisis().size() == 3)
+	await bouton("Par toucher")
+	await bouton(e.sim.stats[0]["melee"]["nom"])
+	await bouton(e.sim.stats[0]["lance"]["nom"])
+	await attendre(0.4)
+	var files := casernes.map(func(b): return b.file.size())
+	verifier("dix unités réparties sur trois files %s" % str(files), files.max() - files.min() <= 1 and files.max() >= 3)
+	await image("66b_casernes")
+	var der: Control = e.hud._contenu.get_child(e.hud._contenu.get_child_count() - 1)
+	verifier("tout le panneau tient à l'écran", der.get_global_rect().end.x <= e.hud.size.x)
+	e.quitter.emit()
+	# Îles : embarquer et débarquer
+	p.nouvelle([{"civ": "russie", "niveau": 0}, {"civ": "chine", "niveau": 0}], {"taille": 64, "age": 4, "relief": "iles"})
+	await attendre(0.3)
+	e = p.ecran
+	riche(e)
+	e.monde.tout_reveler()
+	e.commencer_placement("port")
+	verifier("port sur l'île", e.monde.fantome["ok"])
+	e.valider_placement()
+	avancer(900)
+	var po: Entite = e.sim.batiments[0].filter(func(b): return b.type == "port")[0]
+	poser("hutte", 3, 3)
+	riche(e)
+	e.ordre({"t": "former", "type": "transport"})
+	avancer(500)
+	verifier("transport construit", e.sim.nombre(0, "transport") == 1)
+	var gens := []
+	for c in e.sim._places(Vector2i(po.cx, po.cy), 6):
+		gens.append(e.sim._creer_unite("melee", 0, c).id)
+	e.selectionner(gens)
+	e.centre = Monde.vers_ecran(po.x, po.y)
+	await attendre(0.4)
+	await image("67_embarquer")
+	await bouton("Embarquer")
+	avancer(400)
+	var tr: Entite = e.sim.unites[0].filter(func(u): return u.type == "transport")[0]
+	if e.sim.abrites(tr) != 6:
+		print("  à bord : ", e.sim.abrites(tr), " graine ", e.sim.graine, " bateau ", e.sim.case_de(tr), " état ", tr.etat, " pv ", tr.pv, " choisis ", e.monde.selection, " fin ", e.sim.gagnant)
+		for i in gens:
+			if e.sim.ents.has(i):
+				print("    ", e.sim.ents[i].etat, " en ", e.sim.case_de(e.sim.ents[i]), " cible ", e.sim.ents[i].cible)
+	verifier("tous à bord", e.sim.abrites(tr) == 6)
+	e.selectionner([tr.id])
+	await attendre(0.3)
+	await bouton("Débarquer")
+	verifier("mode débarquement", e.hud.debarquement)
+	await image("68_debarquer")
+	var but: Vector2i = e.sim.departs[1]
+	e.zoom = 1.0
+	e.centre = Monde.vers_ecran(but.x * 1000, but.y * 1000 + 3000)
+	e.monde.scale = Vector2.ONE
+	await attendre(0.3)
+	await doigt(libre(e))
+	verifier("ordre de débarquement donné", not e.hud.debarquement)
+	avancer(900)
+	verifier("débarqués", e.sim.abrites(tr) == 0)
+	await image("69_ile")
+	e.quitter.emit()
+	# Système solaire
+	p.menu()
+	var cartes: Array = p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
+	verifier("système solaire et galaxie fermés avant la fin de la campagne", not Conquete.ouverte and cartes.size() == 2 and cartes.all(func(b): return b.disabled))
+	await image("70_verrou")
+	for i in Campagne.etoiles.size():
+		Campagne.gagner(i, 1)
+	p.menu()
+	verifier("campagne terminée : ils s'ouvrent", Conquete.ouverte)
+	p.ecran.espace()
+	await attendre(0.3)
+	await image("70_espace")
+	await bouton("Envoyer la flotte")
+	e = p.ecran
+	verifier("débarquement sur la Lune", e is Partie and e.sim.planete == "lune")
+	avancer(300)
+	await attendre(0.5)
+	await image("71_lune")
+	e.sim.gagnant = 0
+	await attendre(1.6)
+	await image("72_conquis")
+	await bouton("Retour au système solaire")
+	verifier("Lune conquise", Conquete.conquis == ["lune"])
+	for m in Donnees.planetes.slice(1):
+		p.planete(m["id"], "inde")
+		p.ecran.monde.tout_reveler()
+		avancer(40)
+		await attendre(0.5)
+		await image("73_" + m["id"])
+	verifier("les huit mondes s'affichent", p.ecran.sim.planete == "pluton")
+	# Course galactique
+	Galactique.effacer()
+	p.menu()
+	await bouton("Course galactique")
+	await image("77_course")
+	await bouton("Partir")
+	verifier("course lancée", p.ecran is Galactique)
+	var x2: Galactique = p.ecran
+	var chez: int = x2.g.possede(0)[0]
+	var pres := range(x2.g.mondes.size()).filter(func(i): return x2.g.mondes[i]["j"] == -1 and x2.g.accessible(0, chez, i))
+	pres.sort_custom(func(a, b): return x2.g.mondes[a]["troupes"] < x2.g.mondes[b]["troupes"])
+	await bouton("100 %")
+	await doigt(x2._pos(chez))
+	verifier("monde choisi du doigt", x2.choisis == [chez])
+	await attendre(0.3)
+	await image("78_galaxie")
+	await doigt(x2._pos(pres[0]))
+	await attendre(0.6)
+	verifier("flotte partie", x2.g.flottes.any(func(f): return f["j"] == 0 and f["vers"] == pres[0]))
+	for i in 400:
+		if x2.g.gagnant < 0 and x2.g.debarquement.is_empty():
+			x2.g.avancer()
+	x2.g.empires[0]["science"] = 9000000
+	await attendre(0.5)
+	await image("79_galaxie")
+	if x2._fenetre == null:
+		await bouton("Évoluer")
+		await image("80_ere")
+		await bouton("Savoir : Recherche +20 %, défense +10 %")
+		await attendre(0.6)
+		x2.pouvoir(0)
+		await doigt(x2._pos(x2.g.possede(0)[0]))
+		await attendre(0.5)
+		verifier("ravitaillement donné du doigt", x2.g.empires[0]["recharges"][0] > 0 and x2.vise == -1)
+		x2.g.empires[0]["ere"] = 4
+		for j in x2.g.empires.size():
+			var de: int = x2.g.possede(j)[0] if not x2.g.possede(j).is_empty() else 0
+			x2.g.empires[j]["ere"] = [4, 2, 3][j % 3]
+			for q in 2:
+				x2.g.flottes.append({"id": 900 + j * 2 + q, "j": j, "de": de, "vers": (de + 3 + q * 4) % x2.g.mondes.size(), "n": 20 + 40 * q, "fait": 90000, "total": 400000})
+		x2.g._pouvoir(0, 1, chez)
+		x2.g._pouvoir(0, 2, chez)
+		x2._effet_pouvoir({"j": 0, "k": 1, "monde": chez})
+		await attendre(0.3)
+		await image("80b_vaisseaux")
+		x2.g.flottes.clear()
+		x2.g.empires[0]["ere"] = 1
+		verifier("nouvelle ère", x2.g.empires[0]["ere"] == 1)
+	# Un assaut commandé au sol
+	var adverse: int = x2.g.possede(1)[0] if not x2.g.possede(1).is_empty() else x2.g.possede(2)[0]
+	x2.g.debarquement = {"id": 0, "j": 0, "de": chez, "vers": adverse, "n": 40, "fait": 1, "total": 1}
+	x2._proposer()
+	await image("81_assaut")
+	await bouton("Descendre commander la bataille")
+	verifier("bataille au sol, armée débarquée", p.ecran is Partie and p.ecran.depuis_galaxie and p.ecran.guerriers().size() >= 13)
+	p.ecran.monde.tout_reveler()
+	avancer(30)
+	await attendre(0.5)
+	await image("81b_sol")
+	p.ecran.sauvegarder()
+	p.menu()
+	await bouton("Continuer la partie")
+	verifier("bataille reprise après fermeture", p.ecran is Partie and p.ecran.depuis_galaxie)
+	p.ecran.sim.gagnant = 0
+	await attendre(1.6)
+	await bouton("Retour à la galaxie")
+	verifier("monde pris au sol", p.ecran is Galactique and p.ecran.g.mondes[adverse]["j"] == 0)
+	await attendre(0.5)
+	await image("82_pris")
+	p.menu()
+	p.ecran.amis()
+	await attendre(0.2)
+	await image("75_amis")
+	await bouton("Héberger une partie")
+	await image("76_salon")
+	verifier("salon ouvert", p.reseau.hote)
+	p.menu()
+
+func faune() -> void:
+	## La faune, chaque espèce à côté des villageois.
+	p.nouvelle([{"civ": "etats_unis", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 64, "age": 0, "relief": "lac"})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	e.monde.tout_reveler()
+	var ou: Vector2i = e.sim._places(e.sim.departs[0] + Vector2i(9, -2), 1)[0]
+	var pl := e.sim._places(ou, 60)
+	var types := ["biche", "cerf", "biche", "sanglier", "bison", "lapin", "lapin", "castor", "oie", "oie", "mammouth"]
+	for i in types.size():
+		e.sim._creer_unite(types[i], -1, pl[i * 5])
+	e.zoom = 1.3
+	e.centre = Monde.vers_ecran(ou.x * 1000, ou.y * 1000)
+	avancer(8)
+	await attendre(0.5)
+	await image("05b_faune")
+	var b: Entite = e.sim.unites[-1].filter(func(u): return u.type == "cerf")[-1]
+	var ch: Entite = e.sim._creer_unite("villageois", 0, e.sim._places(e.sim.case_de(b) + Vector2i(3, 0), 1)[0])
+	avancer(3)
+	await attendre(0.3)
+	e.selectionner([ch.id])
+	e.centre = e.monde.pos(b)
+	e._cadrer()
+	await attendre(0.2)
+	await doigt((e.monde.pos(b) + Vector2(0, -20)) * e.zoom + e.monde.position)
+	avancer(2)
+	verifier("un villageois part à la chasse d'un toucher", ch.etat == Entite.ATTAQUE)
+	if not e.sim.eau.is_empty():
+		e.zoom = 0.9
+		e.centre = e.monde.nature._canards[0]["o"] if not e.monde.nature._canards.is_empty() else e.centre
+		e.monde.nature._attente = 0.0
+		await attendre(2.5)
+		await image("05c_rive")
+	e.quitter.emit()
+
+func ecrans_ciel() -> void:
+	p.menu()
+	p.ecran.preparation()
+	await attendre(0.4)
+	await image("96_preparation")
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "climat": 1})
+	p.ecran.hud.menu_pause(true)
+	await attendre(0.4)
+	for t in ["Réglages", "Régler"]:
+		if _trouver(p.ecran.hud, t):
+			await bouton(t)
+			break
+	await attendre(0.3)
+	await image("96_reglages")

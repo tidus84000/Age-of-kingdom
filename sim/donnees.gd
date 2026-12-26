@@ -1,0 +1,122 @@
+class_name Donnees
+extends RefCounted
+## Charge les fichiers de data/. Pour ajouter une civilisation ou régler
+## l'équilibrage, il suffit de modifier ces fichiers JSON.
+
+static var ressources: Dictionary = _lire("ressources")
+static var unites: Dictionary = _lire("unites")
+static var batiments: Dictionary = _lire("batiments")
+static var ages: Array = _lire("ages")["ages"]
+static var civilisations: Dictionary = _lire("civilisations")
+static var campagne: Dictionary = _lire("campagne")
+static var technologies: Dictionary = _lire("technologies")
+static var planetes: Array = _lire("planetes")["planetes"]
+
+const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu"]
+
+static func _lire(nom: String) -> Dictionary:
+	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)
+	var brut = JSON.parse_string(texte)
+	assert(brut != null, "Fichier de données illisible : " + nom)
+	return _entiers(brut)
+
+## JSON ne connaît que les nombres à virgule : la simulation veut des entiers.
+static func _entiers(v):
+	if v is float:
+		return int(v)
+	if v is Dictionary:
+		for k in v:
+			v[k] = _entiers(v[k])
+	elif v is Array:
+		for i in v.size():
+			v[i] = _entiers(v[i])
+	return v
+
+## Caractéristiques finales d'un joueur : base + âge + civilisation + voies + améliorations + règles du monde.
+static func calculer(civ: String, voies: Array, age: int, techs := [], extra := []) -> Dictionary:
+	var effets := {}
+	var sources: Array = [civilisations[civ]["effets"]]
+	for i in voies.size():
+		if voies[i] != "":
+			sources.append(ages[i + 1]["voies"][voies[i]]["effets"])
+	for t in techs:
+		sources.append(technologies[t]["effets"])
+	sources.append_array(extra)
+	for source in sources:
+		for k in source:
+			effets[k] = effets.get(k, 0) + source[k]
+	var puissance: int = lire_puissance()[age]
+	var res := {"recolte": [], "construction": 100 + effets.get("construction", 0) + age * 8}
+	res["special"] = {}
+	for x in SPECIAUX:
+		res["special"][x] = effets.get(x, 0)
+	for r in ressources["ordre"]:
+		res["recolte"].append(100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0) + age * 5)
+	for t in unites:
+		var u: Dictionary = unites[t].duplicate(true)
+		var forme := {}
+		for f in u["formes"]:
+			if f["age"] <= age or forme.is_empty():
+				forme = f
+		u.erase("formes")
+		u["age"] = unites[t]["formes"][0]["age"]
+		for k in forme:
+			if k != "age":
+				u[k] = forme[k]
+		if u.has("civ") and u["civ"] != civ:
+			u["age"] = 99  # réservée à une autre civilisation
+		u["pv"] = u["pv"] * puissance / 100
+		var familles := ["unite", t]
+		if u.get("famille", "") != "":
+			familles.append(u["famille"])
+		if u.get("unique", false):
+			familles.append("unique")
+		if u.get("militaire", false):
+			familles.append("militaire")
+			u["attaque"] = u["attaque"] * puissance
+		else:
+			u["attaque"] = u["attaque"] * 100
+		_appliquer(u, familles, effets)
+		res[t] = u
+	for t in batiments:
+		var b: Dictionary = batiments[t].duplicate(true)
+		for n in b["noms"]:
+			if n[0] <= age or not b.has("nom"):
+				b["nom"] = n[1]
+		if civilisations[civ].get("lieux", {}).has(t):
+			b["nom"] = civilisations[civ]["lieux"][t]
+		for x in b.get("cout_ages", []):
+			if x[0] <= age:
+				b["cout"] = x[1].duplicate()
+		b["pv"] = b["pv"] * puissance / 100
+		if b.has("attaque"):
+			b["attaque"] = b["attaque"] * puissance
+		_appliquer(b, ["batiment", t], effets)
+		if effets.has(t + ".population"):
+			b["population"] += effets[t + ".population"]
+		res[t] = b
+	return res
+
+static var _puissance: Array = []
+static func lire_puissance() -> Array:
+	if _puissance.is_empty():
+		_puissance = _lire("ages")["puissance"]
+	return _puissance
+
+static func _appliquer(d: Dictionary, familles: Array, effets: Dictionary) -> void:
+	for champ in ["armure", "vision", "charge"]:
+		for f in familles:
+			if effets.has(f + "." + champ) and (d.has(champ) or champ == "armure"):
+				d[champ] = d.get(champ, 0) + effets[f + "." + champ]
+	d["armure"] = mini(d.get("armure", 0), 78)
+	for champ in ["pv", "attaque", "vitesse", "temps", "portee"]:
+		var p := 100
+		for f in familles:
+			p += effets.get(f + "." + champ, 0)
+		if d.has(champ):
+			d[champ] = d[champ] * p / 100
+	var pc := 100
+	for f in familles:
+		pc += effets.get(f + ".cout", 0)
+	for r in d["cout"]:
+		d["cout"][r] = d["cout"][r] * pc / 100

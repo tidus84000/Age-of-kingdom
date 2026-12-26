@@ -1,0 +1,66 @@
+{
+ "acte1": [
+  {
+   "de": 8.7,
+   "a": 11.91,
+   "qui": "Ama",
+   "texte": "La braise brûle encore. Arrêtons-nous ici."
+  },
+  {
+   "de": 17.7,
+   "a": 19.92,
+   "qui": "Ama",
+   "texte": "Et demain… on mangera ça."
+  }
+ ],
+ "acte2": [
+  {
+   "de": 7.7,
+   "a": 11.29,
+   "qui": "Frère Anselme",
+   "texte": "Mille ans ont passé. La flamme, elle, brûle toujours."
+  },
+  {
+   "de": 13.8,
+   "a": 16.48,
+   "qui": "Capitaine Aude",
+   "texte": "Tenez la porte ! Les renforts arrivent à l'aube."
+  }
+ ],
+ "acte3": [
+  {
+   "de": 1.9,
+   "a": 6.06,
+   "qui": "Lena",
+   "texte": "Personne n'a jamais dessiné cette île. Personne, sauf eux."
+  },
+  {
+   "de": 18.8,
+   "a": 21.05,
+   "qui": "Ingénieure Sol",
+   "texte": "Regarde, un feu qui ne brûle rien."
+  }
+ ],
+ "acte4": [
+  {
+   "de": 7.9,
+   "a": 10.84,
+   "qui": "Lieutenante Iris",
+   "texte": "Ils arrivent. Et ils n'ont pas fini d'arriver."
+  },
+  {
+   "de": 19.0,
+   "a": 21.84,
+   "qui": "Professeure Ilin",
+   "texte": "Si je l'allume… qui saura l'éteindre ?"
+  }
+ ],
+ "acte5": [
+  {
+   "de": 7.6,
+   "a": 11.7,
+   "qui": "Commandante Ama",
+   "texte": "Dix mille ans qu'on la porte. On ne va pas la lâcher maintenant."
+  }
+ ]
+}
