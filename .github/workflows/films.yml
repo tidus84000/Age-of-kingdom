@@ -1,0 +1,84 @@
+name: Images des films
+
+# Calcule les plans des films de campagne (Blender) et rend les vidéos muettes.
+# Ne construit rien d'autre : l'APK a son propre workflow.
+on:
+  push:
+    branches: [films]
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        acte: [acte2, acte3, acte4, acte5]
+        plan: [A, B, C, D]
+    env:
+      MPFB: /tmp/mh/mpfb2
+      CMU: /tmp/mh/cmu-mocap/data
+      FILM: /tmp/films
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Outils
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6
+          pip install -q bpy==5.3.1 numpy==2.5.3 opencv-python-headless==5.0.0.93
+          git init -q $MPFB && cd $MPFB && git remote add origin https://github.com/makehumancommunity/mpfb2.git && git fetch -q --depth 1 origin 30c159e4632ce72a6c0c6ec9650987cf432608cc && git checkout -q FETCH_HEAD
+          git clone -q --filter=blob:none --no-checkout --depth 1 https://github.com/una-dinosauria/cmu-mocap.git /tmp/mh/cmu-mocap
+          cd /tmp/mh/cmu-mocap && git checkout -q HEAD -- data/007/07_01.bvh data/009/09_01.bvh
+      - name: Images
+        working-directory: outils/films
+        run: |
+          python film.py ${{ matrix.acte }} ${{ matrix.plan }} 2>&1 | grep -v "does not exist"
+          ls $FILM/${{ matrix.acte }} | wc -l
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.acte }}-${{ matrix.plan }}
+          path: |
+            /tmp/films/${{ matrix.acte }}/*.npy
+            /tmp/films/${{ matrix.acte }}/*.json
+          retention-days: 3
+
+  montage:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        acte: [acte2, acte3, acte4, acte5]
+    env:
+      MPFB: /tmp/mh/mpfb2
+      CMU: /tmp/mh/cmu-mocap/data
+      FILM: /tmp/films
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ${{ matrix.acte }}-*
+          path: /tmp/films/${{ matrix.acte }}
+          merge-multiple: true
+      - name: Montage
+        working-directory: outils/films
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg libegl1 libgl1 libxi6 libxkbcommon0 libxxf86vm1 libxfixes3 libxrender1 libsm6
+          pip install -q bpy==5.3.1 numpy==2.5.3 opencv-python-headless==5.0.0.93 scipy fonttools brotli sherpa_onnx==2.0.4 soundfile
+          git init -q $MPFB && cd $MPFB && git remote add origin https://github.com/makehumancommunity/mpfb2.git && git fetch -q --depth 1 origin 30c159e4632ce72a6c0c6ec9650987cf432608cc && git checkout -q FETCH_HEAD && cd -
+          python monter.py ${{ matrix.acte }} muet
+          ls -l $FILM
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.acte }}-muet
+          path: /tmp/films/${{ matrix.acte }}_muet.mkv
+          retention-days: 7
