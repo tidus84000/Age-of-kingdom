@@ -17,7 +17,7 @@ def dire(morceaux, voix, vitesse=.95, pas=24):
     s = []
     for m in morceaux:
         if isinstance(m, (int, float)): s.append(np.zeros(int(_t.sample_rate * m))); continue
-        g = so.GenerationConfig(); g.sid = voix; g.num_steps = pas; g.speed = vitesse; g.extra["lang"] = "fr"; a = np.array(_t.generate(m, g).samples, float); i = np.where(abs(a) > .012 * abs(a).max())[0]; a = a[max(0, i[0] - 900):i[-1] + 2600]; n = 600; a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n); s.append(a)
+        g = so.GenerationConfig(); g.sid = voix; g.num_steps = pas; g.speed = vitesse; g.extra = {"lang": "fr"}; a = np.array(_t.generate(m, g).samples, float); i = np.where(abs(a) > .012 * abs(a).max())[0]; a = a[max(0, i[0] - 900):i[-1] + 2600]; n = 600; a[:n] *= np.linspace(0, 1, n); a[-n:] *= np.linspace(1, 0, n); s.append(a)
     s = np.concatenate(s); return s / abs(s).max(), _t.sample_rate
 
 

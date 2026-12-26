@@ -195,8 +195,8 @@ def vetement(A, groupes, garder=lambda p: True, ecart=.01, mat=None, epais=.006,
 
 class Poils:
     """Des milliers de brins plantés sur un maillage, replantés à chaque image sur sa forme du moment."""
-    def __init__(s, support, nb, long_, mat, rng, poids=None, couche=(0, 0, -1), couchage=.6, boucle=.25, ray=.0004, segs=4, decal=0., meches=0):
-        s.o = support; s.segs = segs; s.ray = ray; s.decal = decal
+    def __init__(s, support, nb, long_, mat, rng, poids=None, couche=(0, 0, -1), couchage=.6, boucle=.25, ray=.0004, segs=4, decal=0., meches=0, tombe=0.):
+        s.o = support; s.segs = segs; s.ray = ray; s.decal = decal; s.tombe = tombe
         P, F, C, _ = s._forme()
         aire = np.linalg.norm(np.cross(P[F[:, 1]] - P[F[:, 0]], P[F[:, 2]] - P[F[:, 0]]), axis=1); w = aire * (poids(C) if poids else 1); w = w / w.sum()
         s.f = rng.choice(len(F), nb, p=w); u, v = rng.random(nb), rng.random(nb); q = u + v > 1; u[q], v[q] = 1 - u[q], 1 - v[q]; s.b = np.stack([1 - u - v, u, v], 1)
@@ -218,6 +218,9 @@ class Poils:
         R, n = s._racines(); n /= np.linalg.norm(n, axis=1, keepdims=True) + 1e-9; d = n * (1 - s.k) + (s.couche + np.array(vent)) * s.k; d -= n * np.minimum(0, (d * n).sum(1, keepdims=True) - .12); d += s.al * .16; d /= np.linalg.norm(d, axis=1, keepdims=True)
         lat = np.cross(d, n); T = np.linspace(0, 1, s.segs + 1); pts = np.empty((len(R), s.segs + 1, 3), np.float32)
         for i, t in enumerate(T): pts[:, i] = R + n * s.decal + (n * (t - t * t * .75) * .55 + d * t * (.45 + .55 * t)) * s.l[:, None] + lat * (s.boucle * np.sin(s.ph + t * 5) * t * s.l * .35)[:, None]
+        if s.tombe:  # cheveux longs : un peu de volume à la racine, puis ils pendent
+            v = np.array(vent) * .35; av = np.clip(.02 - R[:, 1:2] + R[:, 1].mean(), 0, .12) / .12
+            for i, t in enumerate(T): pts[:, i] = R + n * (s.tombe * (1 - math.exp(-7 * t))) + (s.couche * np.array((1, 1, 0)) * (.10 + .16 * av) * (t - .55 * t * t) + np.array((0, 0, -1.)) * t ** 1.45 * .93 + v * t * t) * s.l[:, None] + lat * (s.boucle * np.sin(s.ph + t * 7) * t * .018)[:, None] + s.al * .004 * t
         if s.touffe is not None:
             for i, t in enumerate(T): pts[:, i] += (pts[s.touffe, i] - pts[:, i]) * (t ** 1.4 * .75)
         s.obj.data.attributes["position"].data.foreach_set("vector", pts.ravel()); s.obj.data.update_tag()

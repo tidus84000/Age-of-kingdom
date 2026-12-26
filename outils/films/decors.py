@@ -75,9 +75,9 @@ def costume(A, fourrure=("#4a3524", "#8d6f4e"), nb=14000, capuche=True, long_=.0
     A["poils"] += P; return A
 
 
-def cheveux(A, nb=9000, long_=.16, c=("#8d8780", "#d8d4cc"), ray=.00025, couche=(0, .9, -1)):
+def cheveux(A, nb=9000, long_=.16, c=("#8d8780", "#d8d4cc"), ray=.00025, couche=(0, .9, -1), tombe=0.):
     cr = _extraire(A["source"], _groupe(A["source"], "scalp"), "crane", A["rig"], .001); cr.hide_render = True; cr.hide_viewport = False
-    A["poils"].append(Poils(cr, nb, long_, poil(*c, .5), A["rng"], couche=couche, couchage=.97, boucle=.3, ray=ray, segs=6, meches=nb // 40)); return A
+    A["poils"].append(Poils(cr, nb, long_, poil(*c, .5), A["rng"], couche=couche, couchage=.97, boucle=.3, ray=ray, segs=6 if not tombe else 9, meches=nb // 40, tombe=tombe)); return A
 
 
 def sourcils(A, c=("#5a544e", "#9a948c"), nb=900):
@@ -105,7 +105,7 @@ def flammes(x, y, z, l, h, graine=0):
     def anime(t_, force=1., taille=1.):
         mp.inputs["Location"].default_value[1] = -t_ * 1.5; mp.inputs["Location"].default_value[2] = graine + t_ * .45; e.inputs[1].default_value = 9. * force
         for o in O: o.scale = (l * (.55 + .45 * taille), h * taille, 1); o.location.z = z + h * taille / 2
-    return anime
+    anime.plans = O; return anime
 
 
 def buches(x, y, z, n=7, r=.45, braise=True):

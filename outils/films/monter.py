@@ -81,12 +81,13 @@ def ecrire_wav(f, y):
 
 
 if __name__ == "__main__":
-    nom = sys.argv[1]; M = importlib.import_module(nom); police(); b = Bande(M); M.ambiance(b); st = b.voix(M); ecrire_wav(f"{SORTIE}/{nom}.wav", b.finir()); json.dump(st, open(f"{SORTIE}/{nom}.json", "w"), ensure_ascii=False, indent=1); print(st)
-    muet = f"{SORTIE}/{nom}_muet.mkv"
-    if "son" not in sys.argv[2:] or not os.path.exists(muet):
+    nom = sys.argv[1]; M = importlib.import_module(nom); police(); muet = f"{SORTIE}/{nom}_muet.mkv"; image = "son" not in sys.argv[2:] or not os.path.exists(muet)
+    if "muet" not in sys.argv[2:]: b = Bande(M); M.ambiance(b); st = b.voix(M); ecrire_wav(f"{SORTIE}/{nom}.wav", b.finir()); json.dump(st, open(f"{SORTIE}/{nom}.json", "w"), ensure_ascii=False, indent=1); print(st)
+    if image:
         pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{M.L_}x{M.H_}", "-r", str(FPS), "-i", "-", "-vf", "scale=1280:544:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", muet], stdin=subprocess.PIPE); n = 0
         for p in M.ORDRE: n += plan(M, nom, p, lambda y: pr.stdin.write((y * 255 + .5).astype(np.uint8).tobytes()), n)
         pr.stdin.close(); pr.wait()
+    if "muet" in sys.argv[2:]: sys.exit()
     e = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", muet, "-i", f"{SORTIE}/{nom}.wav", *a], check=True)
     e("-c:v", "libx264", "-crf", "24", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", f"{SORTIE}/{nom}.mp4"); e("-vf", "hqdn3d=2:1.5:4:4", "-c:v", "libtheora", "-q:v", "7", "-g", "48", "-c:a", "libvorbis", "-q:a", "5", "-shortest", f"{SORTIE}/{nom}.ogv")
     print({x: os.path.getsize(f"{SORTIE}/{nom}.{x}") // 1024 for x in ("mp4", "ogv")}, "Ko")

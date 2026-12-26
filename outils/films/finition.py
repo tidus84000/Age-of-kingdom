@@ -66,3 +66,29 @@ def titre(y, texte, sous, a, police):
         l = sum(d.textlength(c, font=f) + e for c in t) - e; X = w / 2 - l / 2
         for c in t: d.text((X, cy), c, 255, font=f, anchor="lm"); X += d.textlength(c, font=f) + e
     espace(sous, f2, h * .37, 7); espace(texte, f1, h * .50, 5); m = np.asarray(im, np.float32)[..., None] / 255 * a; o = cv2.GaussianBlur(m[..., 0], (0, 0), 9)[..., None]; return (y * (1 - .55 * o)) * (1 - m) + np.array((.98, .93, .84)) * m
+
+
+def poser_ciel(x, z, c, loin=2000):
+    """Remplace le vide par l'image de ciel c, bords adoucis."""
+    a = np.clip(cv2.GaussianBlur((cv2.medianBlur(np.minimum(z, 3000).astype(np.float32), 5) > loin).astype(np.float32), (0, 0), 1.), 0, 1)[..., None]; return (c * a + np.minimum(x, 40) * (1 - a)).astype(np.float32)
+
+
+def pluie(x, z, t, nb=900, lum=(.4, .5, .65), graine=6, penche=.12, vit=9.):
+    h, w = z.shape; r = np.random.default_rng(graine); P = r.random((nb, 3)); d = 1.2 * 14 ** P[:, 2]; c = np.zeros((h, w), np.float32)
+    for i in range(nb):
+        L = h * .30 / d[i] + 4; b = ((P[i, 1] * 1.4 + t * vit / d[i]) % 1.4 - .2) * h; a = (P[i, 0] * 1.2 - .1) * w + (b / h) * penche * w * .3
+        if 0 <= a < w and 0 <= b < h and z[int(b), int(a)] > d[i]: q = np.zeros((1,)); cv2.line(c, (int(a * 8), int(b * 8)), (int((a + L * penche) * 8), int((b + L) * 8)), float(.05 + .16 / d[i]), 1 if d[i] > 2 else 2, cv2.LINE_AA, 3)
+    return x + cv2.GaussianBlur(c, (0, 0), .75)[..., None] * np.array(lum, np.float32)
+
+
+def etoiles(h, w, graine=1, nb=900, force=1.5):
+    r = np.random.default_rng(graine); c = np.zeros((h, w, 3), np.float32)
+    for _ in range(nb): c[r.integers(0, h), r.integers(0, w)] = np.array((.9, .95, 1.1)) * r.random() ** 4 * force * 3
+    return cv2.GaussianBlur(c, (0, 0), .7) * 1.6
+
+
+def rayons(x, P, force=.35, n=24):
+    """Rais de lumière partant de P."""
+    h, w = x.shape[:2]; m = cv2.resize(np.maximum(x - .8, 0).clip(0, 5), (w // 2, h // 2)); o = m.copy(); c = (P[0] / 2, P[1] / 2)
+    for i in range(1, n): o += cv2.warpAffine(m, cv2.getRotationMatrix2D(c, 0, 1 + .045 * i), (w // 2, h // 2)) * (1 - i / n)
+    return x + cv2.resize(cv2.GaussianBlur(o, (0, 0), 1.5), (w, h)) * force / n * 2
