@@ -20,6 +20,10 @@ func _init() -> void:
 		_niveaux(int(a[1]))
 	elif a[0] == "styles":
 		_styles(int(a[1]))
+	elif a[0] == "carcasses":
+		ok = _carcasses()
+	elif "rempart" in a:
+		ok = _rempart()
 	elif a[0] == "tardif":
 		ok = _tardif()
 	elif a[0] == "consignes":
@@ -318,8 +322,8 @@ func _verifier() -> bool:
 	r.commander({"j": 0, "t": "rechercher", "tech": "metallurgie", "batiment": uni.id})
 	r.commander({"j": 0, "t": "rechercher", "tech": "lames", "batiment": uni.id})
 	r.avancer()
-	var file_ok := uni.file == ["@metallurgie"]
-	for i in 460:
+	var file_ok := uni.etudes == ["metallurgie"]
+	for i in 800:
 		r.avancer()
 	ok = _dire("une amélioration se paie une fois et renforce l'armée", file_ok and r.stats[0]["melee"]["attaque"] > att and "metallurgie" in r.joueurs[0]["techs"] and r.stats[1]["melee"]["attaque"] < r.stats[0]["melee"]["attaque"]) and ok
 	ok = _dire("unité unique réservée à sa civilisation", r.debloque(0, "samourai") and not r.debloque(0, "paladin") and not r.debloque(1, "samourai") and r.unique_de(1) == "droujinnik") and ok
@@ -438,6 +442,8 @@ func _verifier() -> bool:
 	for i in 5000:
 		s.avancer()
 	ok = _dire("victoire spatiale", s.gagnant == 0) and ok
+	ok = _carcasses() and ok
+	ok = _rempart() and ok
 	return _tardif() and ok
 
 func _dire(nom: String, ok: bool) -> bool:
@@ -595,6 +601,79 @@ func _tardif() -> bool:
 			for q in ["centrale", "silo", "serveur", "dome", "helico", "drone", "robot"]:
 				n[q] = n.get(q, 0) + b.nombre(j, q)
 	return _dire("les bots tirent et piratent : %s, fins à %s min" % [n, fins], n.get("missile", 0) > 0) and ok
+
+func _carcasses() -> bool:
+	## Une carcasse délaissée disparaît ; une carcasse travaillée reste fraîche.
+	var s := Simulation.nouvelle(5, camps(["inde", "japon"], [0, 0]), {"taille": 48})
+	var ici := Vector2i(24, 24)
+	var b := s._creer_unite("biche", Simulation.NEUTRE, s._places(ici, 1)[0])
+	b.pv = 0
+	s._morts = true
+	s.avancer()
+	var g: Entite = s.gisements[-1]
+	var plein := g.quantite
+	for i in Simulation.FRAICHEUR - 20:
+		s.avancer()
+	var ok := _dire("carcasse de %s encore fraîche" % g.espece, g.espece == "biche" and g.quantite == plein)
+	for i in Simulation.POURRITURE / 2:
+		s.avancer()
+	ok = _dire("elle se gâte : reste %d %%" % (100 * g.quantite / plein), g.quantite < plein * 60 / 100 and g.quantite > plein * 40 / 100) and ok
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	ok = _dire("carcasse gardée par la sauvegarde", copie.empreinte() == s.empreinte() and copie.ents[g.id].espece == "biche") and ok
+	for i in Simulation.POURRITURE:
+		s.avancer()
+	return _dire("puis elle a disparu", not s.ents.has(g.id)) and ok
+
+func _rempart() -> bool:
+	## Une palissade sans porte autour du foyer : dehors, on cherche une issue sans jamais se figer.
+	var s := Simulation.nouvelle(5, camps(["inde", "japon"], [0, 0]), {"taille": 48, "relief": "terres"})
+	var c: Vector2i = s.departs[0]
+	var murs := []
+	for x in range(-7, 8):
+		for y in range(-7, 8):
+			var p := c + Vector2i(x, y)
+			if maxi(absi(x), absi(y)) == 7 and s.dedans(p) and not s.grille.is_point_solid(p):
+				murs.append(s._creer_batiment("mur", 0, p.x, p.y, true))
+	var vill: Array = s.unites[0].filter(func(u): return u.type == "villageois")
+	var dehors: Vector2i = c + (Vector2i(24, 24) - c) * 11 / maxi(1, maxi(absi(24 - c.x), absi(24 - c.y)))
+	var places: Array = s._places(dehors, vill.size() + 1)
+	for i in vill.size():
+		vill[i].x = places[i].x * 1000 + 500
+		vill[i].y = places[i].y * 1000 + 500
+		vill[i].charge = 5000
+		vill[i].charge_type = 1
+		vill[i].metier = 1
+		s._rapporter(vill[i])
+	var g := s._creer_unite("lancier" if Donnees.unites.has("lancier") else Donnees.unites.keys()[1], 0, places[-1])
+	s.commander({"j": 0, "t": "aller", "ids": [g.id], "x": c.x * 1000 + 500, "y": (c.y + 4) * 1000 + 500})
+	s.avancer()
+	print("murs %d, villageois %s, guerrier %d" % [murs.size(), vill.map(func(u): return u.etat), g.etat])
+	var ok := _dire("tous cherchent une issue", vill.all(func(u): return u.etat == Entite.RODE))
+	var bouge := {}
+	var fige := 0
+	var vus := {}
+	var avant: int = s.joueurs[0]["bilan"]["recolte"]
+	for i in 600:
+		s.avancer()
+		if i % 60 == 59:
+			for u in vill:
+				if bouge.get(u.id, Vector2i.ZERO) == Vector2i(u.x, u.y):
+					fige += 1
+				bouge[u.id] = Vector2i(u.x, u.y)
+				vus[Vector2i(u.x, u.y) / 4000] = true
+	ok = _dire("personne ne se fige (%d arrêts), %d endroits longés" % [fige, vus.size()], fige <= 3 and vus.size() >= 6) and ok
+	ok = _dire("le guerrier longe aussi la palissade", g.etat == Entite.RODE) and ok
+	ok = _dire("la charge n'est pas perdue", vill.all(func(u): return u.charge == 5000)) and ok
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	for i in 100:
+		s.avancer()
+		copie.avancer()
+	ok = _dire("recherche d'issue gardée par la sauvegarde", copie.empreinte() == s.empreinte()) and ok
+	murs[murs.size() / 2].pv = 0  # un passage s'ouvre
+	s._morts = true
+	for i in 700:
+		s.avancer()
+	return _dire("passage ouvert : ils rentrent déposer (%d)" % (s.joueurs[0]["bilan"]["recolte"] - avant), s.joueurs[0]["bilan"]["recolte"] - avant >= 5 * vill.size() and g.etat != Entite.RODE) and ok
 
 func _voir(a: Array) -> void:
 	var niv := a.slice(3).map(func(x): return int(x))

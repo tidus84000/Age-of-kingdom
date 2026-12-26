@@ -141,6 +141,125 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 		await attendre(0.15)
 	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
 
+func scenes() -> void:
+	## Toutes les scènes d'ouverture, une image par plan, sans erreur ni acteur manquant.
+	var l: Array = Donnees.campagne["missions"]
+	var choix := OS.get_environment("SCENES").split(",", false)
+	for i in l.size():
+		if not choix.is_empty() and not l[i]["cle"] in choix:
+			continue
+		p.mission(i)
+		var c: Cinematique = p.ecran
+		for k in c.plans.size():
+			var attendus := 0
+			for x in c.plans[k].get("acteurs", []):
+				attendus += int(x["n"])
+			verifier("%s, plan %d : %d acteurs" % [l[i]["cle"], k + 1, attendus], c._plan == k and c._acteurs.size() == attendus)
+			if DisplayServer.get_name() != "headless":
+				await attendre(2.4 if k == 0 else 3.3)
+				await image("c%02d_%d" % [i, k])
+			if k < c.plans.size() - 1:
+				c._suivant()
+		c._suivant()
+		await attendre(0.2)
+		verifier("%s : la mission suit la scène" % l[i]["cle"], p.ecran is Partie and p.ecran.sim.mission["id"] == i)
+
+func peche() -> void:
+	## Les bateaux au travail, leur compteur, le banc de poissons, et la limite de maisons.
+	for a in [1, 3, 5, 8]:
+		p.nouvelle([{"civ": "japon", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": a, "relief": "lac"})
+		var e: Partie = p.ecran
+		var s: Simulation = e.sim
+		e.monde.tout_reveler()
+		var banc: Entite = null
+		for g in s.gisements:
+			if g.type == "poisson" and (banc == null or s.distance(g, s.batiments[0][0]) < s.distance(banc, s.batiments[0][0])):
+				banc = g
+		var l := []
+		for q in s._places(Vector2i(banc.cx, banc.cy), 3, s._mer):
+			l.append(s._creer_unite("peche", 0, q))
+		l[1].charge = 9000
+		s.commander({"j": 0, "t": "aller", "ids": [l[1].id], "x": s.n * 500, "y": s.n * 500})
+		avancer(25)
+		e.zoom = 1.7
+		e.centre = Monde.vers_ecran(banc.x, banc.y)
+		await attendre(0.8)
+		verifier("bateaux comptés à part (âge %d)" % a, e.hud._bateaux[0].is_visible_in_tree() and e.hud._bateaux[1].text == "3" and s.par_metier(0).reduce(func(x, y): return x + y) == s.nombre(0, "villageois"))
+		verifier("filet à l'eau", l.any(func(u): return e.monde.vues[u.id]["nom"].ends_with("_filet")))
+		await image("92_peche_%d" % a)
+		if a == 5:
+			for k in 4:
+				await attendre(0.9)
+				await image("93_filet_%d" % k)
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	riche(e)
+	while s.nombre(0, "hutte") < s.limite(0, "hutte"):
+		var q := Vector2i(randi() % s.n, randi() % s.n)
+		if s.peut_placer("hutte", q.x, q.y):
+			s._creer_batiment("hutte", 0, q.x, q.y, true)
+	verifier("100 places, plus les bonus (%d maisons, %d places)" % [s.nombre(0, "hutte"), s.population_max(0)], s.population_max(0) >= 100)
+	var avant: int = s.population_max(0)
+	s.joueurs[0]["techs"].append("etages")
+	s._recalculer(0)
+	verifier("le bonus dépasse le maximum ordinaire (%d)" % s.population_max(0), s.population_max(0) == avant + 2 * s.nombre(0, "hutte"))
+	e.hud.onglet = "batir"
+	e.hud.cat_batir = 0
+	e.hud.rafraichir()
+	await attendre(0.4)
+	await image("94_limite")
+	e.hud.onglet = "repartition"
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await image("95_repartition")
+
+func carcasses() -> void:
+	## Chaque espèce à chaque étape du dépeçage, puis de la décomposition.
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "relief": "terres"})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	e.monde.tout_reveler()
+	var d: Vector2i = s.departs[0] + (Vector2i(24, 24) - s.departs[0]) / 3
+	for g in s.gisements.duplicate():
+		if absi(g.cx - d.x) + absi(g.cy - d.y) < 16:
+			g.quantite = 0
+	s._morts = true
+	avancer(1)
+	var libres: Array = s._places(d, 40)
+	var par := {}
+	var i := 0
+	for x in [["mammouth", 0, 0], ["biche", 4, 0], ["cerf", 45, 0], ["bison", 20, 0], ["sanglier", 90, 0], ["lapin", 45, 0], ["castor", 10, 0], ["oie", 45, 0], ["biche", 0, 30], ["cerf", 0, 62], ["bison", 0, 88]]:
+		var u := s._creer_unite(x[0], Simulation.NEUTRE, libres[i])
+		i += 3
+		u.pv = 0
+		s._morts = true
+		avancer(1)
+		var g: Entite = s.gisements[-1]
+		g.quantite = g.pv_max * (100 - x[1] - x[2]) / 100
+		g.pourri = g.pv_max * x[2] / 100
+		if x[2] > 0:
+			g.avance = s.tour - 2000
+		par["%s_%d_%d" % x] = g
+	var vill: Array = s.unites[0].filter(func(u): return u.type == "villageois")
+	s.commander({"j": 0, "t": "recolter", "ids": vill.slice(0, 3).map(func(u): return u.id), "cible": par["cerf_45_0"].id})
+	s.commander({"j": 0, "t": "recolter", "ids": vill.slice(3).map(func(u): return u.id), "cible": par["mammouth_0_0"].id})
+	avancer(90)
+	e.zoom = 1.0
+	e.centre = e.monde.pos(par["cerf_45_0"])
+	await attendre(0.6)
+	verifier("les villageois dépècent au couteau", vill.any(func(u): return e.monde.vues[u.id]["nom"].ends_with("_couteau")))
+	await image("90_carcasses")
+	e.zoom = 1.6
+	await attendre(0.4)
+	await image("91_depecage")
+	var fini: Entite = par["biche_4_0"]
+	var vue: Node2D = e.monde.vues[fini.id]["n"]
+	fini.quantite = 0
+	s._morts = true
+	avancer(1)
+	await attendre(0.3)
+	verifier("il reste des os après la récolte", is_instance_valid(vue) and not e.monde.vues.has(fini.id))
+
 func ages_tardifs() -> void:
 	## Missile, impact, interception et piratage, vus et reçus.
 	p.nouvelle([{"civ": "inde", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 8, "relief": "terres"})
@@ -213,6 +332,9 @@ func lecons() -> void:
 	await jouer_lecons(p.ecran, Didacticiel.LECONS.size() - Didacticiel.premiere(Didacticiel.AVANCE))
 	await image("00_fini_avance")
 	await ages_tardifs()
+	await carcasses()
+	await peche()
+	await scenes()
 	if OS.has_environment("LECONS"):
 		get_tree().quit(1 if erreurs > 0 else 0)
 		return
@@ -235,6 +357,12 @@ func riche(e: Partie) -> void:
 	e.sim.joueurs[0]["stock"] = [6000, 6000, 6000, 6000, 6000, 6000]
 
 func _derouler() -> void:
+	if OS.has_environment("SEUL"):  # une seule partie des vérifications, pour aller vite
+		for x in OS.get_environment("SEUL").split(","):
+			await call(x)
+		print("SUCCÈS" if erreurs == 0 else "%d ÉCHECS" % erreurs)
+		get_tree().quit(1 if erreurs > 0 else 0)
+		return
 	DirAccess.remove_absolute("user://partie.sav")
 	DirAccess.remove_absolute("user://choix.cfg")
 	DirAccess.remove_absolute("user://campagne.cfg")
@@ -555,8 +683,15 @@ func _derouler() -> void:
 	await bouton("Campagne")
 	await image("30_campagne")
 	await bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"])
-	await bouton("Écouter le récit")
+	await bouton("Voir la scène d'ouverture")
+	await attendre(1.0)
+	verifier("scène d'ouverture jouée", p.ecran is Cinematique)
+	await bouton("Passer")
+	await attendre(0.3)
+	verifier("retour à la campagne", p.ecran is Menu)
 	await bouton("Commencer")
+	await bouton("Passer")
+	await attendre(0.3)
 	e = p.ecran
 	verifier("mission 1 lancée", e is Partie and e.sim.mission["id"] == 0)
 	avancer(40)
@@ -583,6 +718,8 @@ func _derouler() -> void:
 	await image("33_suite")
 	verifier("mission 2 ouverte, 3 verrouillée", Campagne.ouverte(1) and not Campagne.ouverte(2))
 	await bouton("Commencer")
+	await bouton("Passer")
+	await attendre(0.3)
 	e = p.ecran
 	verifier("mission 2 lancée", e is Partie and e.sim.mission["id"] == 1)
 	e.ordre({"t": "abandonner"})
@@ -592,7 +729,7 @@ func _derouler() -> void:
 	await bouton("Rejouer la mission")
 	verifier("mission rejouée", p.ecran is Partie and p.ecran.sim.gagnant == -2 and p.ecran.sim.mission["id"] == 1)
 	for i in range(2, Donnees.campagne["missions"].size()):
-		p.mission(i)
+		p.commencer(i)
 		e = p.ecran
 		var siege: bool = e.sim.mission["cle"] == "siege"
 		e.monde.tout_reveler() if siege else null
@@ -651,7 +788,7 @@ func nouveautes() -> void:
 		await attendre(0.3)
 		await image("60_" + x[0])
 	e.selectionner([un.id])
-	await bouton("Améliorer (%d)" % e.sim.techs_de(0, "universite").size())
+	verifier("améliorations visibles dans le bâtiment", e.hud._ameliorations.is_visible_in_tree())
 	await image("61_ameliorer")
 	var x: String = e.sim.techs_de(0, "universite")[0]
 	await bouton(Donnees.technologies[x]["nom"])

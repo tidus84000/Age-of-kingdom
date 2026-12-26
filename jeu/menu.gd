@@ -4,6 +4,7 @@ extends Control
 
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
+signal revoir(id: int)
 signal mission(id: int)
 signal didacticiel_choisi(chapitre: int)
 signal galaxie(g: Galaxie)
@@ -627,7 +628,6 @@ func campagne(choisie: int) -> void:
 	p.add_child(f)
 	f.add_child(_texte(d["nom"], 32, Style.OCRE))
 	f.get_child(0).add_theme_font_override("font", Style.titre)
-	f.add_child(_texte(d["recit"], 20, Style.CREME))
 	f.add_child(_texte("Objectifs", 17, Style.GRIS))
 	for o in d["objectifs"]:
 		f.add_child(_texte("•  " + o["texte"], 19, Style.CREME))
@@ -636,7 +636,7 @@ func campagne(choisie: int) -> void:
 	var vide := Control.new()
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
-	f.add_child(Style.bouton("Écouter le récit", func(): Son.reciter(choisie), Vector2(0, 58)))
+	f.add_child(Style.bouton("Voir la scène d'ouverture", func(): revoir.emit(choisie), Vector2(0, 58)))
 	# Bas : peuple, difficulté, lancement
 	var a := HBoxContainer.new()
 	a.add_theme_constant_override("separation", 10)

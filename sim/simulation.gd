@@ -24,6 +24,8 @@ const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
 const DUREE_FUSEE := 900  # 90 secondes à tenir
 const SECTEUR := 8000
+const FRAICHEUR := 1200  # une carcasse délaissée se garde deux minutes…
+const POURRITURE := 1200  # … puis disparaît en deux minutes
 const VOL_MISSILE := 100  # tours entre le tir et l'impact : le temps de fuir
 const SOUFFLE := 4500
 const ABRI_DOME := 12000
@@ -345,7 +347,19 @@ func population_max(j: int) -> int:
 	for b in batiments[j]:
 		if b.fini:
 			n += stats[j][b.type].get("population", 0)
-	return mini(n, pop_max)
+	return mini(n, plafond(j))
+
+func plafond(j: int) -> int:
+	## Le maximum ordinaire, plus ce que les bonus ajoutent à chaque maison.
+	return pop_max + nombre(j, "hutte", true) * (stats[j]["hutte"]["population"] - Donnees.batiments["hutte"]["population"])
+
+func limite(j: int, type: String) -> int:
+	## Combien de bâtiments de ce type au plus. Pour les maisons : juste assez pour loger le maximum ordinaire.
+	if type != "hutte":
+		return stats[j][type].get("limite", 999)
+	var autres := nombre(j, "foyer", true) * int(Donnees.batiments["foyer"]["population"])
+	var places: int = Donnees.batiments["hutte"]["population"]
+	return maxi(0, (pop_max - autres + places - 1) / places)
 
 func en_file(j: int) -> int:
 	var n := 0
@@ -424,7 +438,7 @@ func duree(j: int, x: String) -> int:
 
 func en_recherche(j: int, tech: String) -> bool:
 	for b in batiments[j]:
-		if "@" + tech in b.file:
+		if tech in b.etudes or "@" + tech in b.file:
 			return true
 	return false
 
@@ -615,7 +629,7 @@ func _executer(c: Dictionary) -> void:
 						_envoyer_batir(u, b)
 		"construire":
 			var type: String = c["type"]
-			if not Donnees.batiments.has(type) or not debloque(j, type) or nombre(j, type) >= stats[j][type].get("limite", 999) or not peut_placer(type, c["x"], c["y"], 0, j) or not peut_payer(j, cout(j, type)):
+			if not Donnees.batiments.has(type) or not debloque(j, type) or nombre(j, type) >= limite(j, type) or not peut_placer(type, c["x"], c["y"], 0, j) or not peut_payer(j, cout(j, type)):
 				return
 			if type == "fusee" and j != 0 and not mission.is_empty():
 				return  # en campagne, la course à l'espace est celle du joueur
@@ -650,11 +664,18 @@ func _executer(c: Dictionary) -> void:
 		"rechercher":
 			var x: String = c["tech"]
 			var b: Entite = ents.get(c["batiment"])
-			if b == null or b.joueur != j or b.genre != Entite.BATIMENT or not b.fini or b.file.size() >= FILE_MAX or not x in techs_de(j, b.type):
+			if b == null or b.joueur != j or b.genre != Entite.BATIMENT or not b.fini or b.etudes.size() >= FILE_MAX or not x in techs_de(j, b.type):
 				return
 			if peut_payer(j, prix(j, "@" + x)):
 				_payer(j, prix(j, "@" + x))
-				b.file.append("@" + x)
+				b.etudes.append(x)
+		"annuler_etude":
+			var b: Entite = ents.get(c["batiment"])
+			if b and b.joueur == j and c["tech"] in b.etudes:
+				if b.etudes[0] == c["tech"]:
+					b.etude_t = 0
+				b.etudes.erase(c["tech"])
+				_payer(j, prix(j, "@" + c["tech"]), 1)
 		"embarquer":
 			_embarquer(j, c["ids"], c["cibles"])
 		"debarquer":
@@ -1087,7 +1108,142 @@ func _insister(u: Entite) -> bool:
 	if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) <= CASE:
 		return false
 	_tracer(u, u.dest / CASE)
-	return not u.chemin.is_empty() and _case(u.chemin[-1]) != case_de(u)
+	if not u.chemin.is_empty() and _case(u.chemin[-1]) != case_de(u):
+		return true
+	return _egarer(u, Entite.MARCHE, u.dest / CASE)
+
+# ---------------------------------------------------------------- remparts sans issue
+
+const ROSE := [Vector2i(100, 0), Vector2i(92, 38), Vector2i(71, 71), Vector2i(38, 92), Vector2i(0, 100), Vector2i(-38, 92), Vector2i(-71, 71), Vector2i(-92, 38),
+	Vector2i(-100, 0), Vector2i(-92, -38), Vector2i(-71, -71), Vector2i(-38, -92), Vector2i(0, -100), Vector2i(38, -92), Vector2i(71, -71), Vector2i(92, -38)]
+
+func _remparts(j: int) -> Dictionary:
+	## Cases barrées par nos propres murs, et ceux de nos alliés.
+	var r := {}
+	var g := _grille_de(j)
+	for k in joueurs.size():
+		if not ennemis(j, k):
+			for b in batiments[k]:
+				if b.type in MURS and g.is_point_solid(Vector2i(b.cx, b.cy)):
+					r[Vector2i(b.cx, b.cy)] = true
+	return r
+
+func _abord(u: Entite, e: Entite) -> Vector2i:
+	## Une case libre au pied de `e`.
+	var mieux := Vector2i(e.cx, e.cy)
+	var md := 1 << 60
+	for p in _anneau(e, 1):
+		if not grille.is_point_solid(p):
+			var d: int = (p - case_de(u)).length_squared()
+			if d < md:
+				md = d
+				mieux = p
+	return mieux
+
+func _joignable(u: Entite, but: Vector2i) -> bool:
+	return case_de(u) == but or not _grille_pour(u).get_id_path(case_de(u), but).is_empty()
+
+func _egarer(u: Entite, reprise: int, but: Vector2i) -> bool:
+	## Vrai si seuls nos remparts empêchent de passer : l'unité part alors chercher une issue.
+	if u.joueur < 0 or milieu(u.type) != 0 or not dedans(but) or _joignable(u, but):
+		return false
+	var murs := _remparts(u.joueur)
+	if murs.is_empty():
+		return false
+	var g := _grille_de(u.joueur)
+	for p in murs:
+		g.set_point_solid(p, false)
+	var sans := _joignable(u, but)
+	for p in murs:
+		g.set_point_solid(p, true)
+	if not sans:
+		return false
+	u.reprise = reprise
+	u.ronde = 0
+	u.etat = Entite.RODE
+	u.chemin = PackedInt32Array()
+	u.etape = 0
+	evenements.append({"t": "coince", "j": u.joueur, "x": u.x, "y": u.y, "type": u.type})
+	return true
+
+func _roder(u: Entite) -> void:
+	## Longe la palissade en essayant sans cesse de reprendre sa tâche.
+	if est_militaire(u) and (tour + u.id) % 10 == 0 and _ennemi_proche(u, carac(u)["vision"] * CASE, true):
+		u.etat = Entite.REPOS  # le danger d'abord
+		u.dest = Vector2i(u.x, u.y)
+		return
+	if (tour + u.id) % 50 == 0 and _issue(u):
+		return
+	if not _avancer(u) or (tour + u.id) % 10 != 0:
+		return
+	if _issue(u):
+		return
+	u.ronde += 1
+	if est_militaire(u) and u.ronde > 40:
+		u.etat = Entite.REPOS
+		u.dest = Vector2i(u.x, u.y)
+		return
+	var murs := _remparts(u.joueur)
+	var centre := case_de(u)
+	for b in batiments[u.joueur]:
+		if b.type == "foyer":
+			centre = Vector2i(b.cx + 1, b.cy + b.taille)
+			break
+	var ici := case_de(u)
+	var dehors := not _joignable(u, _places(centre, 1)[0])
+	var cap := 0
+	for i in ROSE.size():
+		if (ici - centre).x * ROSE[i].x + (ici - centre).y * ROSE[i].y > (ici - centre).x * ROSE[cap].x + (ici - centre).y * ROSE[cap].y:
+			cap = i
+	var sens := 1 if u.id % 2 == 0 else -1
+	for pas in range(1, 7):
+		var d: Vector2i = ROSE[posmod(cap + sens * pas, 16)]
+		var mur := 0
+		for r in range(1, n):
+			var p := centre + d * r / 100
+			if not dedans(p):
+				break
+			if murs.has(p):
+				mur = r
+		var r := maxi(2, (mur + 2 if dehors else mur - 2) if mur > 0 else _racine((ici - centre).length_squared()))
+		var but: Vector2i = (centre + d * r / 100).clamp(Vector2i.ONE, Vector2i.ONE * (n - 2))
+		_tracer(u, _places(but, 1)[0])
+		if not u.chemin.is_empty() and (_case(u.chemin[-1]) - ici).length_squared() >= 4:
+			return
+
+func _issue(u: Entite) -> bool:
+	## Le passage est-il rouvert ? Alors on reprend là où l'on en était.
+	var but: Entite = null
+	match u.reprise:
+		Entite.RAPPORTE:
+			but = depot_proche(u.joueur, u)
+		Entite.VERS_GISEMENT:
+			but = ents.get(u.gisement)
+		Entite.VERS_CHANTIER:
+			but = ents.get(u.cible)
+			if but and but.fini and but.pv >= but.pv_max:
+				but = null
+		_:
+			if not _joignable(u, u.dest / CASE):
+				return false
+			u.etat = Entite.MARCHE
+			_tracer(u, u.dest / CASE)
+			return true
+	if but == null:
+		u.etat = Entite.REPOS
+		u.metier = -1
+		u.gisement = 0
+		u.cible = 0
+		return true
+	if not _joignable(u, _abord(u, but)):
+		return false
+	match u.reprise:
+		Entite.RAPPORTE: _rapporter(u)
+		Entite.VERS_GISEMENT:
+			_aller_vers(u, but)
+			u.etat = Entite.VERS_GISEMENT
+		Entite.VERS_CHANTIER: _envoyer_batir(u, but)
+	return true
 
 func _ecarter() -> void:
 	## Les guerriers se poussent doucement au lieu de s'empiler.
@@ -1157,6 +1313,8 @@ func avancer() -> void:
 				u.y = ents[u.abri].y
 			elif u.etat == Entite.EMBARQUE:
 				_rejoindre_bateau(u)
+			elif u.etat == Entite.RODE:
+				_roder(u)
 			elif u.type == "villageois":
 				_villageois(u)
 			elif u.type == "pretre":
@@ -1188,6 +1346,8 @@ func avancer() -> void:
 	_evoluer()
 	_revenus()
 	_impacts()
+	if tour % 10 == 0:
+		_decomposer()
 	if _morts:
 		_enterrer()
 	if tour % 10 == 0:
@@ -1322,6 +1482,8 @@ func _enterrer() -> void:
 					if not grille.is_point_solid(p):
 						var g := _creer(Entite.GISEMENT, "gibier", NEUTRE)
 						_poser_gisement(g, p, Donnees.unites[e.type]["viande"])
+						g.espece = e.type
+						g.avance = tour
 						_degager_case(p, g)
 						# Les villageois qui l'ont abattu le dépècent aussitôt
 						for l in unites:
@@ -1346,8 +1508,18 @@ func _enterrer() -> void:
 					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
 			Entite.GISEMENT:
 				gisements.erase(e)
-				evenements.append({"t": "vide", "id": e.id})
+				evenements.append({"t": "vide", "id": e.id, "pourri": e.pourri * 100 / maxi(1, e.pv_max)})
 				_solidifier(Vector2i(e.cx, e.cy), false)
+
+func _decomposer() -> void:
+	## Personne n'y touche : la viande se gâte peu à peu, puis il ne reste rien.
+	for g in gisements:
+		if g.type == "gibier" and g.espece != "" and tour - g.avance > FRAICHEUR:
+			var perdu := mini(g.quantite, g.pv_max * 10 / POURRITURE + 1)
+			g.quantite -= perdu
+			g.pourri += perdu
+			if g.quantite <= 0:
+				_morts = true
 
 func _degager_case(p: Vector2i, g: Entite) -> void:
 	for l in unites:
@@ -1549,13 +1721,19 @@ func _chercher(u: Entite, metier: int) -> bool:
 				u.chemin = PackedInt32Array()
 				return true
 	if mieux == null:
+		for x in _proches[u.joueur][metier].slice(0, 3):
+			var g: Entite = ents.get(x[1])
+			if g and g.quantite > 0 and inaccessibles.get(g.id, 0) > tour and _egarer(u, Entite.VERS_GISEMENT, _abord(u, g)):
+				u.metier = metier  # tout est de l'autre côté du rempart
+				u.gisement = g.id
+				return true
 		u.metier = -1
 		u.gisement = 0
 		u.etat = Entite.REPOS
 		return false
-	return _envoyer_recolter(u, mieux)
+	return _envoyer_recolter(u, mieux, false)
 
-func _envoyer_recolter(u: Entite, g: Entite) -> bool:
+func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 	if u.type == "peche":
 		if g.type != "poisson" or not _aller_vers(u, g):
 			return false
@@ -1579,6 +1757,11 @@ func _envoyer_recolter(u: Entite, g: Entite) -> bool:
 		_rapporter(u)
 		return true
 	if not _aller_vers(u, g):
+		var d := depot_proche(u.joueur, u)
+		if (d and _egarer(u, Entite.RAPPORTE, _abord(u, d))) or (insiste and _egarer(u, Entite.VERS_GISEMENT, _abord(u, g))):
+			u.metier = metier  # enfermé dehors, ou dedans : on cherche une issue
+			u.gisement = g.id
+			return true
 		inaccessibles[g.id] = tour + 300
 		u.metier = -1
 		u.gisement = 0
@@ -1616,14 +1799,28 @@ func _aller_vers(u: Entite, e: Entite) -> bool:
 	return false
 
 func _rapporter(u: Entite) -> void:
-	var d := depot_proche(u.joueur, u)
-	if d == null or not _aller_vers(u, d):
-		u.etat = Entite.REPOS
-		u.metier = -1
-		u.charge = 0
+	if _vers_depot(u):
 		return
-	u.cible = d.id
-	u.etat = Entite.RAPPORTE
+	var d := depot_proche(u.joueur, u)
+	if d and _egarer(u, Entite.RAPPORTE, _abord(u, d)):
+		return
+	u.etat = Entite.REPOS
+	u.metier = -1
+	u.charge = 0
+
+func _vers_depot(u: Entite) -> bool:
+	## Le dépôt le plus proche où l'on peut vraiment aller.
+	var l: Array = batiments[u.joueur].filter(func(b): return b.fini and stats[u.joueur][b.type].get("depot", false))
+	l.sort_custom(func(a, b):
+		var da := distance(u, a)
+		var db := distance(u, b)
+		return da < db or (da == db and a.id < b.id))
+	for d in l.slice(0, 3):
+		if _aller_vers(u, d):
+			u.cible = d.id
+			u.etat = Entite.RAPPORTE
+			return true
+	return false
 
 func _appeler_batisseurs(b: Entite, n: int) -> void:
 	var dispo := []
@@ -1637,6 +1834,10 @@ func _appeler_batisseurs(b: Entite, n: int) -> void:
 func _envoyer_batir(u: Entite, b: Entite) -> void:
 	if _aller_vers(u, b):
 		u.etat = Entite.VERS_CHANTIER
+		u.cible = b.id
+		u.metier = -1
+		u.gisement = 0
+	elif _egarer(u, Entite.VERS_CHANTIER, _abord(u, b)):
 		u.cible = b.id
 		u.metier = -1
 		u.gisement = 0
@@ -1693,6 +1894,7 @@ func _villageois(u: Entite) -> void:
 			if g.genre == Entite.GISEMENT:
 				pris = mini(pris, g.quantite)
 				g.quantite -= pris
+				g.avance = tour  # une carcasse qu'on travaille reste fraîche
 				if g.quantite <= 0:
 					_morts = true
 			u.charge_type = u.metier
@@ -1704,6 +1906,9 @@ func _villageois(u: Entite) -> void:
 			if d == null:
 				_rapporter(u)
 			elif _avancer(u):
+				if distance(u, d) > 2500:
+					_rapporter(u)  # un mur a poussé sur la route : rien n'est encore déposé
+					return
 				var gain := u.charge / CASE
 				joueurs[u.joueur]["stock"][u.charge_type] += gain
 				joueurs[u.joueur]["bilan"]["recolte"] += gain
@@ -1723,6 +1928,10 @@ func _villageois(u: Entite) -> void:
 				u.cible = 0
 			elif _avancer(u):
 				u.etat = Entite.CONSTRUIT
+				if distance(u, b) > 2500:
+					u.etat = Entite.REPOS
+					u.cible = 0
+					_envoyer_batir(u, b)
 		Entite.CONSTRUIT:
 			var b: Entite = ents.get(u.cible)
 			if b == null or (b.fini and b.pv >= b.pv_max):
@@ -1981,7 +2190,7 @@ func _pretre(u: Entite) -> void:
 	u.charge += 1
 	if u.charge % 8 == 1:
 		evenements.append({"t": "priere", "de": u.id, "vers": v.id, "j": u.joueur, "cj": v.joueur, "x": u.x, "y": u.y, "x2": v.x, "y2": v.y})
-	if u.charge >= effort(u.joueur, v) and population(u.joueur) < pop_max:
+	if u.charge >= effort(u.joueur, v) and population(u.joueur) < plafond(u.joueur):
 		_conversions.append([v.id, u.joueur])
 		u.charge = 0
 		u.cible = 0
@@ -2502,7 +2711,7 @@ func _champion(u: Entite) -> void:
 	var c := carac(u)
 	if c.has("regeneration") and u.pv < u.pv_max:
 		u.pv = mini(u.pv_max, u.pv + u.pv_max * c["regeneration"] / 1000)
-	if c.has("charme") and ((tour + u.id) / 10) % (c["charme"] / 10) == 0 and population(u.joueur) < pop_max:
+	if c.has("charme") and ((tour + u.id) / 10) % (c["charme"] / 10) == 0 and population(u.joueur) < plafond(u.joueur):
 		var mieux: Entite = null
 		var md := 5000
 		for j in _adversaires[u.joueur]:
@@ -2541,10 +2750,19 @@ func _batiment(b: Entite) -> void:
 		for u in unites[b.joueur]:  # les navires se réparent à quai
 			if u.type in MARINE and u.pv < u.pv_max and distance(u, b) < 2500:
 				u.pv = mini(u.pv_max, u.pv + u.pv_max / 40)
+	var j := b.joueur
+	if not b.etudes.is_empty():
+		# La recherche avance sans gêner la formation des unités
+		b.etude_t += 1
+		if b.etude_t >= duree(j, "@" + b.etudes[0]):
+			var x: String = b.etudes.pop_front()
+			b.etude_t = 0
+			joueurs[j]["techs"].append(x)
+			_recalculer(j)
+			evenements.append({"t": "tech", "j": j, "tech": x})
 	if b.file.is_empty():
 		return
 	var type: String = b.file[0]
-	var j := b.joueur
 	if b.file_t >= duree(j, type) and type.begins_with("@"):
 		b.file.pop_front()
 		b.file_t = 0

@@ -119,7 +119,7 @@ func _economie(s: Simulation) -> void:
 		_ordre(s, {"t": "former", "type": "villageois"})
 
 	var marge := 3 if r["cadence"] > 20 else 5
-	if pop + marge >= pmax and pmax < s.pop_max and chantiers.get("hutte", 0) < (1 if pop < 30 else 2):
+	if pop + marge >= pmax and s.nombre(j, "hutte") < s.limite(j, "hutte") and chantiers.get("hutte", 0) < (1 if pop < 30 else 2):
 		if _batir(s, "hutte", foyer, 5):
 			return
 	var camps := s.nombre(j, "camp")
@@ -232,7 +232,7 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 		if d["age"] > s.joueurs[j]["age"] or x in s.joueurs[j]["techs"]:
 			continue
 		for b in s.batiments[j]:
-			if b.type == d["batiment"] and b.fini and b.file.is_empty() and not s.en_recherche(j, x):
+			if b.type == d["batiment"] and b.fini and b.etudes.is_empty() and not s.en_recherche(j, x):
 				if not s.peut_payer(j, s.prix(j, "@" + x)):
 					break
 				memoire["tech_t"] = s.tour + 500 / maxi(1, r["techs"] / 9)

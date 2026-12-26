@@ -42,25 +42,20 @@ if __name__ == "__main__":
         a = list(tts.synthesize(texte, SynthesisConfig(speaker_id=voix, length_scale=hauteur / debit, noise_scale=.75, noise_w_scale=.9))); s = np.concatenate([c.audio_float_array for c in a]); s = resample(s, int(len(s) * G.R / a[0].sample_rate / hauteur))
         i = np.where(abs(s) > .02 * abs(s).max())[0]; return s[max(0, i[0] - 300):i[-1] + 2500]
     def gros(s, k): return np.tanh(s / abs(s).max() * k)
-    for theme, lignes in ({} if seulement == "recits" else VILLAGEOIS).items():
+    for theme, lignes in ({} if seulement == "lecons" else VILLAGEOIS).items():
         for i, l in enumerate(lignes):
             G.ecrire(f"h_{theme}_{i}", G.filtre(gros(dire(l, 1, .93, 1.02), 1.6), 110), .75, D)
             G.ecrire(f"f_{theme}_{i}", G.filtre(gros(dire(l, 0, 1.10, 1.02), 1.4), 140), .72, D)
-    for ligne, (k, choisi, attaque) in ({} if seulement == "recits" else GUERRIERS).items():
+    for ligne, (k, choisi, attaque) in ({} if seulement == "lecons" else GUERRIERS).items():
         for i, l in enumerate(choisi): G.ecrire(f"{ligne}_choisi_{i}", G.salle(gros(dire(l, 1, k, 1.08), 2.6), .5, .15), .78, D)
         for i, l in enumerate(attaque): G.ecrire(f"{ligne}_attaque_{i}", G.salle(gros(dire(l, 1, k * 1.05, 1.18), 4.0), .9, .25), .85, D)
     # Clameur : toute la troupe crie en même temps
     rng = np.random.default_rng(5)
-    for v, cri in enumerate(() if seulement == "recits" else ("À l'attaque !", "Pour la victoire !", "Haaaaaa !")):
+    for v, cri in enumerate(() if seulement == "lecons" else ("À l'attaque !", "Pour la victoire !", "Haaaaaa !")):
         s = np.zeros(int(G.R * 3))
         for _ in range(14):
             c = gros(dire(cri, int(rng.integers(0, 2)), rng.uniform(.78, 1.12), rng.uniform(.85, 1.1)), 3.5) * rng.uniform(.4, 1); o = int(rng.uniform(0, .28) * G.R); c = c[:len(s) - o]; s[o:o + len(c)] += c
         G.ecrire(f"clameur_{v}", G.salle(s, 1.6, .4, 3000), .9, D)
-    # Récits de la campagne, dits par la doyenne et le conteur à tour de rôle
-    import json
-    c = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "campagne.json")))
-    for i, m in enumerate(c["missions"]):
-        G.ecrire(f"recit_{m['cle']}", G.salle(G.filtre(dire(m["recit"], i % 2, .95 if i % 2 else .97, .96), 80), 1.2, .14), .8, D)
     # Leçons du didacticiel, dites par Ama ; les noms sont ceux du premier âge
     import re
     noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte"}

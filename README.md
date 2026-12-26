@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.10.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.11.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -31,7 +31,7 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Ciel :** l'aérodrome forme des montgolfières (éclaireurs), puis des chasseurs et des bombardiers. Seuls les tireurs, les tours, les navires et les chasseurs touchent un appareil en vol.
 
-**Améliorations :** touche un bâtiment, puis « Améliorer ». L'université porte sur toute l'armée et sur les récoltes.
+**Améliorations :** touche un bâtiment, les siennes s'affichent aussitôt, avec leur prix et leur durée. Plus le bonus est fort, plus la recherche est longue ; elle n'empêche pas de former des unités. L'université porte sur toute l'armée et sur les récoltes.
 
 **Ce qui arrive à chaque âge :**
 
@@ -78,6 +78,7 @@ Le jeu utilise [Godot 4.5](https://godotengine.org) et GDScript. Ouvre le dossie
 | `data/` | Civilisations, unités, bâtiments, âges, améliorations, mondes, missions de la campagne. **Pas besoin de coder** pour les modifier. |
 | `sim/` | Règles du jeu et bots, sans aucun affichage |
 | `jeu/` | Affichage, gestes tactiles, interface |
+| `data/cinematiques.json` | Scènes d'ouverture des missions : plans, acteurs, caméra, répliques |
 | `outils/` | Scripts Python : modèles 3D rendus avec Blender (`outils/rendu/`), bruitages, musiques et répliques |
 | `tests/` | Vérifications et mesures d'équilibrage |
 

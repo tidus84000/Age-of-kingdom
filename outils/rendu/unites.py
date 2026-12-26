@@ -32,9 +32,12 @@ def humain(c, i, base=None, assis=False):
     k = 1.0
     corps = vide(0, 0, .015 if leve else 0, r)
     pant, haut, chaus = c["pant"], c["haut"], c.get("chaus") or cuir("#3f2c1e")
-    H = .37
+    bas = c.get("accroupi"); H = .2 if bas else .37
     # jambes
     for s in (-1, 1):
+        if bas:  # un genou à terre
+            pts = [(0, s * .05, H), (.15, s * .08, .2), (.12, s * .08, .04)] if s < 0 else [(0, s * .05, H), (.05, s * .07, .045), (-.14, s * .07, .035)]
+            segments(pts, [.054, .043, .032], pant, corps); boule(pts[2][0] + (.03 if s < 0 else -.03), s * .075, .03, .034, chaus, 1.5 if s < 0 else .9, 1, .75 if s < 0 else 1.1, parent=corps); continue
         if assis:
             segments([(0, s * .05, H), (.13, s * .13, H - .02), (.10, s * .15, H - .19)], [.052, .045, .034], pant, corps)
             boule(.13, s * .15, H - .205, .036, chaus, 1.5, .9, .7, parent=corps); continue
@@ -47,8 +50,8 @@ def humain(c, i, base=None, assis=False):
     pench = {5: -.12, 6: .22}.get(i, .04 if pas or leve else 0) + c.get("pench", 0)
     b = vide(0, 0, H, corps); b.rotation_euler = (0, pench, 0)
     tour_de([(.062, -.02), (.075, .02), (.082, .13), (.094, .21), (.075, .26), (.03, .285)], haut, n=18, parent=b, k=1.25)
-    if c.get("jupe"): tour_de([(.105, -.13), (.098, -.08), (.078, .0), (.074, .04)], c["jupe"], n=18, parent=b, k=1.15)
-    if c.get("robe"): tour_de([(.155, -.335), (.135, -.2), (.098, -.04), (.08, .04)], c["robe"], n=20, parent=b, k=1.1)
+    if c.get("jupe"): tour_de([(.105, -.13 * (.8 if bas else 1)), (.098, -.08), (.078, .0), (.074, .04)], c["jupe"], n=18, parent=b, k=1.15)
+    if c.get("robe"): tour_de([(.155, -.335) if not bas else (.17, -.16), (.135, -.2 if not bas else -.09), (.098, -.04), (.08, .04)], c["robe"], n=20, parent=b, k=1.1)
     if c.get("tabard"): tour_de([(.099, -.14), (.09, -.02), (.09, .12), (.1, .2), (.08, .255)], c["tabard"], n=18, parent=b, k=1.22)
     if c.get("cuirasse"): tour_de([(.088, .03), (.1, .12), (.108, .2), (.08, .262), (.045, .27)], c["cuirasse"], n=20, parent=b, k=1.2)
     tour_de([(.085, .0), (.085, .03)], c.get("ceinture") or cuir(), n=18, parent=b, k=1.2)
@@ -172,6 +175,16 @@ def geste_panier(b, i, ep, m, p, c):
     bras(b, ep[1], (.06, .17, .13), d, m, p); g = (.12, -.1, .05); bras(b, ep[0], (.03, -.17, .11), g, m, p)
     tour_de([(.045, 0), (.075, .07), (.08, .08), (.065, .08), (.04, .03)], mat("#a57a45", .9, .3, 40, .5), .16, -.08, -.06, 14, parent=b)
     for k in range(7): boule(.16 + random.gauss(0, .025), -.08 + random.gauss(0, .025), .025, .018, mat("#b3122e", .35), n=1, parent=b)
+
+
+def geste_couteau(fe):
+    """Dépeçage : une main tend la peau, l'autre tire la lame vers soi."""
+    def f(b, i, ep, m, p, c):
+        d = (.13, .1, .02) if i == 5 else (.27, .04, .04)
+        bras(b, ep[1], (.04, .19, .1), d, m, p); g = (.26, -.1, .06 if i == 5 else .03); bras(b, ep[0], (.08, -.18, .1), g, m, p)
+        n = np.array((.75, -.2, -.55)); n = n / np.linalg.norm(n); a = np.array(d)
+        tige(a, n, .035, .013, cuir("#6a4627"), b, .035); tige(a + n * .035, n, .11, .015, fe, b, 0, .002)
+    return f
 
 
 def tige(a, n, l, r, m, parent, avant=0, r2=None): cylindre(tuple(np.array(a) - n * avant), tuple(np.array(a) + n * l), r, m, r2, 8, parent)
@@ -542,15 +555,15 @@ def outil(nom, tenue):
     epoque = int(tenue.rsplit("_", 1)[1]); fe = mat("#8d8c88", .9, .2, 9, .4) if epoque == 0 else acier()
     def marteau(b, a, n):
         tige(a, n, .2, .013, cuir("#7d5a38"), b, .06); q = np.array(a) + n * .2; l = np.cross(n, (0, 1, 0)); l = l / np.linalg.norm(l); cylindre(tuple(q - l * .06), tuple(q + l * .06), .036, fe, n=10, parent=b)
-    g = {"hache": geste_hache(hache(fe)), "marteau": geste_melee(marteau), "fourche": geste_fourche, "panier": geste_panier}[nom]
-    return {**soldats()[tenue], "arme": g, "pench": .12 if nom in ("panier", "fourche") else 0}
+    g = {"hache": geste_hache(hache(fe)), "marteau": geste_melee(marteau), "fourche": geste_fourche, "panier": geste_panier, "couteau": geste_couteau(fe)}[nom]
+    return {**soldats()[tenue], "arme": g, "pench": .5 if nom == "couteau" else .12 if nom in ("panier", "fourche") else 0, "accroupi": nom == "couteau"}
 
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "outils":
         for ep in (sys.argv[2].split(",") if len(sys.argv) > 2 else "01234"):
             for g in "hf":
-                for o in ("hache", "marteau", "fourche", "panier"):
+                for o in (sys.argv[3].split(",") if len(sys.argv) > 3 else ("hache", "marteau", "fourche", "panier", "couteau")):
                     n = f"villageois_{g}_{ep}"; planche(f"{n}_{o}", lambda r, i: humain(outil(o, n), i, r), 92, 84, 38, 66, images=(5, 6))
         sys.exit()
     neuf(); noms = list(soldats())

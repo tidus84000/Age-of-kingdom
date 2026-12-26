@@ -7,6 +7,7 @@ signal mission_suivante(id: int)
 signal rejouer_mission(id: int)
 signal vers_espace
 signal remonter(victoire: bool)
+var _coince_t := 0  # pas plus d'un avertissement toutes les 45 secondes
 signal ordre_donne(c: Dictionary)
 
 const DT := 1.0 / Simulation.TOURS_PAR_S
@@ -244,6 +245,12 @@ func _evenements() -> void:
 					hud.message("%s : il est des nôtres !" % sim.stats[moi][ev["type"]]["nom"], Style.VERT)
 				elif ev["de"] == moi:
 					hud.message("%s : converti par l'ennemi !" % sim.stats[moi][ev["type"]]["nom"], Style.ROUGE)
+			"coince":
+				if ev["j"] == moi and sim.tour > _coince_t:
+					_coince_t = sim.tour + 450
+					hud.message("%s bloqué par ton rempart : construis une porte" % ("Un villageois est" if ev["type"] == "villageois" else "Un guerrier est"), Style.OCRE)
+					hud.alerte = Vector2(ev["x"], ev["y"])
+					hud.alerte_t = 5.0
 			"missile":
 				Son.jouer("decollage", -9)
 				if ev["j"] == moi:

@@ -33,7 +33,7 @@ const LECONS := [
 	[3, "sortir", "Fin de l'alerte", "Touche encore le cor pour les renvoyer au travail."],
 	[4, "evoluer", "Changer d'âge", "Touche le bouton doré, en haut, puis choisis une voie. Elle est définitive : à toi de voir ce qui te ressemble."],
 	[4, "attendre_age", "Ton peuple change", "Pendant la transition, la vie continue. Encore un instant…"],
-	[4, "ameliorer", "Améliorer", "Touche ton bâtiment principal, puis Améliorer, et lance une recherche. Beaucoup de bâtiments ont les leurs."],
+	[4, "ameliorer", "Améliorer", "Touche ton bâtiment principal : ses améliorations s'affichent aussitôt. Lances-en une. Plus elle est puissante, plus elle demande de temps."],
 	[4, "mur", "Tracer un mur", "Touche Construire, puis {mur}, et trace une ligne du doigt. Valide avec la coche."],
 	[4, "porte", "Ouvrir une porte", "Touche Terminé, puis Construire, puis {porte}, et pose-la sur le mur. Seuls les tiens peuvent passer."],
 	[4, "pause", "Pause et sauvegarde", "Le bouton pause, en haut à droite, permet de souffler, de régler le son et de sauvegarder. Touche-le."],
@@ -482,9 +482,7 @@ func _montrer():
 		"ameliorer":
 			if not _choisis("foyer"):
 				return _sur(_proche(s.batiments[0], func(b): return b.type == "foyer"))
-			if hud.onglet == "ameliorer":
-				return _cadre_de(_trouver(hud._flottant, func(b: Button) -> bool: return b.text == "" and not b.disabled) if hud._flottant else null)
-			return _cadre_de(_trouver(hud, func(b: Button) -> bool: return b.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Améliorer"))))
+			return _cadre_de(_trouver(hud._ameliorations, func(b: Button) -> bool: return b.visible and not b.disabled))
 		"pause": return _cadre_de(_bouton_image("i_pause"))
 		"marche":
 			if hud.onglet == "echange":

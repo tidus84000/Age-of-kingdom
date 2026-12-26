@@ -10,7 +10,6 @@
    "taille": 48,
    "graine": 11,
    "temps_or": 420,
-   "recit": "L'hiver a chassé ton clan de ses terres. Ama, la doyenne, porte dans une corne la dernière braise. Trouve un abri, nourris les tiens, et offre-leur un festin de mammouth.",
    "camps": [
     {
      "equipe": 0,
@@ -85,7 +84,6 @@
    "taille": 64,
    "graine": 113,
    "temps_or": 600,
-   "recit": "Les hirondelles sont parties trop tôt. Ama a vu le givre sur la corne, et la neige arrive. Il faut remplir les réserves avant que les troupeaux ne quittent la vallée.",
    "camps": [
     {
      "equipe": 0,
@@ -171,7 +169,6 @@
    "taille": 48,
    "graine": 23,
    "temps_or": 660,
-   "recit": "Des cavaliers au visage gris ont été vus sur la crête. Ils veulent la braise. Une palissade, des tours et le secret du bronze te sauveront peut-être.",
    "camps": [
     {
      "equipe": 0,
@@ -278,7 +275,6 @@
    "graine": 127,
    "relief": "lac",
    "temps_or": 600,
-   "recit": "Un peuple de pêcheurs t'ouvre ses rives, à condition que tu saches te rendre utile. La Cendre, elle, préfère brûler les filets. Bâtis un port, et fais vivre le lac.",
    "camps": [
     {
      "equipe": 0,
@@ -372,7 +368,6 @@
    "taille": 84,
    "graine": 133,
    "temps_or": 360,
-   "recit": "Karo la marchande connaît un raccourci. Les raccourcis de Karo traversent toujours une forêt pleine de bandits. Mène ses porteurs jusqu'à la ville alliée, et ramène-les entiers.",
    "camps": [
     {
      "equipe": 0,
@@ -558,7 +553,6 @@
    "taille": 64,
    "graine": 37,
    "temps_or": 900,
-   "recit": "Mille ans ont passé. La Flamme brûle dans un temple, et les temples coûtent cher. Un seigneur de la Cendre prélève sa part sur toutes les caravanes. Apprends-lui la politesse.",
    "camps": [
     {
      "equipe": 0,
@@ -658,7 +652,6 @@
    "taille": 64,
    "graine": 41,
    "temps_or": 740,
-   "recit": "La Cendre a levé la plus grande armée du siècle. Derrière tes remparts, tout un peuple retient son souffle. Les renforts seront là dans douze minutes. Tiens bon.",
    "camps": [
     {
      "equipe": 0,
@@ -809,7 +802,6 @@
    "taille": 84,
    "graine": 137,
    "temps_or": 660,
-   "recit": "Les soldats de la Cendre ont froid, faim, et de plus en plus de doutes. Frère Anselme jure qu'un bon discours vaut mieux qu'une bonne flèche. Protège-le assez longtemps pour qu'il le prouve.",
    "camps": [
     {
      "equipe": 0,
@@ -917,7 +909,6 @@
    "taille": 84,
    "graine": 58,
    "temps_or": 480,
-   "recit": "Lena l'éclaireuse a volé à la Cendre la carte du Nouveau Monde. Un navire l'attend au Port de l'Aube. Entre les deux : la forêt, la nuit, et beaucoup de gens fâchés.",
    "camps": [
     {
      "equipe": 0,
@@ -1080,7 +1071,6 @@
    "graine": 139,
    "relief": "iles",
    "temps_or": 1020,
-   "recit": "La carte de Lena mène à un archipel que personne n'a jamais dessiné. Personne, sauf la Cendre, qui y a déjà planté ses canons. Embarque tes troupes, et va leur rendre visite.",
    "camps": [
     {
      "equipe": 0,
@@ -1206,7 +1196,6 @@
    "taille": 64,
    "graine": 62,
    "temps_or": 900,
-   "recit": "Dans la vallée noire, deux usines de la Cendre crachent jour et nuit des canons. Leurs murs sont hauts, leurs cheminées aussi. Il faut que ça s'arrête.",
    "camps": [
     {
      "equipe": 0,
@@ -1333,7 +1322,6 @@
    "taille": 84,
    "graine": 149,
    "temps_or": 780,
-   "recit": "Dans l'université de Sol, on invente une machine par semaine. La Cendre voudrait y mettre le feu, elle a toujours eu un problème avec les livres. Étudie vite, et garde les portes.",
    "camps": [
     {
      "equipe": 0,
@@ -1427,7 +1415,7 @@
     {
      "t": 3,
      "qui": "Ingénieure Sol",
-     "texte": "Touche un bâtiment, puis Améliorer. Le camp, la tour, le foyer, l'université : chacun a ses recherches."
+     "texte": "Touche un bâtiment pour voir ses améliorations. Le camp, la tour, le foyer, l'université : chacun a ses recherches."
     },
     {
      "t": 120,
@@ -1455,7 +1443,6 @@
    "taille": 84,
    "graine": 151,
    "temps_or": 720,
-   "recit": "Le ciel était le dernier endroit tranquille. Les bombardiers de la Cendre arrivent au lever du jour. Il te faut des avions, des pilotes, et si possible les deux en même temps.",
    "camps": [
     {
      "equipe": 0,
@@ -1584,7 +1571,6 @@
    "taille": 84,
    "graine": 77,
    "temps_or": 1200,
-   "recit": "Le monde entier s'embrase, comme la Cendre l'a toujours voulu. Tu n'es plus seul : un vieux rival se bat à tes côtés. Tenez la ligne, puis repoussez-la.",
    "camps": [
     {
      "equipe": 0,
@@ -1693,7 +1679,6 @@
    "taille": 84,
    "graine": 163,
    "temps_or": 480,
-   "recit": "Trois vieilles antennes, au milieu de nulle part, gardent les secrets du laboratoire d'en face. Ilin peut les écouter, si on lui donne un peu de temps. Tiens chaque antenne, puis cours à la suivante.",
    "camps": [
     {
      "equipe": 0,
@@ -1848,7 +1833,6 @@
    "taille": 64,
    "graine": 83,
    "temps_or": 720,
-   "recit": "Deux laboratoires, une seule découverte. Si la Cendre maîtrise l'atome la première, il n'y aura plus rien à éteindre ni à rallumer. Tu as seize minutes.",
    "camps": [
     {
      "equipe": 0,
@@ -1943,7 +1927,6 @@
    "taille": 64,
    "graine": 91,
    "temps_or": 540,
-   "recit": "Les tours de la Cendre diffusent un signal qui endort les peuples. Pas d'armée, pas de base : une seule équipe, la meilleure. Fais taire toutes les tourelles, et rentre.",
    "camps": [
     {
      "equipe": 0,
@@ -2032,7 +2015,6 @@
    "taille": 64,
    "graine": 157,
    "temps_or": 900,
-   "recit": "Le signal a réveillé quelque chose de très ancien. Un champion marche avec la Cendre, comme au temps des contes. Heureusement, ton peuple aussi a gardé le sien.",
    "camps": [
     {
      "equipe": 0,
@@ -2179,7 +2161,6 @@
    "taille": 84,
    "graine": 163,
    "temps_or": 720,
-   "recit": "La Cendre a construit sa propre fusée. Si elle part la première, la nuit l'accompagnera jusqu'aux étoiles. Il te reste dix-huit minutes pour la clouer au sol.",
    "camps": [
     {
      "equipe": 0,
@@ -2312,7 +2293,6 @@
    "taille": 84,
    "graine": 97,
    "temps_or": 900,
-   "recit": "Dix mille ans après Ama, la braise attend au sommet d'une fusée. La Cendre jette ses dernières forces dans la bataille. Construis, protège, et fais monter la Flamme là où nul ne pourra l'éteindre.",
    "camps": [
     {
      "equipe": 0,

@@ -54,6 +54,9 @@ var _fumees := Node2D.new()
 var _feux: Node2D
 var _souffles: Array = []  # explosions de missiles
 var _eclairs: Array = []  # tirs des dômes
+var sans_brouillard := false  # scènes de campagne : la caméra voit tout
+var _mouettes: Array = []
+var _mouches: Array = []  # carcasses qui attirent les mouches
 var _brulants: Array = []  # [position, taille, gravité]
 
 static func fiches() -> Dictionary:
@@ -262,6 +265,13 @@ func a_explore(p: Vector2i) -> bool:
 
 func maj_brouillard() -> void:
 	## À appeler à chaque tour de simulation.
+	if sans_brouillard:
+		_visible.fill(255)
+		if sim.tour <= 2 or _passage < 1.0:
+			explore.fill(130)
+			for t in [_tex_avant, _tex_vue]:
+				t.update(Image.create_from_data(N, N, false, Image.FORMAT_L8, _composer()))
+		return
 	if sim.tour % 4 != 0 and sim.tour > 2:
 		return
 	var avant := _composer()
@@ -341,6 +351,10 @@ func _process(dt: float) -> void:
 		_maj_terrain()
 	_avancer_effets(dt)
 	_brulants.clear()
+	_mouches.clear()
+	for g in sim.gisements:
+		if g.type == "gibier" and vues.has(g.id) and vues[g.id].has("suite"):
+			_maj_carcasse(g, vues[g.id])
 	for l in sim.batiments:
 		for b in l:
 			if b.fini and b.type != "champ" and b.pv * 100 < b.pv_max * 65 and ecran.has_point(vers_ecran(b.x, b.y)) and est_visible(b):
@@ -377,6 +391,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 		"poisson":
 			return v  # dessiné à fleur d'eau, voir _dessiner_dessous
 		"rocher", "minerai", "filon": nom = "%s_%d" % [e.type, (e.cx + e.cy) % 2]
+		"gibier": nom = "carcasse_" + e.espece if e.espece != "" else "gibier"
 	if e.genre == Entite.BATIMENT:
 		nom = ""
 		(_couche_sol if e.type == "champ" else _couche).add_child(n)
@@ -387,7 +402,10 @@ func _creer_vue(e: Entite) -> Dictionary:
 		if e.genre == Entite.GISEMENT:
 			# Léger désordre naturel
 			n.position += Vector2((e.cx * 31 + e.cy * 17) % 21 - 10, (e.cx * 13 + e.cy * 29) % 13 - 6)
-			if e.type == "gibier":
+			if e.type == "gibier" and e.espece != "":
+				_etendre(v)
+				_maj_carcasse(e, v)
+			elif e.type == "gibier":  # partie commencée avant la 0.11
 				n.scale = Vector2.ONE * clampf(0.35 + e.pv_max / 1000000.0, 0.4, 1.0)  # une petite proie, un petit tas
 			if e.type in ["arbre", "baies"]:
 				n.scale = Vector2.ONE * (0.88 + ((e.cx * 11 + e.cy * 5) % 7) * 0.04)
@@ -398,6 +416,58 @@ func _creer_vue(e: Entite) -> Dictionary:
 		n.add_child(p)
 		v["charge"] = p
 	return v
+
+func _etendre(v: Dictionary) -> void:
+	## Deux images superposées : l'état présent, et le suivant qui apparaît par-dessus.
+	v["suite"] = v["base"].duplicate()
+	v["n"].add_child(v["suite"])
+	v["n"].scale.x = v["sens"]
+
+func _maj_carcasse(e: Entite, v: Dictionary) -> void:
+	## Le couteau mène de l'animal couché au squelette ; le temps, lui, mène droit aux os.
+	var pris := 1.0 - float(e.quantite + e.pourri) / e.pv_max
+	var gate := float(e.pourri) / e.pv_max
+	var etat := 0.0
+	for x in [[0.0, 0.06], [0.28, 0.4], [0.68, 0.82]]:  # peau ouverte, quartiers, os
+		etat += smoothstep(x[0], x[1], pris)
+	var a := int(etat)
+	var b := mini(a + 1, 4)
+	var k := etat - a
+	if gate > 0.0:
+		a = roundi(etat)
+		b = 3
+		k = smoothstep(0.3, 0.6, gate)
+		if gate > 0.65 or a == 3:
+			a = 3
+			b = 4
+			k = smoothstep(0.65, 0.85, gate)
+	_montrer_carcasse(v, a, b, k)
+	var n: Node2D = v["n"]
+	n.modulate = Color.WHITE.lerp(Color(0.62, 0.64, 0.5), minf(1.0, gate * 2.0))
+	n.modulate.a = 1.0 - smoothstep(0.8, 1.0, gate)
+	n.scale.y = 1.0 - 0.18 * minf(1.0, gate * 1.6)  # elle s'affaisse
+	n.rotation = 0.012 * sin(temps * 9.0) if pris > 0.0 and sim.tour - e.avance < 3 else 0.0
+	if gate < 0.8 and sim.tour - e.avance > Simulation.FRAICHEUR / 2:
+		_mouches.append([n.position, clampf(e.pv_max / 400000.0, 0.5, 1.4), e.id])
+
+func _montrer_carcasse(v: Dictionary, a: int, b: int, k: float) -> void:
+	v["base"].frame = a
+	v["suite"].frame = b
+	v["base"].modulate.a = 1.0 - smoothstep(0.5, 1.0, k)
+	v["suite"].modulate.a = smoothstep(0.0, 0.5, k)
+
+func _laisser_os(id: int) -> void:
+	## Tout est mangé : les derniers os restent un moment, puis s'effacent.
+	var v: Dictionary = vues[id]
+	vues.erase(id)
+	_montrer_carcasse(v, 3, 4, 0.0)
+	var n: Node2D = v["n"]
+	n.rotation = 0.0
+	var t := n.create_tween()
+	t.tween_method(func(k): _montrer_carcasse(v, 3, 4, k), 0.0, 1.0, 5.0)
+	t.tween_interval(20.0)
+	t.tween_property(n, "modulate:a", 0.0, 15.0)
+	t.tween_callback(n.queue_free)
 
 func _habiller(v: Dictionary, nom: String, j: int) -> void:
 	v["nom"] = nom
@@ -617,6 +687,8 @@ func _animer(e: Entite, v: Dictionary) -> void:
 		n.position += hauteur(e) + Vector2(0, 4.0 * sin(temps * 1.6 + v["phase"]))
 	var col: int = fiches()[v["nom"]][4]
 	var cadre: int = (img if col == 7 else maxi(0, img - 5)) + v.get("ligne", 1) * col
+	if col == 6:
+		cadre = _pecher(e, v) + v.get("ligne", 1) * col
 	v["base"].frame = cadre
 	if v.has("equipe"):
 		v["equipe"].frame = cadre
@@ -641,8 +713,23 @@ func _animer(e: Entite, v: Dictionary) -> void:
 		if p.visible:
 			p.texture = Style.image("i_" + Donnees.ressources["ordre"][e.charge_type])
 
+func _pecher(e: Entite, v: Dictionary) -> int:
+	## Élan, lancer, filet posé, attente, relevé, prise à bord.
+	var t := fposmod(temps + v["phase"] * 3.0, 4.4)
+	var k := 0
+	for fin in [0.6, 0.95, 1.7, 3.0, 3.75]:
+		if t > fin:
+			k += 1
+	if k != v.get("temps_filet", k) and k in [2, 4]:
+		var p: Vector2 = v["n"].position + Vector2([48, 78, 48][v.get("ligne", 1)] * v["sens"], [30, 4, -22][v.get("ligne", 1)])
+		eclats(p, 8, Color(0.9, 0.97, 1.0))
+	v["temps_filet"] = k
+	return k
+
 func _outil(e: Entite) -> String:
 	## Au travail, chaque métier a son outil.
+	if e.type == "peche":
+		return "filet" if e.etat == Entite.RECOLTE else ("plein" if e.charge > 3000 else "")
 	if e.type != "villageois":
 		return ""
 	if e.etat == Entite.CONSTRUIT:
@@ -652,7 +739,7 @@ func _outil(e: Entite) -> String:
 	var g: Entite = sim.ents.get(e.gisement)
 	if g == null:
 		return ""
-	return {"arbre": "hache", "champ": "fourche", "baies": "panier", "gibier": "hache"}.get(g.type, "marteau")
+	return {"arbre": "hache", "champ": "fourche", "baies": "panier", "gibier": "couteau"}.get(g.type, "marteau")
 
 func _orienter(v: Dictionary, d: Vector2i) -> void:
 	# Direction à l'écran, ramenée aux 3 vues dessinées (+ leur miroir)
@@ -765,6 +852,8 @@ func evenement(ev: Dictionary) -> void:
 				if ecran.has_point(q):
 					Son.jouer("soin", -14, 700)
 		"vide":
+			if vues.has(ev["id"]) and vues[ev["id"]].has("suite") and ev["pourri"] < 60:
+				_laisser_os(ev["id"])
 			retirer(ev["id"])
 		"fini":
 			if ev["j"] == moi:
@@ -883,6 +972,60 @@ func losange(n: Node2D, cx: float, cy: float, t: float, c: Color, plein: bool) -
 		pts.append(pts[0])
 		n.draw_polyline(pts, c, 3, true)
 
+func _poisson(k: int, image: int, p: Vector2, x: Vector2, y: Vector2, teinte: Color) -> void:
+	_sous.draw_set_transform_matrix(Transform2D(x, y, p))
+	_sous.draw_texture_rect_region(Style.image("poissons"), Rect2(-24, -13, 48, 26), Rect2(posmod(image, 8) * 96, k * 52, 96, 52), teinte)
+	_sous.draw_set_transform_matrix(Transform2D.IDENTITY)
+
+func _banc(c: Vector2, g: Entite) -> void:
+	## Un banc nage sous la surface, et parfois un poisson saute.
+	var nb: int = clampi(g.quantite * 8 / g.pv_max + 1, 2, 8)
+	var espece: int = g.id % 3
+	var ou := func(i: int, t: float) -> Vector2:
+		# Tous suivent le même tour nonchalant, chacun à sa place et à son humeur
+		var a: float = t * 0.5 + g.id + i * TAU / nb * 0.8
+		var r: float = 24.0 + 13.0 * (i % 2) + 4.0 * sin(t * 0.7 + i * 2.1)
+		return Vector2(cos(a) * r + 7 * sin(t * 0.31 + g.id), (sin(a) * r + 5 * sin(t * 0.9 + i * 1.3)) * 0.55)
+	for ombre in [true, false]:
+		for i in nb:
+			var p: Vector2 = ou.call(i, temps)
+			var d: Vector2 = ou.call(i, temps + 0.08) - p
+			d = Vector2(d.x, d.y / 0.55).normalized()
+			var x := Vector2(d.x, d.y * 0.6)
+			var y := Vector2(-d.y * 0.8, d.x * 0.85) * (1.0 if d.x >= 0 else -1.0)
+			var k: float = 0.68 + 0.08 * ((i * 7) % 4)
+			var profond: float = 0.5 + 0.5 * sin(temps * 0.4 + i * 1.9)
+			var nage := int(temps * (7.0 + i % 3) + i * 3)
+			if ombre:
+				_poisson(espece, nage, c + p + Vector2(4, 9 + 5 * profond), x * k, y * k, Color(0, 0.05, 0.1, 0.2))
+			else:
+				_poisson(espece, nage, c + p, x * k, y * k, Color(1.25, 1.3, 1.3, 1.0).lerp(Color(0.6, 0.9, 1.0, 0.7), profond))
+	# Le saut : une gerbe, un arc, une autre gerbe
+	var cycle := 7.0 + g.id % 5
+	var s := fposmod(temps + g.id * 2.3, cycle)
+	if s > 2.2:
+		return
+	var sens := 1.0 if int((temps + g.id * 2.3) / cycle) % 2 == 0 else -1.0
+	var de := c + Vector2(-20 * sens, 6)
+	var vol := s / 0.8
+	if vol < 1.0:
+		var h := 4.0 * vol * (1.0 - vol)
+		var pente := Vector2(40 * sens, -4.0 * (1.0 - 2.0 * vol) * 30.0).normalized()
+		_sous.draw_set_transform(de + Vector2(40 * sens * vol, 0), 0, Vector2(1, 0.4))
+		_sous.draw_circle(Vector2.ZERO, 11.0 - 4.0 * h, Color(0, 0, 0, 0.2))
+		_sous.draw_set_transform(Vector2.ZERO)
+		_poisson(espece + 3, int(temps * 14), de + Vector2(40 * sens * vol, -30 * h), pente * 0.85, Vector2(-pente.y, pente.x) * 0.85 * sens, Color.WHITE)
+	for x in [[de, s], [de + Vector2(40 * sens, 0), s - 0.8]]:
+		var t: float = x[1]
+		if t < 0 or t > 1.3:
+			continue
+		for r in 2:
+			_ellipse(_sous, x[0], 4.0 + (26.0 - 9 * r) * t, Color(0.92, 1.0, 1.0, 0.5 * (1.0 - t / 1.3)), 1.6)
+		if t < 0.45:
+			for i in 7:
+				var v := Vector2((i - 3) * 13.0, -46.0 - 14.0 * ((i * 5) % 3))
+				_sous.draw_circle(x[0] + v * t + Vector2(0, 150.0 * t * t), 1.7, Color(0.95, 1.0, 1.0, 0.9 * (1.0 - t / 0.45)))
+
 func _dessiner_mer() -> void:
 	nature.dessiner_eau(_sous)
 	## Ombres des avions, bancs de poissons et sillages des navires.
@@ -894,23 +1037,14 @@ func _dessiner_mer() -> void:
 				_sous.draw_set_transform(Vector2.ZERO)
 	if sim.mers.is_empty():
 		return
+	_mouettes.clear()
 	for g in sim.gisements:
 		if g.type != "poisson" or not a_explore(Vector2i(g.cx, g.cy)):
 			continue
 		var c := vers_ecran(g.x, g.y)
 		if not ecran.has_point(c):
 			continue
-		var t := fposmod(temps * 0.35 + g.id * 0.17, 1.0)
-		_ellipse(_sous, c, 14.0 + 26.0 * t, Color(0.85, 1.0, 1.0, 0.35 * (1.0 - t)), 2)
-		var nb: int = clampi(g.quantite * 6 / g.pv_max + 1, 2, 6)
-		for i in nb:
-			var a: float = temps * (0.8 + 0.12 * (i % 3)) + i * TAU / nb + g.id
-			var p := c + Vector2(cos(a) * (18 + 7 * (i % 3)), sin(a) * (9 + 4 * (i % 3)))
-			var d := Vector2(-sin(a), cos(a) * 0.5).normalized()
-			var l := d.orthogonal()
-			var teinte := Color(0.90, 0.97, 1.0, 0.92) if i % 2 else Color(1.0, 0.70, 0.35, 0.92)
-			_sous.draw_colored_polygon(PackedVector2Array([p + d * 10, p + d * 3 + l * 3.6, p - d * 7, p + d * 3 - l * 3.6]), teinte)
-			_sous.draw_colored_polygon(PackedVector2Array([p - d * 5, p - d * 12 + l * 4.4, p - d * 12 - l * 4.4]), teinte)
+		_banc(c, g)
 	for liste in sim.unites:
 		for u in liste:
 			if not u.type in Simulation.MARINE or not est_visible(u):
@@ -925,6 +1059,12 @@ func _dessiner_mer() -> void:
 					var o := p - d * (14 + 60 * t)
 					_sous.draw_line(o + l * (8 + 15 * t), o + l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
 					_sous.draw_line(o - l * (8 + 15 * t), o - l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
+				if u.type == "peche" and u.charge > 3000:
+					for k in 3:  # les mouettes suivent la bonne pêche
+						var h: float = temps * (1.1 + 0.2 * k) + u.id + k * 2.1
+						var m := p + Vector2(cos(h) * 34 - 26 * d.x, -62 - 12 * k + sin(h * 1.7) * 9)
+						var a := 5.0 * sin(temps * 9.0 + k * 2)
+						_mouettes.append([m, a])
 			else:
 				_ellipse(_sous, p, 40.0 + 4.0 * sin(temps * 1.6 + u.id), Color(1, 1, 1, 0.16), 2)
 
@@ -1017,6 +1157,10 @@ func _fuser(p: Vector2, d: Vector2, k := 1.0) -> void:
 	_sur.draw_colored_polygon(PackedVector2Array([p + d * 42 * k, p + (d * 26 + l * 5) * k, p + (d * 26 - l * 5) * k]), Color("c8402c"))
 	for s in [-1.0, 1.0]:
 		_sur.draw_colored_polygon(PackedVector2Array([p + (l * 7 * s - d * 8) * k, p + (l * 15 * s - d * 24) * k, p + (l * 6 * s - d * 22) * k]), Color("c8402c"))
+
+func _visible_en(p: Vector2) -> bool:
+	var c := Vector2i((vers_carte(p) / 1000.0).floor())
+	return c.x >= 0 and c.y >= 0 and c.x < N and c.y < N and _visible[c.y * N + c.x] == 255
 
 func _dessiner_frappes() -> void:
 	for m in sim.missiles:
@@ -1167,6 +1311,13 @@ func _dessiner_dessus() -> void:
 		_sur.draw_line(q - Vector2(5, 0), q + Vector2(5, 0), c, 3.2)
 		_sur.draw_line(q - Vector2(0, 5), q + Vector2(0, 5), c, 3.2)
 	_dessiner_frappes()
+	for m in _mouettes:
+		_sur.draw_polyline(PackedVector2Array([m[0] + Vector2(-10, -m[1]), m[0] + Vector2(-4, -2), m[0], m[0] + Vector2(4, -2), m[0] + Vector2(10, -m[1])]), Color(0.98, 0.98, 1.0, 0.95), 2.2)
+	for m in _mouches:
+		if ecran.has_point(m[0]) and _visible_en(m[0]):
+			for i in 5:
+				var h: float = temps * (2.1 + 0.5 * i) + m[2] + i * 1.7
+				_sur.draw_circle(m[0] + Vector2(cos(h) * 26 + sin(h * 2.7) * 9, sin(h * 1.6) * 10 - 20) * m[1], 1.5, Color(0.08, 0.07, 0.06, 0.85))
 	for p in _particules:
 		_sur.draw_circle(p["p"], p["r"], Color(p["c"], minf(1, p["t"] * 3)))
 	if not fantome.is_empty():

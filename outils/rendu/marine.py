@@ -3,7 +3,7 @@
 import math, random, sys
 import numpy as np
 from base import *
-from unites import planche, roues, bronze, acier, cuir, tissu, feu, segments, vide, humain, soldats
+from unites import planche, roues, bronze, acier, cuir, tissu, feu, segments, vide, humain, soldats, bras, chapeau
 
 
 def coque(L, W, H, m, r, pointe=.5, arriere=.55, releve=.10, pont=None, angle=.82):
@@ -48,23 +48,143 @@ def tourelle(x, z, k, r, i, m, n=2, coul="#ffc14a"):
         if i == 6: feu(r, (x + .36 * k, y * k, z + .12 * k), np.array((1, 0, 0)), coul, 1.6 * k)
 
 
-def peche(a, r, i):
-    e = equipe(.64)
-    if a == 0:
-        for k in range(6): cylindre((-.42 + .03 * (k % 2), -.2 + k * .08, .05), (.42 + .04 * (k % 3), -.2 + k * .08, .05), .043, mat("#8a6540", .9, .3, 14, .4), parent=r)
-        for x in (-.25, .25): boite(x, 0, .085, .04, .52, .025, cuir(), .004, 0, r)
-        mat_(-.05, .78, r, .08); voile(-.03, .32, .42, .4, e, r, .08)
-        boite(.25, .1, .1, .16, .14, .1, mat("#b08a4c", .95, .3, 30, .5), .01, .2, r); boule(.25, .1, .21, .05, mat("#9fb4bd", .4), 1.3, .6, .6, parent=r)
-    elif a == 3:
-        coque(1.0, .42, .2, mat("#7a5232", .85, .28, 10, .25, motif="planche"), r); mat_(.05, .95, r); voile(.08, .34, .5, .5, e, r)
-        boite(-.32, 0, .16, .2, .24, .12, mat("#8a6540", .85), .01, 0, r); boule(-.12, .08, .2, .1, mat("#c9b98a", .95, .5, 40, .8), 1.3, 1, .5, 3, .2, parent=r)
-    elif a == 5:
-        coque(1.1, .44, .24, mat("#2f4a55", .6, .2, 8, .1, .3), r); boite(-.18, 0, .2, .3, .26, .28, mat("#e8dfcc", .7), .015, 0, r); boite(-.18, 0, .48, .36, .32, .03, e, .008, 0, r); boite(-.025, 0, .34, .012, .2, .08, mat("#1b2a38", .1), 0, 0, r)
-        cylindre((-.4, 0, .2), (-.4, 0, .68), .055, mat("#22242a"), parent=r); cylindre((-.4, 0, .5), (-.4, 0, .57), .058, e, parent=r); mat_(.25, .7, r); cylindre((.25, 0, .6), (.52, 0, .42), .012, cuir(), parent=r); boule(.3, .02, .24, .1, mat("#c9b98a", .95, .5, 40, .8), 1.2, 1, .5, 3, .2, parent=r)
+MAILLE = "#d8cba4"
+def cercle(cx, cy, z, R, m, r, ep=.008, k=26, onde=0.):
+    segments([(cx + R * math.cos(t) * (1 + onde * math.sin(5 * t)), cy + R * math.sin(t) * (1 + onde * math.sin(5 * t + 1)), z) for t in np.linspace(0, 2 * math.pi, k)], [ep] * k, m, r)
+
+
+def filet(cx, cz, R, H, r, flotteurs=False, penche=0.):
+    """Épervier déployé : sommet à cz + H, bord de rayon R à la hauteur cz."""
+    m = mat(MAILLE, .9, .2, 30, .1); q = vide(cx, 0, cz, r); q.rotation_euler = (0, penche, 0)
+    for k in range(18):
+        t = 2 * math.pi * k / 18
+        segments([(R * u * math.cos(t + .25 * u), R * u * math.sin(t + .25 * u), H * (1 - u) ** 1.6) for u in (0, .3, .6, .85, 1)], [.0055] * 5, m, q)
+        if flotteurs and k % 2 == 0: boule(R * math.cos(t + .25), R * math.sin(t + .25), .012, .026, mat("#d9652b", .6), parent=q)
+    for u in (.25, .45, .63, .8): cercle(0, 0, H * (1 - u) ** 1.6, R * u, m, q, .0045, 22)
+    cercle(0, 0, 0, R, cuir("#8a744c"), q, .011, 30, .03)
+
+
+def poche(x, z, R, r, poissons=6):
+    """Le filet refermé, gonflé de poissons."""
+    m = mat(MAILLE, .9, .2, 30, .1)
+    for k in range(12):
+        t = 2 * math.pi * k / 12
+        segments([(x + R * f * math.cos(t + .3 * j), R * f * math.sin(t + .3 * j), z + h) for j, (f, h) in enumerate(((.12, R * 1.9), (.55, R * 1.2), (1, 0), (.75, -R * .75), (.1, -R)))], [.006] * 5, m, r)
+    for f, h in ((.55, R * 1.2), (.85, R * .5), (1, 0), (.75, -R * .75)): cercle(x, 0, z + h, R * f, m, r, .0055, 18)
+    random.seed(7)
+    for k in range(poissons): prise(x + random.uniform(-.4, .4) * R, random.uniform(-.4, .4) * R, z + random.uniform(-.55, .5) * R, r, k)
+
+
+def prise(x, y, z, r, k):
+    o = vide(x, y, z, r); o.scale = (.46,) * 3; o.rotation_euler = (math.radians(-80), random.uniform(-.5, .5), random.uniform(0, 6.28)); poisson(k % 3, 1.3 * k, o)
+
+
+def tas(x, y, z, L, W, n, r):
+    """La pêche en vrac sur le pont."""
+    random.seed(11)
+    for k in range(n): prise(x + random.uniform(-.5, .5) * L, y + random.uniform(-.5, .5) * W, z + .02 + .075 * k / n, r, k)
+
+
+def panier(x, y, z, r, plein, k=1.0):
+    o = mat("#a9793e", .95, .35, 30, .7); tour_de([(.06 * k, 0), (.085 * k, .06 * k), (.092 * k, .11 * k), (.078 * k, .11 * k), (.07 * k, .03 * k)], o, x, y, z, 18, parent=r); cercle(x, y, z + .11 * k, .088 * k, cuir("#6d4a24"), r, .011)
+    if plein:
+        for q in range(3): prise(x + .02 * (q - 1), y + .015 * (1 - q), z + (.1 + .012 * q) * k, r, q)
+
+
+def pecheur(x, y, z, r, a, geste, cote=0., k=.62):
+    """geste : barre, elan, jet, attente, hale."""
+    if a == 0: c = {"pant": tissu("#7a5b3a"), "haut": tissu("#a07a4c"), "jupe": tissu("#86643c"), "teint": 2, "poil": mat("#2b1c12", .95), "barbe": True}
+    elif a == 3: c = {"pant": tissu("#5a4a38"), "haut": tissu("#d8cdb2"), "tabard": equipe(.6), "bottes": cuir(), "teint": 1, "poil": mat("#5b3a1e", .95), "coiffe": chapeau(mat("#c8a763", .95, .3, 30, .5), .13, .05)}
+    else: c = {"pant": mat("#d7a21f", .45), "haut": mat("#e2b02a", .45), "ceinture": equipe(.6), "bottes": mat("#1f2a2c", .5), "teint": 0, "poil": mat("#3a2415", .95), "coiffe": chapeau(mat("#e2b02a", .45), .11, .06)}
+    M = {"barre": ((-.02, .13), (-.05, .1)), "elan": ((-.12, .2), (-.1, .24)), "jet": ((.27, .27), (.25, .3)), "attente": ((.2, .1), (.17, .08)), "hale": ((.22, .05), (.1, .13))}[geste]
+    def tenir(b, i, ep, m, p, c):
+        for e, s, (mx, mz) in zip(ep, (-1, 1), M):
+            main = (mx, s * (.07 if geste != "barre" else .13), mz); bras(b, e, ((e[0] + mx) / 2 - .03, s * .15, (e[2] + mz) / 2 - .045), main, m, p)
+    c["arme"] = tenir
+    o = vide(x, y, z, r); o.scale = (k,) * 3; o.rotation_euler = (0, 0, cote); humain(c, {"elan": 5, "jet": 6, "hale": 5}.get(geste, 0), base=o)
+
+
+def peche(a, r, i, etat=""):
+    """etat : "" en route, "filet" six temps de la pêche, "plein" le retour, cale pleine."""
+    from poissons import poisson as p_
+    globals()["poisson"] = p_
+    e = equipe(.64); plein = etat == "plein"; corde = cuir("#b39a68")
+    f = i if etat == "filet" else -1
+    if a in (0, 3):
+        if a == 0:
+            bois = [mat(c, .9, .35, 14, .5, etire=(1, 6, 6)) for c in ("#8a6540", "#7a5636", "#97714a")]
+            for k in range(7):
+                y = -.24 + k * .08; cylindre((-.46 + .035 * (k * 3 % 4), y, .05), (.44 + .04 * (k * 5 % 3), y, .055), .045, bois[k % 3], .038, 12, r)
+            for x in (-.3, .28):
+                cylindre((x, -.29, .1), (x, .29, .1), .022, bois[1], parent=r)
+                for k in range(7): cercle(x, 0, 0, 0, corde, r) if False else boule(x, -.24 + k * .08, .118, .02, corde, 1.5, .8, .6, parent=r)
+            pont, proue, bx = .1, .3, -.3
+            if f < 0 or f == 3: mat_(-.08, .86, r, .08); voile(-.06, .36, .46, .42, e, r, .1); segments([(-.08, 0, .84), (-.42, .2, .1)], [.006] * 2, corde, r); segments([(-.08, 0, .84), (-.42, -.2, .1)], [.006] * 2, corde, r)
+            else: mat_(-.08, .86, r, .08); cylindre((-.08, -.22, .78), (-.08, .22, .78), .034, e, n=10, parent=r)
+            panier(.06, .15, .1, r, plein or f == 5); panier(-.2, -.17, .1, r, plein, .85)
+        else:
+            coque(1.12, .46, .2, mat("#7a5232", .85, .28, 10, .3, motif="planche"), r, .3, .6, .14)
+            for s in (-1, 1): segments([(x, s * .235 * (1 if abs(x) < .2 else .9), .13) for x in (-.36, -.1, .12, .3)], [.013] * 4, e, r)
+            for x in (-.3, .02): boite(x, 0, .19, .09, .4, .022, mat("#94683f", .85, .3, 10, .2), .004, 0, r)
+            pont, proue, bx = .16, .32, -.36
+            mat_(-.12, 1.05, r); segments([(-.12, 0, 1.0), (.54, 0, .34)], [.006] * 2, corde, r); segments([(-.12, 0, 1.0), (-.54, 0, .3)], [.006] * 2, corde, r); fanion(-.12, 1.1, r)
+            if f < 0 or f == 3: voile(-.1, .4, .54, .5, e, r, .12)
+            else: cylindre((-.1, -.28, .88), (-.1, .28, .88), .04, e, n=10, parent=r)
+            for k in range(6): boule(-.2 + k * .07, .245, .15 + .012 * math.sin(k * 2), .022, mat("#c9803a", .8), parent=r)
+            for k in range(9): segments([(-.22 + k * .05, .235, .2), (-.24 + k * .055, .25, .07)], [.006] * 2, mat(MAILLE, .9), r)
+            tour_de([(.05, 0), (.062, .05), (.05, .1)], mat("#7c5530", .85, .3, 12, .2), -.23, -.1, .16, 14, parent=r); panier(.16, .1, .16, r, plein or f == 5)
+        if plein: tas(.12, -.06, pont, .3, .24, 13, r)
+        if f == 5: tas(.12, -.06, pont, .2, .2, 6, r)
+        pecheur(bx, .02, pont, r, a, "barre"); cylindre((bx + .06, .12, pont + .26), (bx - .28, .16, .0), .012, cuir("#8a643c"), .026, 7, r)
+        if f < 0:
+            if not plein: boule(.24, -.08, pont + .03, .11, mat(MAILLE, .95, .5, 40, .9), 1.2, 1, .45, 3, .25, parent=r)
+        else:
+            pecheur(proue - .06, 0, pont, r, a, ("elan", "jet", "attente", "attente", "hale", "hale")[f]); mx, mz = proue + .1, pont + .24
+            if f == 0: boule(proue - .14, .05, pont + .24, .075, mat(MAILLE, .95, .5, 40, .9), .8, 1, 1.6, 3, .3, parent=r)
+            if f == 1: filet(proue + .5, .34, .3, .16, r, penche=.5); segments([(mx, 0, mz), (proue + .3, 0, .5), (proue + .5, 0, .48)], [.006] * 3, corde, r)
+            if f == 2: filet(proue + .56, .012, .36, .05, r, True); segments([(mx, 0, mz), (proue + .35, 0, .12), (proue + .56, 0, .06)], [.006] * 3, corde, r)
+            if f == 3:
+                for k in range(9): t = 2 * math.pi * k / 9; boule(proue + .56 + .3 * math.cos(t), .3 * math.sin(t), .01, .026, mat("#d9652b", .6), parent=r)
+                segments([(mx, 0, mz), (proue + .32, 0, .1), (proue + .5, 0, .0)], [.006] * 3, corde, r)
+            if f == 4: poche(proue + .36, .06, .13, r, 7); segments([(mx, 0, mz), (proue + .36, 0, .29)], [.008] * 2, corde, r)
+            if f == 5: poche(proue + .2, pont + .14, .12, r, 9)
+        return
+    if a == 5:
+        coque(1.24, .5, .26, mat("#2f4a55", .55, .2, 8, .1, .3), r, .3, .7, .15, mat("#8f6b45", .85, .28, 9, .2, motif="planche"))
+        coque(1.2, .5, .07, mat("#7d2f27", .7, .2, 8, .1), r, .3, .7, .0)
+        for s in (-1, 1): segments([(x, s * .238, .22) for x in (-.4, 0, .2)], [.016] * 3, e, r)
+        bl = mat("#e8dfcc", .65, .1, 9, .05); boite(-.22, 0, .22, .3, .3, .3, bl, .018, 0, r); boite(-.21, 0, .52, .37, .36, .03, e, .008, 0, r)
+        for y in (-.075, .075): boite(-.068, y, .37, .012, .1, .1, mat("#1b2a38", .1), 0, 0, r)
+        for s in (-1, 1): boite(-.22, s * .152, .37, .17, .012, .1, mat("#1b2a38", .1), 0, 0, r); cercle(-.43, s * .12, .3, .0, bl, r) if False else None
+        cylindre((-.44, 0, .22), (-.44, 0, .74), .055, mat("#22242a"), parent=r); cylindre((-.44, 0, .56), (-.44, 0, .64), .058, e, parent=r); cylindre((-.28, .1, .55), (-.28, .1, .8), .01, acier(), parent=r)
+        fer = acier("#59626a"); lampe = mat("#ffd88a", lueur=4); pont = .22; boule(-.05, 0, .56, .024, lampe, parent=r)
     else:
-        b = mat("#dfe4e8", .35, .05, 5, .04, .2); coque(1.1, .46, .22, b, r, .35, .8, .06, mat("#59636c", .6)); boite(-.1, 0, .18, .4, .28, .2, b, .05, 0, r); boite(.08, 0, .27, .08, .24, .08, mat("#1b3a4c", .1), .02, 0, r); boite(-.15, 0, .38, .3, .22, .02, e, .006, 0, r)
-        for s in (-1, 1): boite(0, s * .225, .1, .9, .012, .025, mat("#46d6ff", lueur=5), 0, 0, r)
-        cylindre((-.35, 0, .2), (-.35, 0, .65), .02, b, parent=r); boule(-.35, 0, .68, .04, mat("#46d6ff", lueur=6), parent=r)
+        b = mat("#dfe4e8", .35, .05, 5, .04, .2); coque(1.24, .5, .24, b, r, .3, .8, .08, mat("#59636c", .6)); boite(-.2, 0, .2, .42, .3, .2, b, .05, 0, r); boite(-.0, 0, .28, .06, .25, .09, mat("#1b3a4c", .1), .02, 0, r); boite(-.24, 0, .4, .3, .24, .02, e, .006, 0, r)
+        for x in (-.32, -.17): boite(x, 0, .42, .12, .2, .012, mat("#183a63", .15, .1, 20, .02, .4), .003, 0, r)
+        for s in (-1, 1): boite(-.05, s * .245, .12, .9, .012, .025, mat("#46d6ff", lueur=5), 0, 0, r)
+        cylindre((-.44, 0, .2), (-.44, 0, .72), .02, b, parent=r); boule(-.44, 0, .75, .045, mat("#46d6ff", lueur=6), parent=r)
+        fer = mat("#e07b2c", .4, .08, 10, .05, .2); pont = .2
+    # Le mât de charge, avec le chalut au bout
+    leve = {-1: .78, 0: .78, 1: .7, 2: .66, 3: .66, 4: .8, 5: .92}[f]; loin = {-1: .5, 0: .7, 1: .82, 2: .86, 3: .86, 4: .8, 5: .42}[f]
+    tour_de([(.06, 0), (.05, .05), (.035, .06)], fer, .14, 0, pont, 14, parent=r); cylindre((.14, 0, pont), (.14, 0, .72 if a == 5 else .5), .026, fer, .02, parent=r)
+    if a == 5: cylindre((.14, 0, .34), (loin, 0, leve), .02, fer, .013, parent=r); segments([(.14, 0, .71), (loin, 0, leve)], [.005] * 2, corde, r)
+    else: segments([(.14, 0, .5), (.14 + (loin - .14) * .45, 0, leve + .08), (loin, 0, leve)], [.028, .024, .016], fer, r); boule(.14, 0, .5, .038, b, parent=r); boule(.14 + (loin - .14) * .45, 0, leve + .08, .034, b, parent=r)
+    boule(loin, 0, leve, .024, acier(), parent=r)
+    cable = lambda z: segments([(loin, 0, leve), (loin, 0, z)], [.006] * 2, mat("#2a2a2a", .8), r)
+    if f < 0: cable(leve - .1); boule(.36, 0, pont + .04, .12, mat("#3f8f7c", .95, .5, 40, .9), 1.1, 1.2, .5, 3, .25, parent=r) if not plein else tas(.36, 0, pont, .26, .3, 16, r)
+    if f == 0: cable(.44); boule(loin, 0, .36, .07, mat(MAILLE, .95, .5, 40, .9), .8, .8, 1.5, 3, .3, parent=r)
+    if f == 1: cable(.34); filet(loin, .1, .22, .24, r)
+    if f in (2, 3):
+        cable(.02)
+        for k in range(12): t = 2 * math.pi * k / 12; R = .3 if f == 2 else .25; boule(loin + R * math.cos(t), R * math.sin(t), .01, .028, mat("#d9652b", .6), parent=r)
+        if f == 2: filet(loin, .008, .3, .04, r)
+    if f == 4: cable(.46); poche(loin, .2, .15, r, 12)
+    if f == 5: cable(.66); poche(loin, .4, .15, r, 12)
+    if a == 5:
+        pecheur(.02, -.13, pont, r, 5, {-1: "attente", 4: "hale", 5: "hale"}.get(f, "attente"), k=.58)
+        for y in (-.16, .16): panier(.24, y, pont, r, plein or f == 5, .75)
+    else:
+        for y in (-.15, .15): boite(.06, y, pont, .12, .1, .08, mat("#2c6e8f", .5), .01, 0, r)
 
 
 def navire(a, r, i):
@@ -196,8 +316,19 @@ def belier(a, r, i):
 
 
 if __name__ == "__main__":
-    P = {"peche": ((0, 3, 5, 8), (150, 130, 74, 92)), "navire": ((1, 3, 4, 5, 6, 8, 9), (230, 196, 114, 146)), "bombarde": ((3, 4, 6, 8), (240, 196, 118, 142)), "transport": ((1, 4, 6, 8), (230, 196, 114, 146)), "belier": ((1, 3, 5, 6, 9), (136, 112, 64, 78))}
+    P = {"peche": ((0, 3, 5, 8), (230, 190, 114, 128)), "navire": ((1, 3, 4, 5, 6, 8, 9), (230, 196, 114, 146)), "bombarde": ((3, 4, 6, 8), (240, 196, 118, 142)), "transport": ((1, 4, 6, 8), (230, 196, 114, 146)), "belier": ((1, 3, 5, 6, 9), (136, 112, 64, 78))}
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         ages, c = P[g]
         for a in ([int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else ages):
             planche(f"{g}_{a}", lambda r, i, a=a: globals()[g](a, r, i), *c, images=range(7) if g == "belier" else (5, 6))
+            if g == "peche":
+                planche(f"peche_{a}_filet", lambda r, i, a=a: peche(a, r, i, "filet"), *c, images=range(6)); planche(f"peche_{a}_plein", lambda r, i, a=a: peche(a, r, i, "plein"), *c, images=(5, 6))
+
+
+def icone():
+    """Icône de l'interface : une barque et sa prise."""
+    neuf(); r = vide(); r.scale = (.78,) * 3; r.rotation_euler = (0, 0, math.pi / 4 + .25)
+    globals()["poisson"] = __import__("poissons").poisson
+    coque(.62, .3, .15, mat("#8a5a34", .85, .28, 10, .3, motif="planche"), r, .3, .6, .1); mat_(-.03, .62, r); voile(-.02, .2, .34, .36, mat("#e9dfc8", .9, .1, 12, .1), r, .1)
+    o = vide(.05, .2, .2, r); o.scale = (1.0,) * 3; o.rotation_euler = (math.radians(-70), 0, 0); poisson(1, 1.6, o)
+    cadrer(48, 48, 24, 37); ecrire("i_peche", rendre()[0]); fiche("i_peche", [48, 48, 24, 37, 1, 1])

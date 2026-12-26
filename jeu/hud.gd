@@ -21,6 +21,7 @@ var _patience: Label
 var cadre := false  # le prochain glissement dessine un cadre de sélection
 var groupes := [[], [], []]
 var _pastilles: Array = []
+var _bateaux: Array = []  # compteur de bateaux de pêche, dans la pastille de nourriture
 var _pop: Label
 var _age: Button
 var _age_titre: Label
@@ -30,6 +31,8 @@ var _age_sig := ""
 var _bas := PanelContainer.new()
 var _attente := HBoxContainer.new()
 var _contenu := HBoxContainer.new()
+var _ameliorations := GridContainer.new()
+var _etudes: Array = []  # recherches affichées : bâtiment, nom, texte, barre
 var _flottant: PanelContainer  # priorités, évolution ou marché
 var _objectif: Label
 var mini: Minicarte
@@ -196,7 +199,14 @@ func _ready() -> void:
 	_bas.offset_bottom = -m.w
 	_bas.offset_top = -m.w
 	_contenu.add_theme_constant_override("separation", 8)
-	_bas.add_child(_contenu)
+	var etages := VBoxContainer.new()
+	etages.add_theme_constant_override("separation", 8)
+	for s in ["h_separation", "v_separation"]:
+		_ameliorations.add_theme_constant_override(s, 6)
+	_ameliorations.hide()
+	etages.add_child(_ameliorations)
+	etages.add_child(_contenu)
+	_bas.add_child(etages)
 	rafraichir()
 	if partie.sim.mission.get("id", 0) < 0:
 		didacticiel = Didacticiel.new()
@@ -275,6 +285,19 @@ func _pastille(i: int) -> Button:
 	var o := Style.etiquette("0", 15, Style.GRIS)
 	v.add_child(o)
 	_pastilles.append([q, o, b])
+	if i == 0:
+		# Les bateaux de pêche nourrissent aussi le peuple, mais se comptent à part
+		var w := VBoxContainer.new()
+		w.alignment = BoxContainer.ALIGNMENT_CENTER
+		w.add_theme_constant_override("separation", -7)
+		w.mouse_filter = MOUSE_FILTER_IGNORE
+		w.add_child(Style.icone("i_peche", 34))
+		var n := Style.etiquette("0", 15, Color("8fc7e8"))
+		n.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		w.add_child(n)
+		h.add_child(w)
+		w.hide()
+		_bateaux = [w, n, b]
 	return b
 
 func _changer_vitesse() -> void:
@@ -344,10 +367,14 @@ func _process(dt: float) -> void:
 		_pastilles[i][2].visible = s.ressource_ouverte(j, i)
 		_pastilles[i][0].text = str(s.joueurs[j]["stock"][i])
 		_pastilles[i][1].text = "%d ouvr." % m[i]
+	var peche := s.nombre(j, "peche")
+	_bateaux[0].visible = peche > 0
+	_bateaux[1].text = str(peche)
+	_bateaux[2].custom_minimum_size.x = 164 if peche > 0 else 124
 	var p := s.population(j)
 	var pm := s.population_max(j)
 	_pop.text = "%d/%d" % [p, pm]
-	_pop.add_theme_color_override("font_color", Style.ROUGE if p >= pm and pm < s.pop_max else Style.CREME)
+	_pop.add_theme_color_override("font_color", Style.ROUGE if p >= pm and s.nombre(j, "hutte") < s.limite(j, "hutte") else Style.CREME)
 	_maj_age()
 	_cadre.modulate = Style.OCRE if cadre else Color.WHITE
 	_cloche.modulate = Style.OCRE if s.unites[j].any(func(u): return u.abri > 0) else Color.WHITE
@@ -363,6 +390,7 @@ func _process(dt: float) -> void:
 			var attendre: bool = x.size() > 4 and x[4]
 			x[0].disabled = not x[2].call() or not (riche or attendre)
 			x[3].modulate.a = 0.45 if x[0].disabled else (1.0 if riche else 0.72)
+	_suivre_etudes()
 	var sig := _signer()
 	if sig != _signature and not _doigt_pose():
 		rafraichir()
@@ -377,7 +405,7 @@ func _process(dt: float) -> void:
 
 func _doigt_pose() -> bool:
 	## Redessiner un bouton pendant qu'on le touche ferait perdre le toucher.
-	for boite in [_contenu, _attente, _onglets]:
+	for boite in [_contenu, _ameliorations, _attente, _onglets]:
 		for b in boite.get_children():
 			if b is Button and b.is_pressed():
 				return true
@@ -436,7 +464,7 @@ func _signer() -> String:
 		if e.genre != Entite.UNITE:
 			if e.genre == Entite.BATIMENT and e.joueur == j:
 				r.append(s.abrites(e))
-			r.append([e.file.duplicate(), e.fini, e.file_t / 5, e.pv < e.pv_max, e.quantite / 1000])
+			r.append([e.file.duplicate(), e.fini, s.techs_de(j, e.type) if e.joueur == j else [], s.batiments[j].filter(func(b): return b.type == e.type).map(func(b): return b.etudes.duplicate()) if e.joueur == j else [], e.file_t / 5, e.pv < e.pv_max, e.quantite / 1000])
 		elif partie.monde.selection.size() == 1:
 			r.append([e.pv / 100, e.charge / 1000])
 	r.append(types)
@@ -496,7 +524,9 @@ func _suivre_objectif() -> void:
 func rafraichir() -> void:
 	if not is_inside_tree():
 		return
-	for boite in [_contenu, _onglets]:
+	_etudes.clear()
+	_ameliorations.hide()
+	for boite in [_contenu, _ameliorations, _onglets]:
 		for c in boite.get_children():
 			c.hide()
 			c.queue_free()
@@ -525,9 +555,6 @@ func rafraichir() -> void:
 		"ordres":
 			if not partie.choix_militaires().is_empty():
 				_panneau_consignes()
-		"ameliorer":
-			if not partie.batiments_choisis().is_empty() and s.ents[sel[0]].genre == Entite.BATIMENT and s.ents[sel[0]].joueur == partie.moi:
-				_panneau_ameliorer(s.ents[sel[0]])
 	_maj_attente()
 	_signature = _signer()
 	_caler_bas.call_deferred()
@@ -647,48 +674,80 @@ func _categories(noms: Array, choisie: int, choisir: Callable, ouvertes := []) -
 				b.add_theme_stylebox_override(e, Style.boite(Style.CHOISI, Style.OCRE, 2))
 		_onglets.add_child(b)
 
-func _panneau_ameliorer(e: Entite) -> void:
-	## Les recherches du bâtiment choisi, avec leur effet écrit en clair.
+func _liste_ameliorations(e: Entite, bats: Array) -> void:
+	## Les recherches du bâtiment choisi, directement au-dessus de ses autres actions.
 	var s := partie.sim
 	var j := partie.moi
-	var l := s.techs_de(j, e.type)
-	var v := _flotter("Améliorations : " + s.stats[j][e.type]["nom"])
-	var g := GridContainer.new()
-	g.columns = 2 if l.size() < 7 else 3
-	g.add_theme_constant_override("h_separation", 8)
-	g.add_theme_constant_override("v_separation", 8)
-	v.add_child(g)
-	for x in l:
+	var pareils: Array = s.batiments[j].filter(func(b): return b.type == e.type and b.fini)
+	for b in pareils:
+		for x in b.etudes:
+			var c := _carte_amelioration(x, func(): partie.ordre({"t": "annuler_etude", "tech": x, "batiment": b.id}))
+			c[0].add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+			c[1].add_child(Style.etiquette("Toucher pour annuler", 13, Style.GRIS))
+			var reste := Style.etiquette("", 15, Style.OCRE)
+			c[1].add_child(reste)
+			var barre := ColorRect.new()
+			barre.color = Style.OCRE
+			barre.mouse_filter = MOUSE_FILTER_IGNORE
+			barre.position = Vector2(8, 85)
+			barre.size = Vector2(0, 4)
+			c[0].add_child(barre)
+			_etudes.append([b, x, reste, barre])
+	# La recherche part dans le bâtiment choisi le moins occupé
+	var lieu := e
+	for i in bats:
+		if s.ents[i].etudes.size() < lieu.etudes.size():
+			lieu = s.ents[i]
+	for x in s.techs_de(j, e.type):
 		var d: Dictionary = Donnees.technologies[x]
-		var c := s.prix(j, "@" + x)
-		var b := Style.bouton("", func(): partie.ordre({"t": "rechercher", "tech": x, "batiment": e.id}), Vector2(400, 88))
-		var w := HBoxContainer.new()
-		w.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
-		w.add_theme_constant_override("separation", 10)
-		w.mouse_filter = MOUSE_FILTER_IGNORE
-		w.add_child(Style.icone(d["icone"], 50))
-		var t := VBoxContainer.new()
-		t.add_theme_constant_override("separation", -3)
-		t.alignment = BoxContainer.ALIGNMENT_CENTER
-		t.size_flags_horizontal = SIZE_EXPAND_FILL
-		t.mouse_filter = MOUSE_FILTER_IGNORE
-		t.add_child(Style.etiquette(d["nom"], 19, Style.CREME))
-		var q := Style.etiquette(d["texte"], 15, Style.GRIS)
-		q.clip_text = true
-		q.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		t.add_child(q)
-		var prix := _cout(c, 16)
-		prix.alignment = BoxContainer.ALIGNMENT_BEGIN
-		t.add_child(prix)
-		w.add_child(t)
-		b.add_child(w)
-		g.add_child(b)
-		_payants.append([b, c, func(): return e.file.size() < Simulation.FILE_MAX, w])
-	if l.is_empty():
-		var suite := Donnees.technologies.values().filter(func(d): return d["batiment"] == e.type and d["age"] > s.joueurs[j]["age"])
-		v.add_child(Style.etiquette("Rien de plus à cette époque." if suite.is_empty() else "La suite arrive avec : " + Donnees.ages[suite.map(func(d): return d["age"]).min()]["nom"], 20))
-	v.add_child(Style.bouton("Fermer", func(): _basculer("ameliorer"), Vector2(160, 54)))
-	_centrer_flottant.call_deferred()
+		var prix := s.prix(j, "@" + x)
+		var c := _carte_amelioration(x, func(): partie.ordre({"t": "rechercher", "tech": x, "batiment": lieu.id}))
+		var q := Style.etiquette(d["texte"], 13, Style.GRIS)
+		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		q.add_theme_constant_override("line_spacing", -4)
+		c[1].add_child(q)
+		var bas := _cout(prix, 14)
+		bas.alignment = BoxContainer.ALIGNMENT_BEGIN
+		bas.add_child(Style.etiquette("  " + _duree(s.duree(j, "@" + x)), 14, Style.OCRE))
+		c[1].add_child(bas)
+		_payants.append([c[0], prix, func(): return lieu.etudes.size() < Simulation.FILE_MAX, c[0].get_child(0)])
+	var nb := _ameliorations.get_children().filter(func(c): return c.visible).size()
+	_ameliorations.columns = 4 if nb <= 8 else 5
+	_ameliorations.visible = nb > 0
+	_suivre_etudes()
+
+static func _duree(t: int) -> String:
+	var s := ceili(t / 10.0)
+	return "%d s" % s if s < 60 else "%d min %02d" % [s / 60, s % 60]
+
+func _carte_amelioration(x: String, action: Callable) -> Array:
+	var d: Dictionary = Donnees.technologies[x]
+	var b := Style.bouton("", action, Vector2(284, 92))
+	var w := HBoxContainer.new()
+	w.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 6)
+	w.add_theme_constant_override("separation", 8)
+	w.mouse_filter = MOUSE_FILTER_IGNORE
+	w.add_child(Style.icone(d["icone"], 42))
+	var t := VBoxContainer.new()
+	t.add_theme_constant_override("separation", -4)
+	t.alignment = BoxContainer.ALIGNMENT_CENTER
+	t.size_flags_horizontal = SIZE_EXPAND_FILL
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	t.add_child(Style.etiquette(d["nom"], 17, Style.CREME))
+	w.add_child(t)
+	b.add_child(w)
+	_ameliorations.add_child(b)
+	return [b, t]
+
+func _suivre_etudes() -> void:
+	## Fait avancer les barres sans reconstruire le panneau.
+	for x in _etudes:
+		if is_instance_valid(x[2]):
+			var b: Entite = x[0]
+			var total := partie.sim.duree(partie.moi, "@" + x[1])
+			var en_cours: bool = not b.etudes.is_empty() and b.etudes[0] == x[1]
+			x[2].text = "Encore " + _duree(maxi(0, total - b.etude_t)) if en_cours else "À suivre (%s)" % _duree(total)
+			x[3].size.x = 268.0 * b.etude_t / total if en_cours else 0.0
 
 func _panneau_batir() -> void:
 	_retour()
@@ -701,7 +760,14 @@ func _panneau_batir() -> void:
 		_categories(A_BATIR.map(func(x): return x[0]), cat_batir, func(i): cat_batir = i, groupes.map(func(g): return not g.is_empty()))
 		tout = groupes[cat_batir]
 	for t in tout:
-		_tuile_payante(t, func(): partie.commencer_placement(t))
+		var lim := partie.sim.limite(partie.moi, t)
+		_tuile_payante(t, func(): partie.commencer_placement(t), func(): return partie.sim.nombre(partie.moi, t) < partie.sim.limite(partie.moi, t))
+		if lim < 999:  # combien il en reste à bâtir
+			var nb := partie.sim.nombre(partie.moi, t)
+			var q := Style.etiquette("%d/%d" % [nb, lim], 15, Style.ROUGE if nb >= lim else Style.GRIS)
+			_ombre(q)
+			_contenu.get_child(-1).add_child(q)
+			q.position = Vector2(8, 4)
 	if partie.sim.peut_reparer(partie.moi):
 		var abimes: int = partie.sim.batiments[partie.moi].filter(func(b): return b.fini and b.pv < b.pv_max).size()
 		if abimes > 0:
@@ -1002,6 +1068,13 @@ func _panneau_repartition() -> void:
 		h.add_child(p)
 		h.add_child(Style.bouton("+", _poids.bind(i, 1), Vector2(76, 58)))
 		v.add_child(h)
+	var bateaux := s.nombre(partie.moi, "peche")
+	if bateaux > 0:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		h.add_child(Style.icone("i_peche", 42))
+		h.add_child(Style.etiquette("%d bateau%s de pêche, en plus des villageois" % [bateaux, "x" if bateaux > 1 else ""], 18, Color("8fc7e8")))
+		v.add_child(h)
 	var bas := HBoxContainer.new()
 	bas.add_theme_constant_override("separation", 8)
 	bas.add_child(Style.bouton("Fermer", func(): _basculer("repartition"), Vector2(160, 54)))
@@ -1072,11 +1145,16 @@ func _panneau_selection(sel: Array) -> void:
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
 		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), s.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
-		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else fiche["nom"], 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
+		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else ("%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.genre == Entite.GISEMENT and e.espece != "" else fiche["nom"]), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
+			if e.espece != "":
+				var gatee: bool = s.tour - e.avance > Simulation.FRAICHEUR
+				v.add_child(Style.etiquette("La viande se gâte !" if gatee else "Viande fraîche", 16, Style.ROUGE if gatee else Style.VERT))
 		else:
 			v.add_child(_fiche(e))
+			if e.etat == Entite.RODE and e.joueur == partie.moi:
+				v.add_child(Style.etiquette("Bloqué par un rempart, cherche une issue", 15, Style.ROUGE))
 			if not e.fini:
 				v.add_child(Style.etiquette("En construction", 18, Style.GRIS))
 			elif not serre:
@@ -1123,13 +1201,8 @@ func _panneau_selection(sel: Array) -> void:
 		elif not e.file.is_empty():
 			var q: int = 100 * e.file_t / s.duree(partie.moi, e.file[0])
 			var bloque: bool = q >= 100
-			var rech: bool = e.file[0].begins_with("@")
-			_tuile("Plus de place" if bloque else "%d %%  (%d)" % [q, e.file.size()], Style.icone(Donnees.technologies[e.file[0].substr(1)]["icone"] if rech else "i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": e.id}), 132)
-		if Donnees.technologies.values().any(func(d): return d["batiment"] == e.type):
-			var nb := s.techs_de(partie.moi, e.type).size()
-			var ba := _tuile("Améliorer (%d)" % nb, Style.icone("i_evoluer", 54), func(): _basculer("ameliorer"), 126)
-			if nb > 0:
-				ba.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+			_tuile("Plus de place" if bloque else "%d %%  (%d)" % [q, e.file.size()], Style.icone("i_fermer", 44), func(): partie.ordre({"t": "annuler", "batiment": e.id}), 132)
+		_liste_ameliorations(e, bats)
 		if s.carac(e).has("pouvoir") and bats.size() < 2:
 			var missile: bool = s.carac(e)["pouvoir"] == "missile"
 			var prix: Dictionary = s.carac(e)["tir"]

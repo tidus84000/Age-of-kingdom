@@ -9,7 +9,7 @@
    "nourriture": 120,
    "bois": 60
   },
-  "temps": 300,
+  "temps": 750,
   "effets": {
    "villageois.charge": 5
   }
@@ -24,7 +24,7 @@
    "nourriture": 150,
    "metal": 50
   },
-  "temps": 350,
+  "temps": 1350,
   "effets": {
    "villageois.pv": 50,
    "villageois.attaque": 50
@@ -40,7 +40,7 @@
    "bois": 100,
    "or": 50
   },
-  "temps": 300,
+  "temps": 800,
   "effets": {
    "batiment.vision": 3
   }
@@ -55,7 +55,7 @@
    "bois": 200,
    "pierre": 100
   },
-  "temps": 350,
+  "temps": 900,
   "effets": {
    "hutte.population": 2
   }
@@ -70,7 +70,7 @@
    "nourriture": 100,
    "metal": 40
   },
-  "temps": 300,
+  "temps": 650,
   "effets": {
    "recolte.bois": 15
   }
@@ -85,7 +85,7 @@
    "nourriture": 120,
    "bois": 60
   },
-  "temps": 320,
+  "temps": 850,
   "effets": {
    "recolte.pierre": 12,
    "recolte.metal": 12
@@ -101,7 +101,7 @@
    "nourriture": 160,
    "bois": 100
   },
-  "temps": 340,
+  "temps": 750,
   "effets": {
    "recolte.or": 18
   }
@@ -115,7 +115,7 @@
   "cout": {
    "bois": 120
   },
-  "temps": 300,
+  "temps": 600,
   "effets": {
    "recolte.nourriture": 12
   }
@@ -130,7 +130,7 @@
    "bois": 150,
    "or": 80
   },
-  "temps": 380,
+  "temps": 650,
   "effets": {
    "recolte.nourriture": 12
   }
@@ -145,7 +145,7 @@
    "nourriture": 140,
    "metal": 60
   },
-  "temps": 350,
+  "temps": 600,
   "effets": {
    "infanterie.attaque": 10
   }
@@ -160,7 +160,7 @@
    "nourriture": 160,
    "metal": 80
   },
-  "temps": 380,
+  "temps": 700,
   "effets": {
    "infanterie.armure": 6
   }
@@ -175,7 +175,7 @@
    "bois": 140,
    "or": 50
   },
-  "temps": 380,
+  "temps": 750,
   "effets": {
    "tireurs.portee": 10,
    "tireurs.vision": 1
@@ -191,7 +191,7 @@
    "nourriture": 250,
    "or": 100
   },
-  "temps": 420,
+  "temps": 1050,
   "effets": {
    "militaire.temps": -15
   }
@@ -206,7 +206,7 @@
    "nourriture": 160,
    "metal": 80
   },
-  "temps": 380,
+  "temps": 750,
   "effets": {
    "montes.vitesse": 8,
    "montes.pv": 8
@@ -222,7 +222,7 @@
    "bois": 180,
    "metal": 100
   },
-  "temps": 420,
+  "temps": 900,
   "effets": {
    "engins.attaque": 20
   }
@@ -237,7 +237,7 @@
    "metal": 300,
    "energie": 80
   },
-  "temps": 480,
+  "temps": 1250,
   "effets": {
    "montes.armure": 7,
    "engins.armure": 7
@@ -253,7 +253,7 @@
    "nourriture": 150,
    "bois": 100
   },
-  "temps": 350,
+  "temps": 1150,
   "effets": {
    "or_marche": 1
   }
@@ -267,7 +267,7 @@
   "cout": {
    "or": 180
   },
-  "temps": 380,
+  "temps": 900,
   "effets": {
    "echange": 15
   }
@@ -282,7 +282,7 @@
    "bois": 120,
    "pierre": 100
   },
-  "temps": 350,
+  "temps": 1000,
   "effets": {
    "tour.attaque": 25,
    "tour.portee": 10
@@ -297,7 +297,7 @@
   "cout": {
    "pierre": 150
   },
-  "temps": 350,
+  "temps": 1350,
   "effets": {
    "mur.pv": 50,
    "porte.pv": 50
@@ -313,7 +313,7 @@
    "nourriture": 300,
    "or": 200
   },
-  "temps": 500,
+  "temps": 900,
   "effets": {
    "unique.pv": 15,
    "unique.attaque": 15
@@ -329,7 +329,7 @@
    "pierre": 250,
    "or": 80
   },
-  "temps": 450,
+  "temps": 900,
   "effets": {
    "chateau.pv": 25,
    "chateau.attaque": 25
@@ -344,7 +344,7 @@
   "cout": {
    "bois": 120
   },
-  "temps": 320,
+  "temps": 750,
   "effets": {
    "peche.charge": 12
   }
@@ -359,7 +359,7 @@
    "bois": 180,
    "metal": 60
   },
-  "temps": 400,
+  "temps": 1200,
   "effets": {
    "marine.pv": 20,
    "marine.armure": 5
@@ -375,7 +375,7 @@
    "metal": 200,
    "energie": 120
   },
-  "temps": 450,
+  "temps": 1050,
   "effets": {
    "aviation.vitesse": 12,
    "aviation.pv": 12
@@ -392,7 +392,7 @@
    "or": 120,
    "energie": 120
   },
-  "temps": 480,
+  "temps": 950,
   "effets": {
    "aviation.attaque": 18
   }
@@ -406,7 +406,7 @@
   "cout": {
    "or": 150
   },
-  "temps": 380,
+  "temps": 1250,
   "effets": {
    "conversion": 25
   }
@@ -421,7 +421,7 @@
    "nourriture": 150,
    "or": 100
   },
-  "temps": 380,
+  "temps": 1550,
   "effets": {
    "soin": 100,
    "soigneurs.pv": 30
@@ -436,7 +436,7 @@
   "cout": {
    "or": 300
   },
-  "temps": 500,
+  "temps": 1400,
   "effets": {
    "redemption": 1
   }
@@ -451,7 +451,7 @@
    "nourriture": 250,
    "metal": 150
   },
-  "temps": 450,
+  "temps": 750,
   "effets": {
    "militaire.attaque": 8
   }
@@ -466,7 +466,7 @@
    "nourriture": 250,
    "metal": 180
   },
-  "temps": 450,
+  "temps": 750,
   "effets": {
    "militaire.armure": 4
   }
@@ -481,7 +481,7 @@
    "nourriture": 300,
    "or": 150
   },
-  "temps": 480,
+  "temps": 750,
   "effets": {
    "militaire.pv": 8
   }
@@ -496,7 +496,7 @@
    "bois": 200,
    "or": 150
   },
-  "temps": 480,
+  "temps": 1250,
   "effets": {
    "tireurs.attaque": 12,
    "engins.attaque": 12,
@@ -513,7 +513,7 @@
    "bois": 250,
    "pierre": 150
   },
-  "temps": 450,
+  "temps": 1300,
   "effets": {
    "batiment.pv": 15,
    "construction": 30
@@ -529,7 +529,7 @@
    "nourriture": 200,
    "bois": 150
   },
-  "temps": 450,
+  "temps": 800,
   "effets": {
    "recolte.nourriture": 10,
    "recolte.bois": 10
@@ -545,7 +545,7 @@
    "bois": 200,
    "or": 120
   },
-  "temps": 480,
+  "temps": 1200,
   "effets": {
    "recolte.pierre": 12,
    "recolte.metal": 12,
@@ -562,7 +562,7 @@
    "nourriture": 300,
    "or": 180
   },
-  "temps": 500,
+  "temps": 800,
   "effets": {
    "unite.vitesse": 7
   }
@@ -577,7 +577,7 @@
    "metal": 200,
    "or": 150
   },
-  "temps": 500,
+  "temps": 950,
   "effets": {
    "recolte.energie": 25
   }
@@ -592,7 +592,7 @@
    "bois": 150,
    "or": 150
   },
-  "temps": 420,
+  "temps": 1100,
   "effets": {
    "recherche": -20
   }
@@ -607,7 +607,7 @@
    "or": 350,
    "energie": 250
   },
-  "temps": 600,
+  "temps": 1650,
   "effets": {
    "recolte": 12
   }
@@ -623,7 +623,7 @@
    "or": 400,
    "energie": 300
   },
-  "temps": 700,
+  "temps": 1350,
   "effets": {
    "militaire.pv": 10,
    "militaire.attaque": 10
@@ -639,7 +639,7 @@
    "metal": 300,
    "or": 200
   },
-  "temps": 500,
+  "temps": 1500,
   "effets": {
    "centrale": 80
   }
@@ -654,7 +654,7 @@
    "metal": 350,
    "energie": 250
   },
-  "temps": 600,
+  "temps": 1300,
   "effets": {
    "missile": 25
   }
@@ -669,7 +669,7 @@
    "metal": 250,
    "energie": 120
   },
-  "temps": 450,
+  "temps": 900,
   "effets": {
    "tour.portee": 15,
    "tour.vision": 2
@@ -685,7 +685,7 @@
    "or": 250,
    "energie": 200
   },
-  "temps": 450,
+  "temps": 1350,
   "effets": {
    "parefeu": 1
   }
@@ -700,7 +700,7 @@
    "metal": 250,
    "energie": 200
   },
-  "temps": 500,
+  "temps": 950,
   "effets": {
    "drone.attaque": 25,
    "drone.pv": 25
@@ -716,7 +716,7 @@
    "or": 300,
    "energie": 250
   },
-  "temps": 550,
+  "temps": 1350,
   "effets": {
    "militaire.temps": -20
   }
@@ -731,7 +731,7 @@
    "metal": 350,
    "or": 300
   },
-  "temps": 550,
+  "temps": 1350,
   "effets": {
    "batiment.cout": -15,
    "construction": 25
