@@ -1,7 +1,7 @@
 """Acte V, Vers les étoiles : la ville sous la pluie, Ama, la fusée à l'aube, le départ."""
 from habits import *
 import finition as F
-L_, H_ = 960, 408; IPS = {"A": 12, "B": 8, "C": 8, "D": 12}; DUREE = {"A": 6., "B": 5.5, "C": 5., "D": 8.}
+L_, H_ = 960, 408; IPS = {"A": 24, "B": 8, "C": 8, "D": 12}; DUREE = {"A": 6., "B": 5.5, "C": 5., "D": 8.}
 AMA = dict(sexe=0, age=.55, race=(.08, .17, .75), muscle=.6, taille=.6, visage=[("cheek/*-cheek-bones-incr", .5)], teint="#6b4330", iris="#2a180e", rides=.2)
 
 
@@ -96,7 +96,9 @@ class C_:
 class D_:
     """Le départ, puis les étoiles."""
     def __init__(s):
-        s.sc = scene(L_, H_, 10); ciel("#4a5478", .4); grille("terre", -300, 300, -80, 500, 4, 4, lambda x, y: -1.6, uni("#2c3024", .95, bosse=.05, ech=1.)); s.fu = copie(fusee(), 0, 0, .8); pas_de_tir(); s.fl = [flammes(x, y, 0, 7.5, 34, i) for i, (x, y) in enumerate(((0, 0), (.8, -1.2)))]; s.va = [(fumee(x, y, -2, l, h, "#e2d6cc", 1.0, i, .30, "#ffa050", 3.4), x, l, h, i) for i, (x, y, l, h) in enumerate(((-22, -12, 40, 20), (23, -11, 40, 22), (0, -10, 34, 15), (-34, -9, 44, 30), (36, -10, 46, 32)))]; s.l = point((0, -5, 0), "#ffb060", 0, 3.); s.l2 = point((0, -26, 10), "#ffa050", 0, 6.); soleil((-.9, .55, -.18), "#ffb27c", 2.6); s.ci = etoiles_ = F.etoiles(H_ * 2, L_, 7, 2600, 2.2)
+        s.sc = scene(L_, H_, 10); ciel("#4a5478", .4); grille("terre", -300, 300, -80, 500, 4, 4, lambda x, y: -1.6, uni("#2c3024", .95, bosse=.05, ech=1.)); s.fu = copie(fusee(), 0, 0, .8); pas_de_tir(); s.fl = [flammes(x, y, 0, 7.5, 34, i) for i, (x, y) in enumerate(((0, 0), (.8, -1.2)))]; s.va = [(fumee(x, y, -2, l, h, "#e2d6cc", 1.0, i, .30, "#ffa050", 3.4), x, l, h, i) for i, (x, y, l, h) in enumerate(((-22, -12, 40, 20), (23, -11, 40, 22), (0, -10, 34, 15), (-34, -9, 44, 30), (36, -10, 46, 32)))]; s.l = point((0, -5, 0), "#ffb060", 0, 3.); s.l2 = point((0, -26, 10), "#ffa050", 0, 6.); soleil((-.9, .55, -.18), "#ffb27c", 2.6)
+    CIEL = []
+    def vise(s, t): return 17 + min(s.haut(t) * .96, 900)
     def haut(s, t): u = max(0, t - 1.5); return 1.5 * u + 3.1 * u ** 2.25
     def pose(s, t):
         z = s.haut(t); a = adouci((t - .35) / .8); s.fu.location = (0, 0, .8 + z); s.fu.rotation_euler = (0, .006 * math.sin(t * 9) * a, .0)
@@ -105,10 +107,11 @@ class D_:
             for q, o in enumerate(f.plans): L = 34 * max(.02, a) * (.42 + .58 * min(1, z / 24)); o.scale = (6.0, L, 1); o.rotation_euler = (-math.pi / 2, 0, q * 1.571); o.location = (0, 0, 1.4 + z - L / 2)
         s.l.location.z = max(1.5, z - 6); s.l.data.energy = 1.8e5 * a; s.l2.data.energy = 1.6e5 * a * math.exp(-z / 60)
         for f, x, l, h, i in s.va: e = adouci((t - .4 - .12 * i) / 2.6); f(t * 1.7 + i, .10); o = f.objet; o.hide_render = e <= .01; o.scale = (l * (.25 + 1.0 * e), h * (.15 + 1.0 * e), 1); o.location.x = x * (.35 + .95 * e); o.location.z = -2 + h * (.15 + 1.0 * e) / 2
-        j = .10 * a * math.exp(-z / 90); s.vise = 17 + min(z * .96, 900); k = adouci(t / 8); viser((7 - 3 * k + j * math.sin(t * 57), -66 + 4 * k, 2.2 + j * math.sin(t * 71)), (0, 0, s.vise), 25)
+        j = .10 * a * math.exp(-z / 90); k = adouci(t / 8); viser((7 - 3 * k + j * math.sin(t * 57), -66 + 4 * k, 2.2 + j * math.sin(t * 71)), (0, 0, s.vise(t)), 25)
     def lumiere(s): return Vector((0, 0, s.haut(9) * 0 + s.fu.location.z - 2))
     def finir(s, x, z, t, i):
-        P = s.ecran(None); a = adouci((t - .35) / .8); inc = math.atan2(s.vise - 2, 66); n = adouci((inc - .40) / .55); c = fond(z, None, (.13, .19, .40), (.95, .52, .38), None) * (1 - n) + np.array((.006, .010, .030)) * n; v = int((1.5 - inc) * 0 + (inc - .3) * 300) % H_; e = s.ci[H_ - v:2 * H_ - v]; c = c + (e if e.ndim == 3 else e[..., None]) * n; x = F.poser_ciel(x, z, c); x = F.brume(x, np.minimum(z, 300), np.array((.55, .36, .28)) * (1 - n) * (.6 + .6 * a), .0030, t, 50, .6, 4); x = F.rayons(x, P, .40 * a * (1 - .5 * n)); x = F.neige(x, z, t, 220 if a > .5 and n < .5 else 0, (3., 1.8), (2.4, 1.1, .35), 1.9, 9, 6, 60., 1 / 50, .012) if a > .5 and n < .5 else x; return F.finir(x * 1.05, i, (.95, .98, 1.10), (1.06, 1., .92))
+        if not s.CIEL: s.CIEL.append(F.etoiles(H_ * 2, L_, 7, 2600, 2.2))
+        P = s.ecran(None); a = adouci((t - .35) / .8); inc = math.atan2(s.vise(t) - 2, 66); n = adouci((inc - .40) / .55); c = fond(z, None, (.13, .19, .40), (.95, .52, .38), None) * (1 - n) + np.array((.006, .010, .030)) * n; v = int((1.5 - inc) * 0 + (inc - .3) * 300) % H_; e = s.CIEL[0][H_ - v:2 * H_ - v]; c = c + (e if e.ndim == 3 else e[..., None]) * n; x = F.poser_ciel(x, z, c); x = F.brume(x, np.minimum(z, 300), np.array((.55, .36, .28)) * (1 - n) * (.6 + .6 * a), .0030, t, 50, .6, 4); x = F.rayons(x, P, .40 * a * (1 - .5 * n)); x = F.neige(x, z, t, 220 if a > .5 and n < .5 else 0, (3., 1.8), (2.4, 1.1, .35), 1.9, 9, 6, 60., 1 / 50, .012) if a > .5 and n < .5 else x; return F.finir(x * 1.05, i, (.95, .98, 1.10), (1.06, 1., .92))
 
 
 PLANS = {"A": A_, "B": B_, "C": C_, "D": D_}; ORDRE = "ABCD"; ACTE, TITRE = "ACTE V", "VERS LES ÉTOILES"
