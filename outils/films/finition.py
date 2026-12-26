@@ -22,7 +22,7 @@ def bruit(h, w, ech, graine, dx=0., dy=0.):
     """Bruit doux qui défile."""
     r = np.random.default_rng(graine); o = np.zeros((h, w), np.float32); X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
     for k in range(4):
-        g = r.random((64, 64), np.float32); e = ech / 2 ** k; o += cv2.remap(g, ((X + dx * (1 + .3 * k)) / e) % 63, ((Y + dy) / e * 1.8) % 63, cv2.INTER_CUBIC) / 2 ** k
+        g = np.pad(r.random((64, 64), np.float32), 3, mode="wrap"); e = ech / 2 ** k; o += cv2.remap(g, ((X + dx * (1 + .3 * k)) / e) % 64 + 3, ((Y + dy) / e * 1.8) % 64 + 3, cv2.INTER_CUBIC) / 2 ** k
     return o / 1.875
 
 
@@ -39,11 +39,11 @@ def neige(x, z, t, nb=1500, vent=(5., -1.6), lumiere=(.5, .6, .8), focale=1.25, 
     for i in np.argsort(-d):
         a, b, e, f = x0[i], y0[i], x1[i], y1[i]
         if not (0 <= a < w and 0 <= b < h) or abs(e - a) > w / 3 or abs(f - b) > h / 3 or z[int(b), int(a)] < d[i]: continue
-        ray = max(.45, taille / d[i] * focale * w / 2 * .5); flou = min(9., max(0, 2.2 / d[i] - .6) * 2.0); R = ray + flou; al = min(1., (ray / R) ** 1.5 * 1.5) * (.42 if ray <= .45 else .7) * .8; c = np.array(lumiere)
+        ray = max(.45, taille / d[i] * focale * w / 2 * .5); flou = min(6., max(0, 2.2 / d[i] - .5) * 1.5); R = ray + flou; al = min(1., (ray / R) ** 1.5 * 1.5) * (.42 if ray <= .45 else .7) * .8; c = np.array(lumiere)
         for fx, fy, fc, fr in feux: c = c + np.array(fc) * math.exp(-((a - fx) ** 2 + (b - fy) ** 2) / fr ** 2)
         m = int(R + abs(e - a) / 2 + abs(f - b) / 2 + 3); cx, cy = (a + e) / 2, (b + f) / 2; X0, Y0 = max(0, int(cx - m)), max(0, int(cy - m)); X1, Y1 = min(w, int(cx + m) + 1), min(h, int(cy + m) + 1)
         if X1 <= X0 or Y1 <= Y0: continue
-        gx, gy = np.meshgrid(np.arange(X0, X1) - a, np.arange(Y0, Y1) - b); vx, vy = e - a, f - b; L = vx * vx + vy * vy + 1e-6; u = np.clip((gx * vx + gy * vy) / L, 0, 1); D = np.hypot(gx - u * vx, gy - u * vy); k = (np.clip((R - D) / max(1., flou * .8) + .5, 0, 1) * al / (1 + math.sqrt(L) / (2 * R) * .55))[..., None]; couche[Y0:Y1, X0:X1] = couche[Y0:Y1, X0:X1] * (1 - k) + 0; x[Y0:Y1, X0:X1] = x[Y0:Y1, X0:X1] * (1 - k) + c * k
+        gx, gy = np.meshgrid(np.arange(X0, X1) - a, np.arange(Y0, Y1) - b); vx, vy = e - a, f - b; L = vx * vx + vy * vy + 1e-6; u = np.clip((gx * vx + gy * vy) / L, 0, 1); D = np.hypot(gx - u * vx, gy - u * vy); k = (np.clip((R - D) / max(1., R * .9) + (.5 if R < 1.2 else 0.), 0, 1) ** 1.3 * al * 1.15 / (1 + math.sqrt(L) / (2 * R) * .55))[..., None]; couche[Y0:Y1, X0:X1] = couche[Y0:Y1, X0:X1] * (1 - k) + 0; x[Y0:Y1, X0:X1] = x[Y0:Y1, X0:X1] * (1 - k) + c * k
     return x
 
 

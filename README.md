@@ -167,6 +167,8 @@ Exceptions et crédits :
 
 - Modèles, textures, musiques et bruitages : créés pour ce projet par les scripts de `outils/`, sans élément repris d'un autre jeu.
 - Répliques : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
+- Scènes de campagne : les mêmes voix, et la voix Piper « SIWIS » (corpus SIWIS, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr)), transformées.
+- Films (`outils/films/`) : corps MakeHuman (CC0) générés avec MPFB, mouvements de la base CMU Motion Capture (mocap.cs.cmu.edu).
 - Polices Cinzel et Nunito : licence SIL Open Font (voir `assets/polices/`).
 - Moteur : [Godot](https://godotengine.org), licence MIT.
 

@@ -5,7 +5,7 @@ import cv2, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import finition as F, generer_sons as G
 from premier_feu import *
-R = G.R; SON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sons"); POLICE = os.path.join(SON, "..", "polices"); POLICE = next(os.path.join(POLICE, f) for f in sorted(os.listdir(POLICE)) if f.endswith(".ttf"))
+R = G.R; SON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sons"); POLICE = "/tmp/Cinzel.ttf"  # assets/polices/Cinzel.woff2, converti par fonttools
 SORTIE_V = "/tmp/film/premier_feu.mp4"; FPS = 24; ORDRE = "ABCD"
 
 

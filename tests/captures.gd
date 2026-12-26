@@ -145,6 +145,7 @@ func scenes() -> void:
 	## Toutes les scènes d'ouverture et de fin, une image par plan, sans erreur ni acteur manquant.
 	var l: Array = Donnees.campagne["missions"]
 	var choix := OS.get_environment("SCENES").split(",", false)
+	var garde := Campagne.etoiles.duplicate()
 	for i in l.size():
 		if not choix.is_empty() and not l[i]["cle"] in choix:
 			continue
@@ -161,6 +162,8 @@ func scenes() -> void:
 			await jouer_scene(c[0], "f%02d" % i)
 			await attendre(0.3)
 			verifier("%s : puis le bilan" % l[i]["cle"], e.hud._modale != null and e.monde.visible)
+	Campagne.etoiles = garde  # ces victoires ne comptent pas
+	Campagne.enregistrer()
 
 func jouer_scene(c: Cinematique, nom: String) -> void:
 	for k in c.plans.size():
@@ -690,7 +693,11 @@ func _derouler() -> void:
 		await image("38_marine_%d" % a)
 	e.quitter.emit()
 	await faune()
+	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
+	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
+	Campagne.enregistrer()
+	p.menu()
 	# Campagne
 	await bouton("Campagne")
 	await image("30_campagne")
@@ -975,7 +982,7 @@ func nouveautes() -> void:
 	e.quitter.emit()
 	# Système solaire
 	p.menu()
-	var cartes := p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
+	var cartes: Array = p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
 	verifier("système solaire et galaxie fermés avant la fin de la campagne", not Conquete.ouverte and cartes.size() == 2 and cartes.all(func(b): return b.disabled))
 	await image("70_verrou")
 	for i in Campagne.etoiles.size():

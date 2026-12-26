@@ -1,4 +1,5 @@
 """Position à l'écran de la source de lumière, image par image (sans rendu)."""
+import json
 from premier_feu import *
 for p in sys.argv[1]:
     s = {"A": A_, "B": B_, "C": C_, "D": D_}[p](); e = ecran_de(s.sc); d = {}
