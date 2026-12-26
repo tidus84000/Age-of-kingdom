@@ -141,43 +141,21 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 		await attendre(0.15)
 	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
 
-func scenes() -> void:
-	## Toutes les scènes d'ouverture et de fin, une image par plan, sans erreur ni acteur manquant.
-	var l: Array = Donnees.campagne["missions"]
-	var choix := OS.get_environment("SCENES").split(",", false)
-	var garde := Campagne.etoiles.duplicate()
-	for i in l.size():
-		if not choix.is_empty() and not l[i]["cle"] in choix:
-			continue
+func films() -> void:
+	## Un film par acte, avant sa première mission seulement ; rien à la victoire.
+	for i in Donnees.campagne["missions"].size():
 		p.mission(i)
-		await jouer_scene(p.ecran, "c%02d" % i)
-		await attendre(0.2)
-		verifier("%s : la mission suit la scène" % l[i]["cle"], p.ecran is Partie and p.ecran.sim.mission["id"] == i)
-		var e: Partie = p.ecran
-		e.sim.gagnant = 0
-		await attendre(2.0)
-		var c := e.get_children().filter(func(x): return x is Cinematique)
-		verifier("%s : une scène suit la victoire" % l[i]["cle"], c.size() == 1)
-		if c.size() == 1:
-			await jouer_scene(c[0], "f%02d" % i)
-			await attendre(0.3)
-			verifier("%s : puis le bilan" % l[i]["cle"], e.hud._modale != null and e.monde.visible)
-	Campagne.etoiles = garde  # ces victoires ne comptent pas
-	Campagne.enregistrer()
-
-func jouer_scene(c: Cinematique, nom: String) -> void:
-	for k in c.plans.size():
-		var attendus := 0
-		for x in c.plans[k].get("acteurs", []):
-			attendus += int(x["n"])
-		var voix: bool = c.plans[k]["texte"] == "" or ResourceLoader.exists("res://assets/sons/voix/scene_%s_%d.ogg" % [c._cle, k])
-		verifier("%s, plan %d : %d acteurs, voix" % [c._cle, k + 1, attendus], c._plan == k and c._acteurs.size() == attendus and voix)
-		if DisplayServer.get_name() != "headless":
-			await attendre(2.4 if k == 0 and not c.epilogue else (6.0 if c._cle == "etoiles_fin" and k == 0 else 3.3))
-			await image("%s_%d" % [nom, k])
-		if k < c.plans.size() - 1:
-			c._suivant()
-	c._suivant()
+		if i % 4 == 0:
+			verifier("acte %d : le film s'ouvre" % (i / 4 + 1), p.ecran is Film and Film.existe(i / 4))
+			var f: Film = p.ecran
+			await attendre(0.6)
+			verifier("acte %d : il se joue" % (i / 4 + 1), f._video.is_playing() and not f._repliques.is_empty())
+			if DisplayServer.get_name() != "headless":
+				await attendre(8.7)
+				await image("c%d" % i)
+			await bouton("Passer")
+			await attendre(0.2)
+		verifier("mission %d lancée" % (i + 1), p.ecran is Partie and p.ecran.sim.mission["id"] == i)
 
 func peche() -> void:
 	## Les bateaux au travail, leur compteur, le banc de poissons, et la limite de maisons.
@@ -349,7 +327,7 @@ func lecons() -> void:
 	await ages_tardifs()
 	await carcasses()
 	await peche()
-	await scenes()
+	await films()
 	if OS.has_environment("LECONS"):
 		get_tree().quit(1 if erreurs > 0 else 0)
 		return
@@ -702,9 +680,9 @@ func _derouler() -> void:
 	await bouton("Campagne")
 	await image("30_campagne")
 	await bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"])
-	await bouton("Voir la scène d'ouverture")
-	await attendre(1.0)
-	verifier("scène d'ouverture jouée", p.ecran is Cinematique)
+	await bouton("Voir le film de l'acte 1")
+	await attendre(0.5)
+	verifier("film de l'acte revu", p.ecran is Film)
 	await bouton("Passer")
 	await attendre(0.3)
 	verifier("retour à la campagne", p.ecran is Menu)
@@ -720,8 +698,6 @@ func _derouler() -> void:
 	e.sim.mission["bonus"] = true
 	e.sim.gagnant = 0
 	await attendre(2.2)
-	await bouton("Passer")  # la scène de fin
-	await attendre(0.4)
 	await image("32_victoire")
 	verifier("trois étoiles gardées", Campagne.etoiles[0] == 3)
 	# Une progression d'avant la 0.9 retrouve ses missions à leur nouvelle place
@@ -739,8 +715,6 @@ func _derouler() -> void:
 	await image("33_suite")
 	verifier("mission 2 ouverte, 3 verrouillée", Campagne.ouverte(1) and not Campagne.ouverte(2))
 	await bouton("Commencer")
-	await bouton("Passer")
-	await attendre(0.3)
 	e = p.ecran
 	verifier("mission 2 lancée", e is Partie and e.sim.mission["id"] == 1)
 	e.ordre({"t": "abandonner"})

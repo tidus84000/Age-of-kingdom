@@ -78,7 +78,7 @@ Le jeu utilise [Godot 4.5](https://godotengine.org) et GDScript. Ouvre le dossie
 | `data/` | Civilisations, unités, bâtiments, âges, améliorations, mondes, missions de la campagne. **Pas besoin de coder** pour les modifier. |
 | `sim/` | Règles du jeu et bots, sans aucun affichage |
 | `jeu/` | Affichage, gestes tactiles, interface |
-| `data/cinematiques.json` | Scènes d'ouverture des missions : plans, acteurs, caméra, répliques |
+| `assets/films/`, `data/films.json` | Un film par acte de la campagne, et ses sous-titres. Fabriqués par `outils/films/` |
 | `outils/` | Scripts Python : modèles 3D rendus avec Blender (`outils/rendu/`), bruitages, musiques et répliques |
 | `tests/` | Vérifications et mesures d'équilibrage |
 
@@ -167,7 +167,7 @@ Exceptions et crédits :
 
 - Modèles, textures, musiques et bruitages : créés pour ce projet par les scripts de `outils/`, sans élément repris d'un autre jeu.
 - Répliques : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
-- Scènes de campagne : les mêmes voix, et la voix Piper « SIWIS » (corpus SIWIS, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/deed.fr)), transformées.
+- Films : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
 - Films (`outils/films/`) : corps MakeHuman (CC0) générés avec MPFB, mouvements de la base CMU Motion Capture (mocap.cs.cmu.edu).
 - Polices Cinzel et Nunito : licence SIL Open Font (voir `assets/polices/`).
 - Moteur : [Godot](https://godotengine.org), licence MIT.

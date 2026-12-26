@@ -1,72 +1,92 @@
 #!/usr/bin/env python3
-"""Montage du film : images intermédiaires, finition à 24 i/s, son, vidéo. python3 monter.py /chemin/voix"""
-import json, math, os, subprocess, sys
+"""Montage d'un acte : images intermédiaires, finition à 24 i/s, voix, sons, musique.
+python3 monter.py acte1  → $FILM/acte1.mp4 (aperçu), $FILM/acte1.ogv (jeu) et $FILM/acte1.json (sous-titres)"""
+import importlib, json, math, os, subprocess, sys, wave
 import cv2, numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import finition as F, generer_sons as G
-from premier_feu import *
-R = G.R; SON = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "sons"); POLICE = "/tmp/Cinzel.ttf"  # assets/polices/Cinzel.woff2, converti par fonttools
-SORTIE_V = "/tmp/film/premier_feu.mp4"; FPS = 24; ORDRE = "ABCD"
+import voix as V
+SORTIE = os.environ.get("FILM", "/tmp/films"); FPS = 24; ICI = os.path.dirname(os.path.abspath(__file__)); SON = os.path.join(ICI, "..", "..", "assets", "sons"); POLICE = "/tmp/Cinzel.ttf"; R = 44100
+adouci = lambda x: (lambda t: t * t * (3 - 2 * t))(max(0., min(1., x)))
+
+
+def police():
+    if not os.path.exists(POLICE):
+        from fontTools.ttLib import TTFont
+        f = TTFont(os.path.join(ICI, "..", "..", "assets", "polices", "Cinzel.woff2")); f.flavor = None; f.save(POLICE)
 
 
 def entre(a, b, k, dis=cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)):
     """Image intermédiaire par flot optique, dans les deux sens."""
     if k < 1e-3: return a
     g = [(np.clip(F.film(x[..., :3] * 1.4).mean(-1), 0, 1) * 255).astype(np.uint8) for x in (a, b)]; h, w = g[0].shape; X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32)); ab, ba = dis.calc(g[0], g[1], None), dis.calc(g[1], g[0], None)
-    w_ = lambda im, f, q: cv2.remap(im, X - f[..., 0] * q, Y - f[..., 1] * q, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); A, B = w_(a, ab, k), w_(b, ba, 1 - k); return A * (1 - k) + B * k
+    w_ = lambda im, f, q: cv2.remap(im, X - f[..., 0] * q, Y - f[..., 1] * q, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); return w_(a, ab, k) * (1 - k) + w_(b, ba, 1 - k) * k
 
 
-class Vue:
-    """Projette un point du monde sans rouvrir le décor : on garde les coordonnées écran par image."""
-
-
-def plan(p, ecrire, n0):
-    ips = IPS[p]; n = int(DUREE[p] * FPS); lus = {}; S = {"A": A_, "B": B_, "C": C_, "D": D_}[p]; o = object.__new__(S); pts = json.load(open(f"/tmp/film/{p}_points.json")) if os.path.exists(f"/tmp/film/{p}_points.json") else {}
+def plan(M, nom, p, ecrire, n0):
+    d = f"{SORTIE}/{nom}"; ips = M.IPS[p]; n = int(M.DUREE[p] * FPS); lus = {}; o = object.__new__(M.PLANS[p]); der = max(int(f[2:6]) for f in os.listdir(d) if f.startswith(p + "_") and f.endswith(".npy"))
     def charge(i):
         if i not in lus:
             for q in [q for q in lus if q < i - 1]: del lus[q]
-            lus[i] = np.load(f"/tmp/film/{p}_{i:04d}.npy").astype(np.float32)
+            j = f"{d}/{p}_{i:04d}.json"; lus[i] = (np.load(f"{d}/{p}_{i:04d}.npy").astype(np.float32), json.load(open(j)) if os.path.exists(j) else (-999., -999.))
         return lus[i]
-    der = max(int(f[2:6]) for f in os.listdir("/tmp/film") if f.startswith(p + "_0") and f.endswith(".npy"))
-    class L:  # stand-in : .location sert de clé
-        location = None
-    o.torche = L(); o.l = L()
     for i in range(n):
-        t = i / FPS; q = min(t * ips, der); a = int(q); x = entre(charge(a), charge(min(a + 1, der)), q - a) if a < der else charge(a)
-        def ec(_): P = pts.get(str(a)); P2 = pts.get(str(min(a + 1, der)), P); return tuple(P[j] + (P2[j] - P[j]) * (q - a) for j in (0, 1)) if P else (-999., -999.)
-        o.ecran = ec; y = o.finir(x[..., :3].copy(), x[..., 3].copy(), t, n0 + i)
-        if p != "A": y = y * adouci(t / .35)
-        fin = DUREE[p] - t; y = y * adouci(fin / (.35 if p != "D" else 1.1))
-        if p == "D": k = adouci((t - 3.9) / .9) * adouci((fin - .1) / 1.0); y = F.titre(y, "LE PREMIER FEU", "ÂGE DE PIERRE", k, POLICE) if k > 0 else y
-        ecrire(y)
-        if i % 24 == 0: print(p, i, n, flush=True)
+        t = i / FPS; q = min(t * ips, der); a = int(q); b = min(a + 1, der); k = q - a; (xa, pa), (xb, pb) = charge(a), charge(b); x = entre(xa, xb, k) if b > a else xa; P = tuple(u + (v - u) * k for u, v in zip(pa, pb)); o.ecran = lambda _: P
+        y = o.finir(x[..., :3].copy(), x[..., 3].copy(), t, n0 + i); fin = M.DUREE[p] - t; prem, dern = p == M.ORDRE[0], p == M.ORDRE[-1]; y = y * adouci(t / (1.2 if prem else .35)) * adouci(fin / (1.1 if dern else .35))
+        if dern: k = adouci((t - M.DUREE[p] + 3.1) / .9) * adouci((fin - .1) / 1.); y = F.titre(y, M.TITRE, M.ACTE, k, POLICE) if k > 0 else y
+        ecrire(np.clip(y, 0, 1))
+        if i % 48 == 0: print(p, i, n, flush=True)
     return n
 
 
-def son(voix):
-    tot = sum(DUREE[p] for p in ORDRE); N_ = int(tot * R); mix = np.zeros(N_); deb = {}; q = 0
-    for p in ORDRE: deb[p] = q; q += DUREE[p]
-    def poser(s, t, v): i = int(t * R); s = s[:max(0, N_ - i)]; mix[i:i + len(s)] += s * v
-    def lire_(f): w = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f, "-ar", str(R), "-ac", "1", "-f", "f32le", "-"], capture_output=True).stdout; return np.frombuffer(w, np.float32).astype(float)
-    rg = np.random.default_rng(3); T = np.arange(N_) / R; env = lambda pts: np.interp(T, *zip(*pts))
-    v = G.filtre(rg.standard_normal(N_), 160, 900); g = G.filtre(rg.standard_normal(N_), 700, 1500); raf = .6 + .4 * np.sin(T * 1.3) * np.sin(T * .47 + 1); f = env([(0, 0), (1, 1), (deb["B"], 1), (deb["B"] + .4, .5), (deb["C"], .45), (deb["C"] + 3, .18), (deb["D"], .2), (tot - 1, .22), (tot, 0)]); mix += (v / abs(v).max() * .5 + g / abs(g).max() * .32 * raf ** 2) * raf * f * .55
-    for i in range(11): c = G.filtre(rg.standard_normal(int(R * .22)), 900, 5000) * np.exp(-np.arange(int(R * .22)) / R * 17); poser(c / abs(c).max(), .35 + i * .47 + rg.uniform(-.05, .05), .16)
-    fe = env([(0, 0), (deb["B"], 0), (deb["B"] + .3, .12), (deb["C"], .15), (deb["C"] + 1.5, .2), (deb["C"] + 3.4, 1), (deb["D"], .9), (deb["D"] + .3, 0), (tot, 0)]); r = G.filtre(rg.standard_normal(N_), 60, 420); mix += r / abs(r).max() * fe * .30
-    for _ in range(330):
-        t = rg.uniform(0, tot - .1); k = np.interp(t, T[::2000], fe[::2000])
-        if rg.random() < k: c = G.filtre(rg.standard_normal(int(R * .03)), 1200, 7000) * np.exp(-np.arange(int(R * .03)) / R * rg.uniform(120, 500)); poser(c / abs(c).max(), t, rg.uniform(.05, .3))
-    s = G.filtre(rg.standard_normal(int(R * 1.5)), 500, 2600); s *= np.sin(np.linspace(0, math.pi, len(s))) ** 1.4; poser(s / abs(s).max(), deb["B"] + 1.1, .22)
-    for t, a, fr in ((deb["D"] + .9, .8, 1.), (deb["D"] + 3.6, .55, .86)): c = lire_(os.path.join(SON, "combat", "cri_mammouth_%d.ogg" % (0 if fr == 1 else 1))); c = np.interp(np.arange(0, len(c), fr * .8), np.arange(len(c)), c); poser(G.salle(c, 2.6, .55, 1800), t, a * .5)
-    for i in range(12): x = np.arange(int(R * .5)) / R; c = np.sin(2 * np.pi * np.cumsum(48 * (1 + .5 * np.exp(-x * 30))) / R) * np.exp(-x * 11); poser(c, deb["D"] + .3 + i * .52, .34)
-    for f_, t in voix: poser(lire_(f_), deb[t[0]] + t[1], 1.05)
-    m = lire_(os.path.join(SON, "musique", "age_0.ogg"))[:N_]; m = np.pad(m, (0, N_ - len(m))); mix += m * env([(0, .0), (deb["B"], .18), (deb["C"] + 1.5, .22), (deb["C"] + 3.5, .55), (deb["D"], .55), (tot - 1.2, .6), (tot, 0)])
-    mix = np.tanh(mix / max(1, abs(mix).max()) * 1.35) * .85; import wave
-    with wave.open("/tmp/film/son.wav", "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((mix * 32767).astype("<i2").tobytes())
+class Bande:
+    """La bande son : bruitages, musique et voix sur une même ligne de temps."""
+    def __init__(s, M):
+        s.debut = {}; s.total = 0.
+        for p in M.ORDRE: s.debut[p] = s.total; s.total += M.DUREE[p]
+        s.n = int(s.total * R); s.x = np.zeros(s.n); s.v = np.zeros(s.n); s.rg = np.random.default_rng(3); s.T = np.arange(s.n) / R; G.R = R
+    env = lambda s, pts: np.interp(s.T, *zip(*pts))
+    def bruit(s, a, b, n=None): y = G.filtre(s.rg.standard_normal(n or s.n), a, b); return y / abs(y).max()
+    def poser(s, y, t, v, ou=None):
+        i = int(t * R); y = y[:max(0, s.n - i)]; c = s.x if ou is None else ou; c[i:i + len(y)] += y * v
+    def lire(s, f): w = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", f, "-ar", str(R), "-ac", "1", "-f", "f32le", "-"], capture_output=True).stdout; return np.frombuffer(w, np.float32).astype(float)
+    def vent(s, pts, v=.55): raf = .6 + .4 * np.sin(s.T * 1.3) * np.sin(s.T * .47 + 1); s.x += (s.bruit(160, 900) * .5 + s.bruit(700, 1500) * .32 * raf ** 2) * raf * s.env(pts) * v
+    def mer(s, pts, v=.6): s.x += (s.bruit(90, 700) * .6 + s.bruit(900, 4500) * .25) * (.55 + .45 * np.sin(s.T * 1.05)) * s.env(pts) * v
+    def grondement(s, pts, v=.6, a=35, b=170): s.x += s.bruit(a, b) * s.env(pts) * v
+    def pluie(s, pts, v=.3): s.x += s.bruit(1800, 9000) * s.env(pts) * v
+    def feu(s, pts, v=1.):
+        e = s.env(pts) * v; s.x += s.bruit(60, 420) * e * .3
+        for _ in range(int(s.total * 15)):
+            t = s.rg.uniform(0, s.total - .1)
+            if s.rg.random() < e[int(t * R)]: n = int(R * .03); c = s.bruit(1200, 7000, n) * np.exp(-np.arange(n) / R * s.rg.uniform(120, 500)); s.poser(c, t, s.rg.uniform(.05, .3))
+    def pas(s, t, v): n = int(R * .22); s.poser(s.bruit(900, 5000, n) * np.exp(-np.arange(n) / R * 17), t + s.rg.uniform(-.05, .05), v)
+    def souffle(s, t, v, d=1.5): n = int(R * d); s.poser(s.bruit(500, 2600, n) * np.sin(np.linspace(0, math.pi, n)) ** 1.4, t, v)
+    def sourd(s, t, v, f=48, k=11.): x = np.arange(int(R * .9)) / R; s.poser(np.sin(2 * np.pi * np.cumsum(f * (1 + .5 * np.exp(-x * 30))) / R) * np.exp(-x * k), t, v)
+    def explosion(s, t, v): n = int(R * 2.6); x = np.arange(n) / R; s.poser((s.bruit(30, 260, n) * np.exp(-x * 1.9) + s.bruit(300, 2500, n) * .35 * np.exp(-x * 6)), t, v); s.sourd(t, v * .9, 38, 4.)
+    def bip(s, t, v, f=880, d=.12): x = np.arange(int(R * d)) / R; s.poser(np.sin(2 * np.pi * f * x) * np.minimum(1, x * 200) * np.exp(-x * 14), t, v)
+    def moteur(s, pts, f=62, v=.5): e = s.env(pts); w = np.cumsum(f * (1 + .015 * np.sin(s.T * 5.1))) / R; s.x += sum(np.sin(2 * np.pi * w * k + k) / k for k in range(1, 9)) * (.7 + .3 * np.sin(2 * np.pi * s.T * 11)) * e * v * .4
+    def fichier(s, f, t, v, etire=1., loin=False): c = s.lire(os.path.join(SON, f)); c = np.interp(np.arange(0, len(c), 1 / etire), np.arange(len(c)), c); s.poser(G.salle(c, 2.6, .55, 1800) if loin else c, t, v)
+    def musique(s, f, pts): m = s.lire(os.path.join(SON, "musique", f)); m = np.tile(m, s.n // len(m) + 1)[:s.n]; s.x += m * s.env(pts)
+    def voix(s, M):
+        l = []
+        for p, t, mor, sid, vit, qui, texte in M.VOIX: y, r = V.meilleure(mor, sid, vit); y = np.interp(np.arange(0, len(y), r / R), np.arange(len(y)), y) if r != R else y; s.poser(y, s.debut[p] + t, .95, s.v); l.append({"de": round(s.debut[p] + t, 2), "a": round(s.debut[p] + t + len(y) / R + .5, 2), "qui": qui, "texte": texte})
+        return l
+    def finir(s):
+        # Le décor sonore s'efface un peu sous les répliques ; la voix, elle, n'est pas transformée
+        e = G.filtre(abs(s.v), None, 4.); e = np.clip(e / (e.max() + 1e-9) * 1.6, 0, 1); x = s.x / max(1e-9, np.quantile(abs(s.x), .9995)) * .62 * (1 - .45 * e); y = np.tanh(x) + s.v * .8; return y / max(1., abs(y).max() / .95)
+
+
+def ecrire_wav(f, y):
+    with wave.open(f, "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(R); w.writeframes((np.clip(y, -1, 1) * 32767).astype("<i2").tobytes())
 
 
 if __name__ == "__main__":
-    son([(sys.argv[1], ("B", 3.25)), (sys.argv[2], ("D", 1.9))])
-    pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{L_}x{H_}", "-r", str(FPS), "-i", "-", "-i", "/tmp/film/son.wav", "-vf", "scale=1280:544:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-crf", "18", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", SORTIE_V], stdin=subprocess.PIPE)
-    n = 0
-    for p in ORDRE: n += plan(p, lambda y: pr.stdin.write((y * 255 + .5).astype(np.uint8).tobytes()), n)
-    pr.stdin.close(); pr.wait(); print(SORTIE_V, os.path.getsize(SORTIE_V))
+    nom = sys.argv[1]; M = importlib.import_module(nom); police(); b = Bande(M); M.ambiance(b); st = b.voix(M); ecrire_wav(f"{SORTIE}/{nom}.wav", b.finir()); json.dump(st, open(f"{SORTIE}/{nom}.json", "w"), ensure_ascii=False, indent=1); print(st)
+    muet = f"{SORTIE}/{nom}_muet.mkv"
+    if "son" not in sys.argv[2:] or not os.path.exists(muet):
+        pr = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{M.L_}x{M.H_}", "-r", str(FPS), "-i", "-", "-vf", "scale=1280:544:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "12", "-pix_fmt", "yuv420p", muet], stdin=subprocess.PIPE); n = 0
+        for p in M.ORDRE: n += plan(M, nom, p, lambda y: pr.stdin.write((y * 255 + .5).astype(np.uint8).tobytes()), n)
+        pr.stdin.close(); pr.wait()
+    e = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", muet, "-i", f"{SORTIE}/{nom}.wav", *a], check=True)
+    e("-c:v", "libx264", "-crf", "24", "-c:a", "aac", "-b:a", "160k", "-shortest", "-movflags", "+faststart", f"{SORTIE}/{nom}.mp4"); e("-vf", "hqdn3d=2:1.5:4:4", "-c:v", "libtheora", "-q:v", "7", "-g", "48", "-c:a", "libvorbis", "-q:a", "5", "-shortest", f"{SORTIE}/{nom}.ogv")
+    print({x: os.path.getsize(f"{SORTIE}/{nom}.{x}") // 1024 for x in ("mp4", "ogv")}, "Ko")

@@ -29,7 +29,6 @@ var zoom := 1.15
 var centre := Vector2.ZERO  # point du monde au milieu de l'écran
 var elan := Vector2.ZERO
 var finie := false
-var _scene := false  # une scène de campagne occupe l'écran
 var _spectateur := false
 
 var _reste := 0.0
@@ -81,8 +80,6 @@ func taille_ecran() -> Vector2:
 	return get_viewport().get_visible_rect().size
 
 func _process(dt: float) -> void:
-	if _scene:
-		return
 	if reseau:
 		_jouer_reseau(dt)
 	elif not pause and not finie:
@@ -318,28 +315,7 @@ func _terminer() -> void:
 		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
 	if victoire() and sim.planete != "" and not depuis_galaxie:
 		Conquete.gagner(sim.planete)
-	if victoire() and reseau == null and not sim.mission.is_empty() and Cinematique.existe(sim.mission["id"], true):
-		await _epilogue(sim.mission["id"])
 	hud.fin(victoire())
-
-func _epilogue(id: int) -> void:
-	## Le temps de savourer, puis la scène de fin de la mission ; le bilan vient après.
-	hud.mouse_filter = Control.MOUSE_FILTER_STOP
-	await get_tree().create_timer(1.6).timeout
-	_scene = true
-	monde.hide()
-	monde.process_mode = Node.PROCESS_MODE_DISABLED
-	hud.get_parent().hide()
-	var c := Cinematique.new()
-	c.id = id
-	c.epilogue = true
-	add_child(c)
-	await c.finie
-	c.queue_free()
-	monde.show()
-	monde.process_mode = Node.PROCESS_MODE_INHERIT
-	hud.get_parent().show()
-	_scene = false
 
 func sauvegarder() -> void:
 	_temps_sauve = 0.0
@@ -786,8 +762,6 @@ func annuler_placement() -> void:
 # ---------------------------------------------------------------- gestes
 
 func _unhandled_input(ev: InputEvent) -> void:
-	if _scene:
-		return
 	if finie:
 		return
 	if ev is InputEventScreenTouch:

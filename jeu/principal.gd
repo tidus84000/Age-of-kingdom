@@ -39,7 +39,7 @@ func menu() -> void:
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	m.mission.connect(mission)
-	m.revoir.connect(func(id): cinematique(id, func():
+	m.revoir.connect(func(id): film(Film.acte(id), func():
 		menu()
 		ecran.campagne(id)))
 	m.didacticiel_choisi.connect(didacticiel)
@@ -49,17 +49,17 @@ func nouvelle(camps: Array, options: Dictionary) -> void:
 	_partie(Simulation.nouvelle(randi() % 1000000, camps, options), {})
 
 func mission(id: int) -> void:
-	## Depuis le menu : la scène d'ouverture d'abord. Rejouer après une défaite y va tout droit.
-	if Cinematique.existe(id):
-		cinematique(id, commencer.bind(id))
+	## La première mission d'un acte s'ouvre sur son film. Rejouer après une défaite y va tout droit.
+	if Film.ouvre(id):
+		film(Film.acte(id), commencer.bind(id))
 	else:
 		commencer(id)
 
-func cinematique(id: int, suite: Callable) -> void:
-	var c := Cinematique.new()
-	c.id = id
-	c.finie.connect(suite, CONNECT_DEFERRED)
-	_changer(c)
+func film(acte: int, suite: Callable) -> void:
+	var f := Film.new()
+	f.acte_ = acte
+	f.fini.connect(suite, CONNECT_DEFERRED)
+	_changer(f)
 
 func commencer(id: int) -> void:
 	if id < 0:

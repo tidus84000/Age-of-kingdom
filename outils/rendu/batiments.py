@@ -755,23 +755,16 @@ def tour(a):
         for t in range(3): cylindre((.28 * math.cos(t * 2.1), .28 * math.sin(t * 2.1), 1.55), (.16 * math.cos(t * 2.1), .16 * math.sin(t * 2.1), 2.0), .025, fer(), .01)
 
 
-def corps_fusee():
+def fusee(a):
+    terre(4)
+    boite(0, 0, 0, 3.3, 3.3, .1, mat("#a9adb0", .9, .12, 5, .2, motif="panneau"), .02); tour_de([(.9, 0), (.8, .12), (.55, .12)], mat("#5c6064", .9, .2), 0, 0, .1, 30)
+    for i in range(12):
+        t = 2 * math.pi * i / 12; boite(1.5 * math.cos(t), 1.5 * math.sin(t), .1, .1, .1, .03, mat("#ffd36b", lueur=4), 0)
     b = mat("#eceff1", .35, .04, 5, .05, .1, motif="panneau")
     tour_de([(.3, 0), (.36, .1), (.36, 2.3), (.33, 2.7), (.2, 3.2), (.07, 3.5), (.005, 3.6)], b, 0, 0, .4, 34); tour_de([(.365, 0), (.365, .5)], equipe(.8, .4), 0, 0, 1.5, 34); tour_de([(.337, 0), (.33, .06)], mat("#23282d"), 0, 0, 3.08, 34)
     for i in range(4):
         t = math.pi / 4 + math.pi / 2 * i; x, y = .52 * math.cos(t), .52 * math.sin(t)
         tour_de([(.14, 0), (.15, .08), (.15, 1.3), (.08, 1.55), (.005, 1.65)], b, x, y, .35, 20); tour_de([(.155, 0), (.155, .12)], equipe(.8, .4), x, y, 1.1, 20); tour_de([(.13, 0), (.08, .16)], fer(), x, y, .2, 16)
-
-
-def fusee(a, vol=0):
-    """vol : 0 sur son pas de tir, 1 la fusée seule, 2 le pas de tir vide."""
-    if vol == 1: return corps_fusee()
-    terre(4)
-    boite(0, 0, 0, 3.3, 3.3, .1, mat("#a9adb0", .9, .12, 5, .2, motif="panneau"), .02); tour_de([(.9, 0), (.8, .12), (.55, .12)], mat("#5c6064", .9, .2), 0, 0, .1, 30)
-    for i in range(12):
-        t = 2 * math.pi * i / 12; boite(1.5 * math.cos(t), 1.5 * math.sin(t), .1, .1, .1, .03, mat("#ffd36b", lueur=4), 0)
-    if vol != 2: corps_fusee()
-    b = mat("#eceff1", .35, .04, 5, .05, .1, motif="panneau")
     m = mat("#b4462f", .6, .15, 8, .1, .3)
     for x, y in ((-1.15, -.75), (-1.15, -1.15), (-.75, -1.15), (-.75, -.75)): cylindre((x, y, .1), (x, y, 3.3), .035, m, n=6)
     for k in range(8):
@@ -1143,12 +1136,5 @@ if __name__ == "__main__":
             if t in ("hutte", "foyer", "depot", "camp", "atelier", "marche", "eglise", "universite"): decor(3 if t not in ("hutte", "depot") else 2, a)
             if t == "foyer": porte_flamme(a)
             cadrer(*w); im, e = separer(*rendre()); ecrire(nom, im)
-            if e is not None: ecrire(nom + "_e", e)
-            fiche(nom, [*w, 1, 1])
-    if "fusee" in qui:  # le décollage : la fusée et son pas de tir, séparés
-        for vol in (1, 2):
-            random.seed(68); neuf(); bpy.context.scene.cycles.samples = 26; AGE = 0
-            if vol == 2: ombre_sol()
-            fusee(9, vol); w = TAILLES["fusee"]; cadrer(*w); im, e = separer(*rendre()); nom = f"fusee_vol_{vol}"; ecrire(nom, im)
             if e is not None: ecrire(nom + "_e", e)
             fiche(nom, [*w, 1, 1])

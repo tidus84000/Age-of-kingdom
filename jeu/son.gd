@@ -210,13 +210,6 @@ static func doser(dt: float, bataille: int) -> void:
 	if _tambours.playing and _tambours.volume_db <= -59.0:
 		_tambours.stop()
 
-static func parler(s: AudioStream) -> void:
-	## Réplique d'une scène de campagne ; muette si les voix sont coupées.
-	if actif and volumes["Voix"] > 0:
-		_voix.stream = s
-		_voix.volume_db = 0
-		_voix.play()
-
 static func lecon(cle: String) -> void:
 	## Ama lit la leçon ; muette si les voix sont coupées.
 	if actif and volumes["Voix"] > 0:

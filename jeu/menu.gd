@@ -641,7 +641,8 @@ func campagne(choisie: int) -> void:
 	var vide := Control.new()
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
-	f.add_child(Style.bouton("Voir la scène d'ouverture", func(): revoir.emit(choisie), Vector2(0, 58)))
+	if Film.existe(acte):
+		f.add_child(Style.bouton("Voir le film de l'acte %d" % (acte + 1), func(): revoir.emit(choisie), Vector2(0, 58)))
 	# Bas : peuple, difficulté, lancement
 	var a := HBoxContainer.new()
 	a.add_theme_constant_override("separation", 10)

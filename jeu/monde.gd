@@ -54,8 +54,6 @@ var _fumees := Node2D.new()
 var _feux: Node2D
 var _souffles: Array = []  # explosions de missiles
 var _eclairs: Array = []  # tirs des dômes
-var sans_brouillard := false  # scènes de campagne : la caméra voit tout
-var _envol := {}  # fusée en train de décoller
 var _mouettes: Array = []
 var _mouches: Array = []  # carcasses qui attirent les mouches
 var _brulants: Array = []  # [position, taille, gravité]
@@ -266,13 +264,6 @@ func a_explore(p: Vector2i) -> bool:
 
 func maj_brouillard() -> void:
 	## À appeler à chaque tour de simulation.
-	if sans_brouillard:
-		_visible.fill(255)
-		if sim.tour <= 2 or _passage < 1.0:
-			explore.fill(130)
-			for t in [_tex_avant, _tex_vue]:
-				t.update(Image.create_from_data(N, N, false, Image.FORMAT_L8, _composer()))
-		return
 	if sim.tour % 4 != 0 and sim.tour > 2:
 		return
 	var avant := _composer()
@@ -915,8 +906,6 @@ func _bruit_combat(ev: Dictionary, p: Vector2) -> void:
 
 func _avancer_effets(dt: float) -> void:
 	nature.avancer(dt)
-	if not _envol.is_empty():
-		_avancer_envol(dt)
 	for x in _chocs:
 		x[0] -= dt
 		if x[0] <= 0:
@@ -1150,53 +1139,6 @@ func _dessiner_cibles() -> void:
 		_sous.draw_arc(Vector2.ZERO, r * reste, 0, TAU, 48, Color(1, 0.8, 0.4, 0.8), 4, true)
 		_sous.draw_set_transform(Vector2.ZERO)
 
-func decoller(b: Entite) -> void:
-	## La fusée quitte son pas de tir, qui reste vide derrière elle.
-	if not vues.has(b.id) or not _envol.is_empty():
-		return
-	var v: Dictionary = vues[b.id]
-	_envol = {"t": 0.0, "o": v["n"].position, "vol": []}
-	for x in [["base", "fusee_vol_2", "fusee_vol_1"], ["equipe", "", "fusee_vol_1_e"]]:
-		if v.has(x[0]):
-			var s: Sprite2D = v[x[0]].duplicate()
-			s.texture = Style.image(x[2])
-			v["n"].add_child(s)
-			_envol["vol"].append(s)
-			if x[1] == "":
-				v[x[0]].texture = null
-			else:
-				v[x[0]].texture = Style.image(x[1])
-	_envol["y"] = _envol["vol"][0].position.y
-	Son.jouer("decollage", 0, 0)
-
-func _avancer_envol(dt: float) -> void:
-	_envol["t"] += dt
-	var t: float = _envol["t"]
-	var h := 0.0 if t < 1.0 else 26.0 * pow(t - 1.0, 2.6)
-	_envol["h"] = h
-	for s in _envol["vol"]:
-		s.position = Vector2(randf_range(-1.2, 1.2) * minf(1.0, t), _envol["y"] - h)
-
-func _dessiner_envol() -> void:
-	var t: float = _envol["t"]
-	var sol: Vector2 = _envol["o"] + Vector2(0, -22)
-	var bas := sol + Vector2(0, -_envol.get("h", 0.0))
-	for i in 26:  # la fumée roule sur le pas de tir
-		var k := fposmod(t * 0.42 + i * 0.137, 1.0)
-		var a := i * 2.4
-		var force := clampf(t * 0.9, 0, 1) * clampf((9.0 - t) / 4.0, 0, 1)
-		_sur.draw_circle(sol + Vector2(cos(a) * (20 + 190 * k), sin(a) * (9 + 78 * k) - 34 * k), 12 + 40 * k, Color(0.9, 0.88, 0.86, 0.42 * (1.0 - k) * force))
-	for i in 14:  # puis monte en colonne
-		var y := sol.lerp(bas, i / 13.0)
-		if y.y < sol.y - 12:
-			_sur.draw_circle(y + Vector2(6 * sin(i * 1.9 + t * 3), 26), 13 + 5 * sin(i * 2.3), Color(0.93, 0.91, 0.9, 0.42))
-	if t > 0.5:
-		var f := 0.85 + 0.15 * sin(t * 60)
-		for x in [Vector2(-29, -5), Vector2(29, -5), Vector2(0, 4)]:
-			for c in [[17, 74, Color(1, 0.45, 0.12, 0.55)], [11, 52, Color(1, 0.75, 0.3, 0.85)], [6, 30, Color(1, 1, 0.9, 1)]]:
-				var p: Vector2 = bas + x
-				_sur.draw_colored_polygon(PackedVector2Array([p + Vector2(-c[0] * 0.5, 0), p + Vector2(c[0] * 0.5, 0), p + Vector2(c[0] * 0.3, c[1] * 0.5 * f), p + Vector2(0, c[1] * f), p + Vector2(-c[0] * 0.3, c[1] * 0.5 * f)]), c[2])
-
 func _fuser(p: Vector2, d: Vector2, k := 1.0) -> void:
 	## Un missile en vol, et sa traînée.
 	var l := d.orthogonal()
@@ -1361,8 +1303,6 @@ func _dessiner_dessus() -> void:
 		_sur.draw_line(q - Vector2(5, 0), q + Vector2(5, 0), c, 3.2)
 		_sur.draw_line(q - Vector2(0, 5), q + Vector2(0, 5), c, 3.2)
 	_dessiner_frappes()
-	if not _envol.is_empty():
-		_dessiner_envol()
 	for m in _mouettes:
 		_sur.draw_polyline(PackedVector2Array([m[0] + Vector2(-10, -m[1]), m[0] + Vector2(-4, -2), m[0], m[0] + Vector2(4, -2), m[0] + Vector2(10, -m[1])]), Color(0.98, 0.98, 1.0, 0.95), 2.2)
 	for m in _mouches:
