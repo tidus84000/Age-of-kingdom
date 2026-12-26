@@ -1,23 +1,24 @@
 #!/usr/bin/env python3
-"""Répliques, dites par une voix de synthèse libre puis transformées.
+"""Répliques et leçons, dites par les mêmes voix que les films (voir films/voix.py), sans effet qui les déforme.
 
-pip install piper-tts numpy scipy ; modèle « vits-piper-fr_FR-upmc-medium » (projet sherpa-onnx) :
-    python3 outils/generer_voix.py /chemin/vers/vits-piper-fr_FR-upmc-medium
+pip install sherpa-onnx numpy scipy ; $VOIX : dossier du modèle Supertonic 3, $ECOUTE : Whisper, pour garder la meilleure prise.
+    python3 outils/generer_voix.py [villageois|guerriers|lecons]
 """
-import os, sys
+import os, re, sys
 import numpy as np
-from scipy.signal import resample
-from piper import PiperVoice, SynthesisConfig
+from scipy.signal import resample_poly
 import generer_sons as G
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "films"))
+import voix as V
 D = os.path.join(G.D, "voix")
 VILLAGEOIS = {
     "choisi": ["Oui chef ? Enfin... chef, c'est vite dit.", "J'étais en pause, moi !", "Présent ! Fatigué, mais présent.", "Vous avez sonné ?", "Si c'est pour la vaisselle, je dors."],
-    "ordre": ["Bon, bon... j'y vais.", "Mes genoux vont porter plainte.", "C'est loin ? Ça a l'air loin.", "On me paie en baies, et ça se voit.", "Un pied devant l'autre, c'est tout un métier."],
+    "ordre": ["Bon, bon... j'y vais.", "Aïe, mes genoux vont porter plainte.", "C'est loin ? Ça a l'air loin.", "On me paie en baies, et ça se voit.", "Un pied devant l'autre, c'est tout un métier."],
     "nourriture": ["Une pour le dépôt, une pour moi.", "Miam ! Euh... je veux dire : oui chef."],
     "bois": ["Encore un arbre qui ne m'avait rien fait.", "Désolé, mon vieux. C'est lui qui commande."],
     "pierre": ["Des cailloux. Toujours des cailloux.", "Super. Le plus lourd, c'est pour qui ?"],
-    "metal": ["Ça va encore rouiller sur ma tunique.", "Du métal ! Mon dos est ravi."],
-    "or": ["Ça brille ! C'est à moi ? Non ? Dommage.", "J'en ai compté douze. Disons onze."],
+    "metal": ["Ça va encore rouiller sur ma tunique.", "Encore du métal ? Mon dos est ravi."],
+    "or": ["Ça brille ! C'est à moi ? Non ? Dommage.", "Il y en avait dix. Bon, disons neuf."],
     "energie": ["Ça sent bizarre. Je vais goûter.", "Qui a renversé tout ça ?"],
     "batir": ["Le plan ? Quel plan ?", "Un marteau, deux pouces, que du bonheur.", "Ça tiendra. Probablement."],
     "fini": ["Et voilà ! Surtout, ne vous appuyez pas dessus.", "Fini ! Il me reste trois morceaux, c'est normal ?", "Admirez ! De loin, c'est mieux."],
@@ -27,41 +28,34 @@ GUERRIERS = {
     "melee": (.90, ["Prêt à cogner !", "On y va quand ?"], ["Rentrez-leur dedans !", "Au contact !", "Pas de quartier !"]),
     "lance": (.96, ["En ligne !", "La pointe est affûtée."], ["Tenez bon, et avancez !", "Piquez droit devant !", "Pas un pas en arrière !"]),
     "tir": (1.06, ["Je vois tout, d'ici.", "Cible en vue."], ["À mon signal... Tirez !", "Dans le mille !", "Visez bien !"]),
-    "monte": (.94, ["En selle !", "Ma monture s'impatiente."], ["Au galop !", "Chargez !", "Écrasez-les !"]),
+    "monte": (.94, ["Allez, tout le monde en selle !", "Ma monture s'impatiente."], ["Au galop !", "Chargez !", "Écrasez-les !"]),
     "blinde": (.86, ["Moteur chaud, mon capitaine.", "Blindage paré."], ["En avant, toute !", "On leur roule dessus !", "Feu à volonté !"]),
     "soin": (1.12, ["Qui a encore oublié son bouclier ?", "Montrez-moi où ça fait mal."], ["Respirez, tout va bien. Presque.", "Un pansement, et on y retourne.", "Je vous rejoins ! Ne mourez pas trop vite."]),
-    "siege": (.82, ["Attention les oreilles.", "Ce mur m'agace."], ["Faites tomber les murs !", "Chargez, pointez... Feu !", "Ça va secouer !"]),
+    "siege": (.82, ["Attention les oreilles.", "Ce mur m'énerve."], ["Faites tomber les murs !", "Chargez, pointez... Feu !", "Ça va secouer !"]),
 }
 
+HOMMES, FEMMES, SOLDATS, AMA = (7, 9), (3, 1), (6, 8), 4
+
+
+def dire(nom, texte, voix, vitesse, vol, essais=5):
+    print(nom, end=" ", flush=True); s, r = V.meilleure([texte], voix, vitesse, essais); G.ecrire(nom, G.filtre(resample_poly(s, G.R, r), 70), vol, D)
+
+
 if __name__ == "__main__":
-    seulement = sys.argv[2] if len(sys.argv) > 2 else ""
-    m = sys.argv[1]; n = [f for f in os.listdir(m) if f.endswith(".onnx")][0]
-    tts = PiperVoice.load(os.path.join(m, n))
-    def dire(texte, voix, hauteur, debit=1.0):
-        """hauteur < 1 : voix plus grave (on ralentit la lecture et on accélère la diction d'autant)"""
-        a = list(tts.synthesize(texte, SynthesisConfig(speaker_id=voix, length_scale=hauteur / debit, noise_scale=.75, noise_w_scale=.9))); s = np.concatenate([c.audio_float_array for c in a]); s = resample(s, int(len(s) * G.R / a[0].sample_rate / hauteur))
-        i = np.where(abs(s) > .02 * abs(s).max())[0]; return s[max(0, i[0] - 300):i[-1] + 2500]
-    def gros(s, k): return np.tanh(s / abs(s).max() * k)
-    for theme, lignes in ({} if seulement == "lecons" else VILLAGEOIS).items():
-        for i, l in enumerate(lignes):
-            G.ecrire(f"h_{theme}_{i}", G.filtre(gros(dire(l, 1, .93, 1.02), 1.6), 110), .75, D)
-            G.ecrire(f"f_{theme}_{i}", G.filtre(gros(dire(l, 0, 1.10, 1.02), 1.4), 140), .72, D)
-    for ligne, (k, choisi, attaque) in ({} if seulement == "lecons" else GUERRIERS).items():
-        for i, l in enumerate(choisi): G.ecrire(f"{ligne}_choisi_{i}", G.salle(gros(dire(l, 1, k, 1.08), 2.6), .5, .15), .78, D)
-        for i, l in enumerate(attaque): G.ecrire(f"{ligne}_attaque_{i}", G.salle(gros(dire(l, 1, k * 1.05, 1.18), 4.0), .9, .25), .85, D)
-    # Clameur : toute la troupe crie en même temps
-    rng = np.random.default_rng(5)
-    for v, cri in enumerate(() if seulement == "lecons" else ("À l'attaque !", "Pour la victoire !", "Haaaaaa !")):
-        s = np.zeros(int(G.R * 3))
-        for _ in range(14):
-            c = gros(dire(cri, int(rng.integers(0, 2)), rng.uniform(.78, 1.12), rng.uniform(.85, 1.1)), 3.5) * rng.uniform(.4, 1); o = int(rng.uniform(0, .28) * G.R); c = c[:len(s) - o]; s[o:o + len(c)] += c
-        G.ecrire(f"clameur_{v}", G.salle(s, 1.6, .4, 3000), .9, D)
-    # Leçons du didacticiel, dites par Ama ; les noms sont ceux du premier âge
-    import re
-    noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte"}
-    source = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jeu", "didacticiel.gd")).read()
-    for cle, texte in re.findall(r'\[\d, "(\w+)", "[^"]*", "([^"]*)"\]', source):
-        for k, n in noms.items(): texte = texte.replace("{" + k + "}", n)
-        texte = texte.replace("x1", "fois un").replace("+ et −", "plus et moins")
-        G.ecrire(f"lecon_{cle}", G.filtre(dire(texte, 0, .98, 1.02), 90), .8, D)
-    print(len(os.listdir(D)), "répliques")
+    quoi = sys.argv[1:] or ["lecons", "villageois", "guerriers"]
+    if "lecons" in quoi:
+        # Leçons du didacticiel, dites par Ama ; les noms sont ceux du premier âge
+        noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte"}
+        source = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jeu", "didacticiel.gd")).read()
+        for cle, texte in re.findall(r'\[\d, "(\w+)", "[^"]*", "([^"]*)"\]', source):
+            for k, n in noms.items(): texte = texte.replace("{" + k + "}", n)
+            dire(f"lecon_{cle}", texte.replace("x1", "fois un").replace("+ et −", "plus et moins"), AMA, 1.0, .8, 4)
+    if "villageois" in quoi:
+        for theme, lignes in VILLAGEOIS.items():
+            for i, l in enumerate(lignes):
+                dire(f"h_{theme}_{i}", l, HOMMES[i % 2], 1.02, .75); dire(f"f_{theme}_{i}", l, FEMMES[i % 2], 1.02, .75)
+    if "guerriers" in quoi:
+        for n, (ligne, (k, choisi, attaque)) in enumerate(GUERRIERS.items()):
+            v = 0 if ligne == "soin" else SOLDATS[n % 2]
+            for i, l in enumerate(choisi): dire(f"{ligne}_choisi_{i}", l, v, 1.05, .8)
+            for i, l in enumerate(attaque): dire(f"{ligne}_attaque_{i}", l, v, 1.12, .9)

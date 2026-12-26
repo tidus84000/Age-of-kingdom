@@ -156,6 +156,15 @@ func _ready() -> void:
 		_groupes.append(b)
 		col.add_child(b)
 
+	var ciel := Meteo.Cadran.new()
+	ciel.partie = partie
+	add_child(ciel)
+	ciel.set_anchors_and_offsets_preset(PRESET_TOP_RIGHT)
+	ciel.offset_left = -m.z - 78 - 8 - 66
+	ciel.offset_right = -m.z - 78 - 8
+	ciel.offset_top = m.y + 72
+	ciel.offset_bottom = m.y + 72 + 62
+
 	_objectif = Style.etiquette("", 20, Style.CREME)
 	_objectif.position = Vector2(m.x + 6, m.y + 72)
 	_ombre(_objectif)
@@ -1247,7 +1256,7 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Cadence", "%.1f coups/s" % (10.0 / c["cadence"])])
 	if c.has("vitesse"):
 		l.append(["Vitesse", "%.1f cases/s" % (c["vitesse"] / 100.0)])
-	l.append(["Vision", "%d cases" % c["vision"]])
+	l.append(["Vision", "%d cases" % s.vision(e)])
 	if c.has("produit"):
 		l.append(["Produit", "%.1f énergie/s" % (c["produit"] * (100 + s.stats[e.joueur]["special"]["centrale"]) / 200.0)])
 	if e.type == "dome":

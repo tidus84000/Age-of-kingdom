@@ -38,6 +38,8 @@ var _teintes := {}
 var vus := {}  # bâtiments adverses déjà aperçus
 var _projectiles: Array = []
 var nature: Nature
+var ciel: Meteo
+var _semis: Node2D
 var _chocs: Array = []  # [délai, matière, où]
 var _particules: Array = []
 var _marques: Array = []
@@ -102,8 +104,10 @@ func _ready() -> void:
 		eau.set_pixel(p.x, p.y, Color.WHITE)
 	_tex_terrain = ImageTexture.create_from_image(eau)
 	_tex_voirie = ImageTexture.create_from_image(Image.create(N * V, N * V, false, Image.FORMAT_RG8))
-	add_child(_plan("sol", 0))
-	add_child(_semer())
+	var sol := _plan("sol", 0)
+	add_child(sol)
+	_semis = _semer()
+	add_child(_semis)
 	add_child(_couche_sol)
 	_couche_sol.y_sort_enabled = true
 	add_child(_sous)
@@ -121,6 +125,9 @@ func _ready() -> void:
 	add_child(feux)
 	feux.draw.connect(_dessiner_feux.bind(feux))
 	_feux = feux
+	ciel = Meteo.new()
+	ciel.preparer(self, sol.material, [sol, _semis, _couche_sol, _couche, _couche_air, _fumees])
+	add_child(ciel)
 	add_child(_plan("brouillard", 6))
 	add_child(_sur)
 	_sur.draw.connect(_dessiner_dessus)
@@ -274,7 +281,7 @@ func maj_brouillard() -> void:
 			continue
 		for l in [sim.unites[j], sim.batiments[j]]:
 			for e in l:
-				var r: int = sim.carac(e)["vision"] if e.fini else 2
+				var r: int = sim.vision(e) if e.fini else 2
 				var cx: int = e.x / 1000
 				var cy: int = e.y / 1000
 				var cle := (cy * N + cx) * 16 + r
@@ -342,6 +349,7 @@ func _process(dt: float) -> void:
 		_nb_bat = nb
 		_maj_terrain()
 	_avancer_effets(dt)
+	ciel.avancer(dt)
 	_brulants.clear()
 	_mouches.clear()
 	for g in sim.gisements:
@@ -1020,6 +1028,7 @@ func _banc(c: Vector2, g: Entite) -> void:
 
 func _dessiner_mer() -> void:
 	nature.dessiner_eau(_sous)
+	ciel.dessiner_gouttes(_sous)
 	## Ombres des avions, bancs de poissons et sillages des navires.
 	for liste in sim.unites:
 		for u in liste:
@@ -1074,6 +1083,7 @@ func _dessiner_fumees() -> void:
 				_fumees.draw_texture_rect_region(tex, Rect2(p - Vector2(r, r), Vector2(r, r) * 2), Rect2(((k + f) % 4) * 96, 0, 96, 96), Color(g, g * 0.95, g * 0.9, sqrt(1.0 - t) * minf(1.0, t * 6.0)))
 
 func _dessiner_feux(n: Node2D) -> void:
+	ciel.dessiner_lueurs(n)
 	var tex := Style.image("flamme")
 	for b in _brulants:
 		if b[2] < 0.45:

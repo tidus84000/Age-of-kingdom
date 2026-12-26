@@ -207,7 +207,7 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					var noms: Array = Donnees.ressources["noms"]
 					hud.valider_ressource(ev["vers"], ev["de"])
-					hud.message("Un villageois part pour : %s%s" % [noms[ev["vers"]].to_lower(), "" if ev["de"] < 0 else " (il quitte : %s)" % noms[ev["de"]].to_lower()])
+					hud.message("%s%s" % ["Un villageois part chasser" if ev.get("chasse", false) else "Un villageois part pour : " + noms[ev["vers"]].to_lower(), "" if ev["de"] < 0 else " (il quitte : %s)" % noms[ev["de"]].to_lower()])
 					Son.villageois(ev["u"], Donnees.ressources["ordre"][ev["vers"]], 4000)
 			"renfort_non":
 				if ev["j"] == moi:

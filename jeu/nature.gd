@@ -29,7 +29,7 @@ func avancer(dt: float) -> void:
 	if monde.sim.planete != "":
 		return
 	_attente -= dt
-	if _attente <= 0 and _vols.size() < 2:
+	if _attente <= 0 and monde.ciel.calme() and _vols.size() < 2:
 		_attente = randf_range(14, 30)
 		var sens := 1.0 if randf() < 0.5 else -1.0
 		var e := monde.ecran
@@ -89,7 +89,7 @@ func _canard(o: CanvasItem, d: Dictionary, p: Vector2, v: Vector2, i: int, t: fl
 
 func dessiner_ciel(o: CanvasItem) -> void:
 	var t := monde.temps
-	for d in _papillons:
+	for d in (_papillons if monde.ciel.calme() else []):
 		if not monde.a_explore(d["c"]) or not monde.ecran.has_point(d["o"]):
 			continue
 		var p: Vector2 = d["o"] + Vector2(sin(t * 0.9 + d["ph"]) * 24 + sin(t * 2.3) * 6, -22 + cos(t * 1.3 + d["ph"]) * 12)

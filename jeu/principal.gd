@@ -66,6 +66,7 @@ func commencer(id: int) -> void:
 		didacticiel(0 if id == Mission.DIDACTICIEL else Didacticiel.AVANCE)
 		return
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
+	o[1]["climat"] = 1
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
 
 func didacticiel(chapitre: int) -> void:

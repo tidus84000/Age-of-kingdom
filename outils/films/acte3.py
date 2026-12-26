@@ -115,7 +115,7 @@ class D_:
 
 
 PLANS = {"A": A_, "B": B_, "C": C_, "D": D_}; ORDRE = "ABCD"; ACTE, TITRE = "ACTE III", "LES NOUVEAUX MONDES"
-VOIX = [("A", 1.9, ["Personne n'a jamais dessiné cette île.", .35, "Personne... sauf eux."], 2, .95, "Lena", "Personne n'a jamais dessiné cette île. Personne… sauf eux."), ("D", 1.3, ["Regarde.", .4, "Un feu qui ne brûle rien."], 0, .92, "Ingénieure Sol", "Regarde. Un feu qui ne brûle rien.")]
+VOIX = [("A", 1.9, ["Personne n'a jamais dessiné cette île. Personne, sauf eux."], 1, .88, "Lena", "Personne n'a jamais dessiné cette île. Personne, sauf eux."), ("D", 1.3, ["Regarde, un feu qui ne brûle rien."], 4, .86, "Ingénieure Sol", "Regarde, un feu qui ne brûle rien.")]
 
 
 def ambiance(s):

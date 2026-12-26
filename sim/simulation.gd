@@ -9,6 +9,8 @@ extends RefCounted
 ## Ainsi, même graine + mêmes commandes = même partie, partout.
 
 const TOURS_PAR_S := 10
+const INSTRUCTION := 170  # durée de formation des guerriers, en pour cent
+const INSTRUCTION_MISSION := 135  # les assauts de la campagne ont leur horaire
 const CASE := 1000
 const NB_RES := 6
 const NEUTRE := -1
@@ -40,6 +42,9 @@ var n := 48  # côté de la carte, en cases
 var pop_max := 100
 var departs: Array = []
 var graine := 0
+var climat := 0  # 1 : la nuit tombe et le temps change
+var meteo := 0  # météo du tour, voir Climat
+var _vue := 100
 var rng := RandomNumberGenerator.new()
 var joueurs: Array = []  # dictionnaires : civ, stock, voie, age...
 var stats: Array = []  # caractéristiques calculées par joueur
@@ -88,6 +93,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	s.departs = c.departs
 	s.relief = c.relief
 	s.planete = options.get("planete", "")
+	s.climat = options.get("climat", 0) if s.planete == "" else 0
+	s._maj_climat()
 	s._preparer(camps.size())
 	for p in c.gisements:
 		var g := s._creer(Entite.GISEMENT, c.gisements[p], NEUTRE)
@@ -119,6 +126,16 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	if options.has("mission"):
 		Mission.preparer(s, options["mission"], options.get("difficulte", 1))
 	return s
+
+func _maj_climat() -> void:
+	if climat == 1:
+		meteo = Climat.temps(tour, graine)
+		_vue = Climat.vue(tour, graine)
+
+func vision(e: Entite) -> int:
+	## Cases visibles, nuit et météo comprises.
+	var v: int = carac(e)["vision"]
+	return v if _vue == 100 else maxi(2, (v * _vue + 50) / 100)
 
 func _calculer(j: int) -> Dictionary:
 	var x: Dictionary = joueurs[j]
@@ -434,7 +451,11 @@ func prix(j: int, x: String) -> Dictionary:
 	return c
 
 func duree(j: int, x: String) -> int:
-	return Donnees.technologies[x.substr(1)]["temps"] if x.begins_with("@") else stats[j][x]["temps"]
+	if x.begins_with("@"):
+		return Donnees.technologies[x.substr(1)]["temps"]
+	# Un guerrier se forme lentement : une armée se prépare, elle ne surgit pas
+	var civil: bool = x in ["villageois", "peche", "transport"] or Donnees.unites[x].get("champion", false) or mission.get("id", 0) < 0  # et pas d'attente dans le didacticiel
+	return stats[j][x]["temps"] * (100 if civil else (INSTRUCTION if mission.is_empty() else INSTRUCTION_MISSION)) / 100
 
 func en_recherche(j: int, tech: String) -> bool:
 	for b in batiments[j]:
@@ -832,7 +853,7 @@ func _renforcer(j: int, but: int, g: Entite) -> void:
 		return
 	# Les priorités suivent ce choix, sinon il serait aussitôt rappelé
 	joueurs[j]["poids"] = par_metier(j).slice(0, NB_RES)
-	evenements.append({"t": "renfort", "j": j, "de": source, "vers": but, "u": choisi.id})
+	evenements.append({"t": "renfort", "j": j, "de": source, "vers": but, "u": choisi.id, "chasse": choisi.etat == Entite.ATTAQUE})
 	evenements.append({"t": "recolte_ok", "j": j, "u": choisi.id, "g": choisi.gisement})
 
 func _mes_unites(j: int, ids: Array) -> Array:
@@ -1094,6 +1115,10 @@ func _avancer(u: Entite) -> bool:
 	var dy := p.y * CASE + CASE / 2 - u.y
 	var d := _racine(dx * dx + dy * dy)
 	var v: int = carac(u)["vitesse"]
+	if meteo == Climat.NEIGE and milieu(u.type) == 0:
+		v = v * 90 / 100
+	elif meteo == Climat.ORAGE and milieu(u.type) == 1:
+		v = v * 85 / 100
 	if d <= v:
 		u.x += dx
 		u.y += dy
@@ -1168,7 +1193,7 @@ func _egarer(u: Entite, reprise: int, but: Vector2i) -> bool:
 
 func _roder(u: Entite) -> void:
 	## Longe la palissade en essayant sans cesse de reprendre sa tâche.
-	if est_militaire(u) and (tour + u.id) % 10 == 0 and _ennemi_proche(u, carac(u)["vision"] * CASE, true):
+	if est_militaire(u) and (tour + u.id) % 10 == 0 and _ennemi_proche(u, vision(u) * CASE, true):
 		u.etat = Entite.REPOS  # le danger d'abord
 		u.dest = Vector2i(u.x, u.y)
 		return
@@ -1291,6 +1316,7 @@ func avancer() -> void:
 	if gagnant != -2:
 		return
 	tour += 1
+	_maj_climat()
 	for l in unites:
 		for u in l:
 			u.px = u.x
@@ -1696,16 +1722,19 @@ func _chercher(u: Entite, metier: int) -> bool:
 				if d < md:
 					md = d
 					mieux = b
-		# Petit gibier près d'un dépôt : bon à prendre quand les baies s'épuisent
+		# Petit gibier près d'un dépôt : bon à prendre quand les baies s'épuisent.
+		# Sans rien à cueillir dans les parages, on part chasser bien plus loin.
+		var disette := mieux == null or distance(u, mieux) > 9 * CASE
+		var rayon := (26 if disette else 14) * CASE
 		if md > 6 * CASE:
 			var proie: Entite = null
 			for v in unites[NEUTRE]:
-				if v.pv <= 0 or carac(v)["attaque"] > 0 or absi(v.x - u.x) > 14 * CASE or absi(v.y - u.y) > 14 * CASE:
+				if v.pv <= 0 or carac(v)["attaque"] > 0 or absi(v.x - u.x) > rayon or absi(v.y - u.y) > rayon:
 					continue
 				var dep := depot_proche(u.joueur, v)
-				if dep == null or distance(v, dep) > 10 * CASE:
+				if dep == null or distance(v, dep) > (22 if disette else 10) * CASE:
 					continue
-				var d := distance(u, v) + distance(v, dep) * 2 + 5000
+				var d := distance(u, v) + distance(v, dep) * 2 + (0 if disette else 5000)
 				if d < md:
 					var deja := 0
 					for w in unites[u.joueur]:
@@ -1891,6 +1920,8 @@ func _villageois(u: Entite) -> void:
 				return
 			var s: Dictionary = stats[u.joueur]
 			var pris: int = Donnees.ressources["vitesse"][g.type] * s["recolte"][u.metier] / 100
+			if g.type == "champ" and meteo != Climat.BEAU:
+				pris = pris * [100, 100, 120, 120, 100, 80][meteo] / 100
 			if g.genre == Entite.GISEMENT:
 				pris = mini(pris, g.quantite)
 				g.quantite -= pris
@@ -2088,14 +2119,14 @@ func _guerrier(u: Entite) -> void:
 				if v == null or v.pv <= 0:
 					u.cible = 0
 				elif v.genre == Entite.BATIMENT and not u.type in ENGINS and u.type != "bombardier" and (tour + u.id) % 10 == 0:
-					var mieux := _ennemi_proche(u, carac(u)["vision"] * CASE, false)
+					var mieux := _ennemi_proche(u, vision(u) * CASE, false)
 					# Devant un mur, seulement pour qui est vraiment à portée
 					if mieux and (not v.type in MURS or distance(u, mieux) <= carac(u)["portee"]):
 						u.cible = mieux.id
 			if u.cible == 0 and (tour + u.id) % 4 == 0:
 				var v := _batiment_proche(u) if u.type in ENGINS or u.type == "bombardier" else null
 				if v == null and u.type != "belier":
-					v = _ennemi_proche(u, carac(u)["vision"] * CASE, true)
+					v = _ennemi_proche(u, vision(u) * CASE, true)
 				if v:
 					u.cible = v.id
 					u.chemin = PackedInt32Array()
@@ -2156,7 +2187,7 @@ func _pretre(u: Entite) -> void:
 	if v == null and (tour + u.id) % 4 == 0:
 		v = _blesse_proche(u)
 		if v == null and u.recharge == 0:
-			v = _ennemi_proche(u, c["vision"] * CASE, false)
+			v = _ennemi_proche(u, vision(u) * CASE, false)
 			if v and not convertible(u.joueur, v):
 				v = null
 		if v:
@@ -2798,7 +2829,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "climat": climat, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -2808,6 +2839,8 @@ static func charger(d: Dictionary) -> Simulation:
 	Mission.moderniser(d["mission"])
 	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission", "planete", "relief"]:
 		s.set(k, d[k])
+	s.climat = d.get("climat", 0)
+	s._maj_climat()
 	s.rng.seed = s.graine
 	s.rng.state = d["rng"]
 	s._preparer(s.joueurs.size())

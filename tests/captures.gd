@@ -157,6 +157,44 @@ func films() -> void:
 			await attendre(0.2)
 		verifier("mission %d lancée" % (i + 1), p.ecran is Partie and p.ecran.sim.mission["id"] == i)
 
+func _quand(s: Simulation, meteo: int, nuit: int, apres := 0) -> int:
+	## Premier tour où le ciel est comme demandé (nuit : 0 jour, 1 nuit, 2 crépuscule).
+	for k in range(maxi(apres, 1), 400000, 25):
+		var o := Climat.obscurite(k)
+		if Climat.temps(k, s.graine) == meteo and Climat.temps(k + 120, s.graine) == meteo and ((nuit == 0 and o == 0) or (nuit == 1 and o == 100) or (nuit == 2 and o > 40 and o < 60)):
+			return k
+	return -1
+
+func meteo() -> void:
+	## Tous les ciels, de jour et de nuit, et leurs effets sur la vue.
+	for x in [[5, 4, 0, 1, "nuit"], [5, 4, 0, 2, "crepuscule"], [5, 4, 2, 0, "pluie"], [5, 1, 3, 1, "orage_nuit"], [5, 1, 4, 0, "brouillard"], [12, 3, 5, 0, "neige"], [12, 8, 5, 1, "neige_nuit"], [5, 8, 1, 0, "nuages"]]:
+		var s := Simulation.nouvelle(x[0], [{"civ": "europe", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "age": x[1], "relief": "lac", "climat": 1})
+		var vue: int = s.vision(s.unites[0][0])
+		for k in 5:
+			var f: Entite = s.batiments[0][0]
+			s._creer_unite("melee", 0, s.case_libre_autour(f, Vector2i(f.cx + 5 - 2 * k, f.cy + 6)))
+		for b in [["hutte", 5, 0], ["camp", -5, 1], ["hutte", 1, 6]]:
+			s._creer_batiment(b[0], 0, s.batiments[0][0].cx + b[1], s.batiments[0][0].cy + b[2], true)
+		s.tour = _quand(s, x[2], x[3])
+		verifier("ciel trouvé : " + x[4], s.tour > 0)
+		s._maj_climat()
+		p._partie(s, {})
+		var e: Partie = p.ecran
+		avancer(3)
+		e.zoom = 1.0
+		await attendre(1.0)
+		if x[2] == Climat.NEIGE:
+			e.monde.ciel._tapis = 1.0
+			await attendre(0.1)
+		if x[2] == Climat.ORAGE:
+			e.monde.ciel._eclair = 0.0
+			await attendre(0.05)
+		verifier("vue réduite : " + x[4], (s.vision(s.unites[0][0]) < vue) == (x[3] == 1 or x[2] in [3, 4]))
+		verifier("cadran du ciel : " + x[4], e.hud.get_children().any(func(n): return n is Meteo.Cadran and n.is_visible_in_tree()))
+		verifier("lumière : " + x[4], (e.monde.ciel.teinte.r < 0.6) == (x[3] == 1))
+		await image("95_" + x[4])
+		s._maj_climat()
+
 func peche() -> void:
 	## Les bateaux au travail, leur compteur, le banc de poissons, et la limite de maisons.
 	for a in [1, 3, 5, 8]:
@@ -327,6 +365,7 @@ func lecons() -> void:
 	await ages_tardifs()
 	await carcasses()
 	await peche()
+	await meteo()
 	await films()
 	if OS.has_environment("LECONS"):
 		get_tree().quit(1 if erreurs > 0 else 0)
@@ -467,7 +506,7 @@ func _derouler() -> void:
 		riche(e)
 		for t in ["melee", "lance", "tir", "monte"]:
 			e.ordre({"t": "former", "type": t})
-		avancer(420)
+		avancer(720)
 	e.centre = avant
 	e._cadrer()
 	await bouton("Toute l'armée")
@@ -1096,3 +1135,18 @@ func faune() -> void:
 		await attendre(2.5)
 		await image("05c_rive")
 	e.quitter.emit()
+
+func ecrans_ciel() -> void:
+	p.menu()
+	p.ecran.preparation()
+	await attendre(0.4)
+	await image("96_preparation")
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "climat": 1})
+	p.ecran.hud.menu_pause(true)
+	await attendre(0.4)
+	for t in ["Réglages", "Régler"]:
+		if _trouver(p.ecran.hud, t):
+			await bouton(t)
+			break
+	await attendre(0.3)
+	await image("96_reglages")

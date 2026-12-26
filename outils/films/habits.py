@@ -127,7 +127,7 @@ def lunettes(A, relevees=True):
 
 def scaphandre(A):
     """Combinaison blanche, collier de métal, bulle de verre et lampes."""
-    t = A["tete"]; b = tissu("#c9ccd0", "#eceef0", .75, .5); o_ = tissu("#b4552a", "#d9743c", .8, .5); H = t[2]; vetement(A, ["helper-tights"], lambda p: p.z > .03, .035, b, .012, "combinaison", .02); vetement(A, ["helper-tights"], lambda p: H * .60 < p.z < H * .66 and abs(p.x) < .25, .050, o_, .010, "ceinture")
+    t = A["tete"]; b = tissu("#c9ccd0", "#eceef0", .75, .5); o_ = tissu("#b4552a", "#d9743c", .8, .5); H = t[2]; B = A["rig"].data.bones; W = [(B[s + "Hand"].head_local.copy(), (B[s + "Hand"].head_local - B[s + "ForeArm"].head_local).normalized()) for s in ("Right", "Left")]; vetement(A, ["helper-tights"], lambda p: p.z > .03 and all((p - w).length > .16 or (p - w).dot(a) < -.045 for w, a in W), .035, b, .012, "combinaison", .02); vetement(A, ["helper-tights"], lambda p: H * .60 < p.z < H * .66 and abs(p.x) < .25, .050, o_, .010, "ceinture")
     c = Vector((0, t[1] + .075, t[2] - .005)); m = metal("#b9bec4", .25, .3); co = revol([(.150, -.03), (.175, -.03), (.180, 0), (.172, .035), (.158, .038)], m, c.x, c.y, c.z - .175); attache(A, co, "Spine1")
     v = N("bulle"); g = v.n("BsdfGlass"); g.inputs["Roughness"].default_value = 0.; g.inputs["IOR"].default_value = 1.03; gl = v.n("BsdfGlossy"); gl.inputs["Roughness"].default_value = .03; tr = v.n("BsdfTransparent"); f = v.n("Fresnel"); f.inputs[0].default_value = 1.35; mx = v.n("MixShader"); v.l(f.outputs[0], mx.inputs[0]); v.l(tr.outputs[0], mx.inputs[1]); v.l(gl.outputs[0], mx.inputs[2]); v.l(mx.outputs[0], v.out.inputs[0])
     bpy.ops.mesh.primitive_uv_sphere_add(segments=96, ring_count=64, radius=.178, location=c); o = bpy.context.object; o.scale = (1, 1.04, 1.06); o.data.materials.append(v.m); o.visible_shadow = False
@@ -203,3 +203,46 @@ def fond(z, pres, haut_, bas_, soleil=None, coul=(1.5, .85, .4), larg=(.42, .5),
 
 
 def soleil(dir_, coul, force, ang=.02): so = bpy.data.lights.new("s", "SUN"); so.energy = force; so.angle = ang; so.color = lin(coul); o = bpy.data.objects.new("s", so); bpy.context.scene.collection.objects.link(o); o.rotation_euler = Vector(dir_).to_track_quat("-Z", "Y").to_euler(); return o
+
+
+# ------------------------------------------------------------------ mains
+
+def poing(A, cote="r", plis=(62, 80, 50), pouce=(20, 30, 35), avance=.016, creux=.026):
+    """Referme les doigts autour d'une barre, sur le maillage au repos (à appeler avant d'habiller la main).
+    Renvoie {G : centre de la barre, d : axe de la main, n : normale de la paume, x : axe de la barre}."""
+    from acteurs import _groupe
+    h, corps = A["source"], A["corps"]; J = {f: [sum((h.data.vertices[i].co for i in _groupe(h, f"joint-{cote}-finger-{f}-{k}")), Vector()) / 8 for k in (1, 2, 3, 4)] for f in range(1, 6)}
+    x = (J[5][0] - J[2][0]).normalized(); d = sum(((J[f][1] - J[f][0]).normalized() for f in (2, 3, 4, 5)), Vector()).normalized(); d = (d - x * d.dot(x)).normalized(); n = d.cross(x)
+    if n.dot(J[1][3] - J[2][0]) < 0: n = -n
+    ax = d.cross(n); base = sum((J[f][0] for f in (2, 3, 4, 5)), Vector()) / 4; G = base + d * avance + n * creux
+    dp = (J[1][3] - J[1][0]).normalized(); ap = dp.cross((base + d * avance * 1.6 + n * creux * 2.3 - x * .012 - J[1][1]).normalized()).normalized(); S = "Right" if cote == "r" else "Left"; G_ = (S + "Hand", S + "FingerBase", S + "HandFinger1", ("R" if cote == "r" else "L") + "Thumb")
+    def plier(p):
+        m = (9, None)
+        for f in range(1, 6):
+            for k in range(3):
+                a, b = J[f][k], J[f][k + 1]; u = max(0, min(1 if k < 2 else 1.6, (p - a).dot(b - a) / (b - a).length_squared)); e = (p - a - (b - a) * u).length
+                if e < m[0]: m = (e, f)
+        f = m[1]; q = p.copy()
+        for k in (2, 1, 0):
+            a = J[f][k]; s = (J[f][k + 1] - J[f][k]).normalized(); w = adouci(((p - a).dot(s) + .009) / .018); ang = (pouce if f == 1 else plis)[k] * (1 if f == 1 else 1 + .05 * (f - 3)); q = a + Matrix.Rotation(math.radians(ang) * w, 3, ap if f == 1 else ax) @ (q - a)
+        return q
+    for i in _groupe(h, *G_): h.data.vertices[i].co = plier(h.data.vertices[i].co.copy())
+    g = _groupe(corps, *G_)
+    for sk in corps.data.shape_keys.key_blocks:
+        for i in g: sk.data[i].co = plier(sk.data[i].co.copy())
+    for i in g: corps.data.vertices[i].co = corps.data.shape_keys.key_blocks[0].data[i].co
+    return dict(G=G, d=d, n=n, x=x, os=S + "Hand", poignet=h.data.vertices and A["rig"].data.bones[S + "Hand"].head_local.copy())
+
+
+def gant(A, m, mat, bague):
+    """Gant de scaphandre et bague de poignet."""
+    S = m["os"][:-4]; av = (m["poignet"] - A["rig"].data.bones[S + "ForeArm"].head_local).normalized(); vetement(A, [S + "Hand", S + "FingerBase", S + "HandFinger1", S[0] + "Thumb", S + "ForeArm"], lambda p: (p - m["poignet"]).dot(av) > -.05, .0045, mat, .003, "gant")
+    o = revol([(.045, -.024), (.066, -.024), (.070, -.014), (.066, .006), (.052, .018), (.040, .020)], bague, n=40); o.matrix_world = Matrix.Translation(m["poignet"] - av * .045) @ av.to_track_quat("Z", "Y").to_matrix().to_4x4(); bpy.context.view_layer.update(); attache(A, o, S + "ForeArm")
+
+
+def tenir(A, m, cible, coude, d, n):
+    """Amène le creux de la main sur la cible (repère de l'acteur), main dirigée vers d, paume vers n."""
+    from acteurs import _poser
+    r = A["rig"]; d = Vector(d).normalized(); n = Vector(n); n = (n - d * n.dot(d)).normalized(); B = Matrix((m["d"], m["n"], m["d"].cross(m["n"]))).transposed(); W = Matrix((d, n, d.cross(n))).transposed(); R = W @ B.transposed()
+    p = Vector(cible) - R @ (m["G"] - m["poignet"]); S = m["os"][:-4]; membre(A, S + "Arm", S + "ForeArm", p, coude); _poser(r, m["os"], R @ r.data.bones[m["os"]].matrix_local.to_3x3()); bpy.context.view_layer.update()
+    return r.matrix_world @ (r.pose.bones[m["os"]].head + R @ (m["G"] - m["poignet"]))

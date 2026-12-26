@@ -67,6 +67,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Didacticiel :** 37 leçons en six chapitres, dont un avancé (marché, mer, ciel, piratage, missile), avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
 
+**Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
+
 **Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).
 
 ## Contribuer
@@ -166,8 +168,8 @@ Code, images et sons : [GNU GPL version 3](LICENSE) ou ultérieure. Tu peux util
 Exceptions et crédits :
 
 - Modèles, textures, musiques et bruitages : créés pour ce projet par les scripts de `outils/`, sans élément repris d'un autre jeu.
-- Répliques : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
-- Films : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
+- Clameurs de bataille : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
+- Films, répliques et leçons : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
 - Films (`outils/films/`) : corps MakeHuman (CC0) générés avec MPFB, mouvements de la base CMU Motion Capture (mocap.cs.cmu.edu).
 - Polices Cinzel et Nunito : licence SIL Open Font (voir `assets/polices/`).
 - Moteur : [Godot](https://godotengine.org), licence MIT.

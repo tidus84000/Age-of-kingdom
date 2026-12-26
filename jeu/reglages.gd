@@ -21,6 +21,7 @@ static func panneau(appliquer: Callable = Callable()) -> Control:
 	d.add_child(_bascule("Tambours de bataille", "La musique s'emballe pendant les combats", Son.tambours, func(v): Son.tambours = v))
 	d.add_child(_segments("Bavardage des unités", ["Discret", "Normal", "Pipelette"], Son.bavardage, func(i): Son.bavardage = i))
 	d.add_child(_bascule("Vibrations", "", Son.vibrations, func(v): Son.vibrations = v))
+	d.add_child(_bascule("Météo et nuit à l'écran", "Pluie, neige et obscurité ; les règles du jeu ne changent pas", Meteo.active, func(v): Meteo.active = v))
 	d.add_child(_bascule("Troupes nombreuses", "Plusieurs soldats par unité ; à couper si le jeu ralentit", Monde.troupes, func(v):
 		Monde.troupes = v
 		if appliquer.is_valid():
@@ -50,7 +51,7 @@ static func _libelle(nom: String, aide: String) -> VBoxContainer:
 static func _curseur(bus: String, nom: String, aide: String) -> Control:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 14)
-	h.custom_minimum_size.y = 62
+	h.custom_minimum_size.y = 60
 	var l := _libelle(nom, aide)
 	l.custom_minimum_size.x = 262
 	h.add_child(l)
@@ -80,7 +81,7 @@ static func _curseur(bus: String, nom: String, aide: String) -> Control:
 
 static func _ligne(nom: String, aide: String) -> HBoxContainer:
 	var h := HBoxContainer.new()
-	h.custom_minimum_size.y = 66
+	h.custom_minimum_size.y = 56
 	h.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var l := _libelle(nom, aide)
 	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -113,7 +114,7 @@ class Bascule extends Button:
 
 	func _init() -> void:
 		toggle_mode = true
-		custom_minimum_size = Vector2(96, 60)
+		custom_minimum_size = Vector2(96, 54)
 		focus_mode = FOCUS_NONE
 		for e in ["normal", "hover", "pressed", "hover_pressed", "disabled"]:
 			add_theme_stylebox_override(e, StyleBoxEmpty.new())

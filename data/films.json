@@ -30,15 +30,15 @@
  "acte3": [
   {
    "de": 1.9,
-   "a": 6.4,
+   "a": 6.06,
    "qui": "Lena",
-   "texte": "Personne n'a jamais dessiné cette île. Personne… sauf eux."
+   "texte": "Personne n'a jamais dessiné cette île. Personne, sauf eux."
   },
   {
    "de": 18.8,
-   "a": 21.49,
+   "a": 21.05,
    "qui": "Ingénieure Sol",
-   "texte": "Regarde. Un feu qui ne brûle rien."
+   "texte": "Regarde, un feu qui ne brûle rien."
   }
  ],
  "acte4": [
@@ -58,7 +58,7 @@
  "acte5": [
   {
    "de": 7.6,
-   "a": 11.57,
+   "a": 11.7,
    "qui": "Commandante Ama",
    "texte": "Dix mille ans qu'on la porte. On ne va pas la lâcher maintenant."
   }

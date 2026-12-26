@@ -33,6 +33,7 @@ def meilleure(morceaux, voix, vitesse=.95, essais=5):
     if _r is None: _r = so.OfflineRecognizer.from_whisper(encoder=M + "small-encoder.int8.onnx", decoder=M + "small-decoder.int8.onnx", tokens=M + "small-tokens.txt", language="fr")
     n = lambda s: re.sub(r"[^a-zàâéèêëîïôûùç0-9 ]", " ", s.lower().replace("-", " ").replace("'", " ")).split(); mieux = None
     for _ in range(essais):
-        s, r = dire(morceaux, voix, vitesse); x = np.interp(np.arange(0, len(s), r / 16000), np.arange(len(s)), s).astype(np.float32); q = _r.create_stream(); q.accept_waveform(16000, x); _r.decode_stream(q); k = difflib.SequenceMatcher(None, " ".join(n(" ".join(m for m in morceaux if isinstance(m, str)))), " ".join(n(q.result.text))).ratio()
+        s, r = dire(morceaux, voix, vitesse); x = np.interp(np.arange(0, len(s), r / 16000), np.arange(len(s)), s).astype(np.float32); x = np.concatenate([np.zeros(6400, np.float32), x, np.zeros(max(6400, 64000 - len(x)), np.float32)]); q = _r.create_stream(); q.accept_waveform(16000, x); _r.decode_stream(q); k = difflib.SequenceMatcher(None, " ".join(n(" ".join(m for m in morceaux if isinstance(m, str)))), " ".join(n(q.result.text))).ratio()
         if mieux is None or k > mieux[0]: mieux = (k, s, r, q.result.text)
+        if k >= .985: break
     print(round(mieux[0], 2), mieux[3], flush=True); return mieux[1], mieux[2]

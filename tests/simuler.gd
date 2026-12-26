@@ -20,6 +20,10 @@ func _init() -> void:
 		_niveaux(int(a[1]))
 	elif a[0] == "styles":
 		_styles(int(a[1]))
+	elif a[0] == "chasse":
+		ok = _chasse()
+	elif a[0] == "climat":
+		ok = _climat()
 	elif a[0] == "carcasses":
 		ok = _carcasses()
 	elif "rempart" in a:
@@ -63,6 +67,8 @@ func _verifier() -> bool:
 			if i in [700, 2500, 4303]:
 				b = Simulation.charger(bytes_to_var(var_to_bytes(b.sauver())))
 		ok = _dire("déterminisme et sauvegarde à %d joueurs" % x[0].size(), a.empreinte() == b.empreinte()) and ok
+	ok = _climat() and ok
+	ok = _chasse() and ok
 	# 2. Les parties se terminent
 	var finies := 0
 	for g in 4:
@@ -406,6 +412,7 @@ func _verifier() -> bool:
 	var bonnes := 0
 	for i in Donnees.campagne["missions"].size():
 		var o := Mission.options(i, "japon", 1)
+		o[1]["climat"] = 1
 		var c := Simulation.nouvelle(int(Donnees.campagne["missions"][i]["graine"]), o[0], o[1])
 		for k in 300:
 			c.avancer()
@@ -706,6 +713,7 @@ func _campagne(niveau: int, difficulte: int, seule := "") -> void:
 			continue
 		var o := Mission.options(i, "europe", difficulte)
 		o[0][0]["niveau"] = niveau if o[0][0].get("base", "normale") != "aucune" else 0
+		o[1]["climat"] = 1
 		var s := Simulation.nouvelle(int(m["graine"]), o[0], o[1])
 		var t0 := Time.get_ticks_msec()
 		var etapes := []
@@ -1010,3 +1018,85 @@ func _consignes() -> bool:
 	var copie := Simulation.charger(s.sauver())
 	ok = _dire("consignes conservées dans la sauvegarde", copie.ents[u.id].consigne == Entite.TENIR) and ok
 	return ok
+
+func _climat() -> bool:
+	## Nuit et météo : mêmes pour tous, sauvegardées, et sans bloquer une partie.
+	var ok := true
+	var vus := {}
+	for g in 40:
+		for k in range(0, 40000, Climat.BLOC):
+			vus[Climat.temps(k, g)] = vus.get(Climat.temps(k, g), 0) + 1
+	ok = _dire("les six temps existent : %s" % vus, vus.size() == 6 and vus[Climat.BEAU] > vus[Climat.PLUIE]) and ok
+	var saut := 0
+	for k in Climat.JOUR * 2:
+		saut = maxi(saut, absi(Climat.obscurite(k + 1) - Climat.obscurite(k)))
+	ok = _dire("la nuit tombe sans à-coup", saut <= 1 and Climat.obscurite(0) == 0 and Climat.obscurite(Climat.NUIT) == 100) and ok
+	var o := {"climat": 1, "taille": 64, "age": 2, "relief": "lac"}
+	var a := Simulation.nouvelle(12, camps(["russie", "japon", "inde"], [4, 5, 3]), o)
+	var b := Simulation.nouvelle(12, camps(["russie", "japon", "inde"], [4, 5, 3]), o)
+	for i in 7000:
+		a.avancer()
+		b.avancer()
+		if i in [900, 3100, 5003]:
+			b = Simulation.charger(bytes_to_var(var_to_bytes(b.sauver())))
+	ok = _dire("climat : déterminisme et sauvegarde", a.empreinte() == b.empreinte() and b.climat == 1) and ok
+	# Un champ sous la pluie, sous le beau temps et sous la neige
+	var recolte := {}
+	for m in [Climat.BEAU, Climat.PLUIE, Climat.NEIGE]:
+		var s := Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]), {"age": 2})
+		var f: Entite = s.batiments[0][0]
+		var u: Entite = s.unites[0][0]
+		var c: Entite = null
+		s.avancer()
+		for d in [Vector2i(5, 1), Vector2i(-5, 1), Vector2i(1, 5), Vector2i(1, -5), Vector2i(-5, -4), Vector2i(5, 5)]:
+			c = s._creer_batiment("champ", 0, f.cx + d.x, f.cy + d.y, true)
+			if s._envoyer_recolter(u, c):
+				break
+		s.meteo = m
+		for i in 900:
+			s.avancer()
+			if u.etat == Entite.RECOLTE and u.gisement == c.id:
+				break
+		u.charge = 0
+		var avant := 0
+		s.avancer()
+		recolte[m] = u.charge - avant
+	ok = _dire("champs : beau %d, pluie %d, neige %d" % [recolte[0], recolte[2], recolte[5]], recolte[2] > recolte[0] and recolte[0] > recolte[5] and recolte[5] > 0) and ok
+	var fin := 0
+	for g in 3:
+		var s := _jouer(300 + g, ["europe", "chine"], [4, 4], {"age": g * 3, "climat": 1})
+		fin += 1 if s.gagnant >= 0 else 0
+	ok = _dire("parties avec climat terminées : %d/3" % fin, fin >= 2) and ok
+	return ok
+
+func _chasse() -> bool:
+	## Toucher la nourriture sans baies alentour : le villageois part chasser, et rapporte.
+	var ok := true
+	for loin in [false, true]:
+		var s := Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]))
+		var f: Entite = s.batiments[0][0]
+		for u in s.unites[Simulation.NEUTRE].duplicate():
+			s.unites[Simulation.NEUTRE].erase(u)
+			s.ents.erase(u.id)
+		for g in s.gisements:
+			if g.type == "baies" and loin:
+				g.quantite = 0
+		s._proches[0] = {}
+		for p in s._places(Vector2i(f.cx + (14 if f.cx < s.n / 2 else -14), f.cy + (14 if f.cy < s.n / 2 else -14)), 3):
+			s._creer_unite("biche", Simulation.NEUTRE, p)
+		for u in s.unites[0]:
+			s._chercher(u, 1)
+		for i in 20:
+			s.avancer()
+		var stock: int = s.joueurs[0]["stock"][0]
+		s.commander({"j": 0, "t": "renfort_ressource", "r": 0})
+		s.avancer()
+		s.avancer()
+		var chasseurs: int = s.unites[0].filter(func(u): return u.etat == Entite.ATTAQUE).size()
+		ok = _dire("nourriture %s : %d chasseur" % ["sans baies" if loin else "avec baies", chasseurs], (chasseurs > 0) == loin) and ok
+		if loin:
+			for i in 1500:
+				s.avancer()
+			ok = _dire("la chasse nourrit : +%d" % (s.joueurs[0]["stock"][0] - stock), s.joueurs[0]["stock"][0] > stock) and ok
+	var s := Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]))
+	return _dire("guerriers plus longs à former : %d s, villageois %d s" % [s.duree(0, "melee") / 10, s.duree(0, "villageois") / 10], s.duree(0, "melee") >= 200 and s.duree(0, "villageois") <= 100) and ok

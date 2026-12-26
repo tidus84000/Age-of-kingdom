@@ -6,6 +6,7 @@ static var _lecteurs: Array = []
 static var _voix: AudioStreamPlayer
 static var _fond: AudioStreamPlayer
 static var _dernier := {}
+static var _boucles := {}  # pluie, grillons
 static var _musiques: Array = []
 static var _tambours: AudioStreamPlayer
 static var _morceau := ""
@@ -23,7 +24,7 @@ static var _pile := {}  # pour ne pas répéter la même réplique
 
 static func canal(nom: String) -> String:
 	var famille := nom.trim_suffix("_" + nom.get_slice("_", nom.get_slice_count("_") - 1)) if nom.right(1).is_valid_int() else nom
-	if nom == "oiseaux":
+	if nom == "oiseaux" or nom.begins_with("tonnerre"):
 		return "Ambiance"
 	return "Combat" if nom.begins_with("combat/") or famille in COMBAT else ("Travail" if famille in TRAVAIL else "Alertes")
 
@@ -75,6 +76,11 @@ static func installer(n: Node) -> void:
 	_voix = AudioStreamPlayer.new()
 	_voix.bus = "Voix"
 	n.add_child(_voix)
+	for x in ["pluie", "grillons"]:
+		_boucles[x] = AudioStreamPlayer.new()
+		_boucles[x].bus = "Ambiance"
+		_boucles[x].volume_db = -60
+		n.add_child(_boucles[x])
 	_fond = AudioStreamPlayer.new()
 	_fond.volume_db = -14
 	_fond.bus = "Ambiance"
@@ -89,6 +95,26 @@ static func ambiance(oui: bool) -> void:
 			_fond.play()
 	else:
 		_fond.stop()
+		for l in _boucles.values():
+			l.stop()
+			l.volume_db = -60
+
+static func doser_ciel(pluie: float, nuit: float, dt: float) -> void:
+	## Pluie et grillons montent et descendent avec le temps qu'il fait ; les oiseaux se taisent la nuit.
+	for x in [["pluie", pluie], ["grillons", nuit * (1.0 - pluie)]]:
+		var l: AudioStreamPlayer = _boucles.get(x[0])
+		if l == null or not is_instance_valid(l):
+			continue
+		var but: float = -60.0 if x[1] < 0.02 else linear_to_db(x[1]) - (7.0 if x[0] == "pluie" else 16.0)
+		l.volume_db = move_toward(l.volume_db, but, dt * 14.0)
+		if but > -60.0 and not l.playing:
+			var s: AudioStreamOggVorbis = load("res://assets/sons/%s.ogg" % x[0])
+			s.loop = true
+			l.stream = s
+			l.play()
+		elif l.playing and l.volume_db <= -59.0:
+			l.stop()
+	_fond.volume_db = move_toward(_fond.volume_db, -14.0 - 16.0 * maxf(nuit, pluie), dt * 6.0)
 
 static func jouer(nom: String, volume := 0.0, ecart := 90) -> void:
 	var t := Time.get_ticks_msec()
@@ -236,6 +262,7 @@ static func charger_reglages() -> void:
 		bavardage = clampi(c.get_value("son", "bavardage", 1), 0, 2)
 		vibrations = c.get_value("jeu", "vibrations", true)
 		Monde.troupes = c.get_value("image", "troupes", true)
+		Meteo.active = c.get_value("image", "meteo", true)
 	appliquer()
 
 static func enregistrer_reglages() -> void:
@@ -248,4 +275,5 @@ static func enregistrer_reglages() -> void:
 	c.set_value("son", "bavardage", bavardage)
 	c.set_value("jeu", "vibrations", vibrations)
 	c.set_value("image", "troupes", Monde.troupes)
+	c.set_value("image", "meteo", Meteo.active)
 	c.save("user://reglages.cfg")

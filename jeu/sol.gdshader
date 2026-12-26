@@ -10,6 +10,9 @@ uniform sampler2D sable : filter_linear_mipmap, repeat_enable, source_color;
 uniform float n = 48.0;
 uniform vec3 autre_sol : source_color = vec3(0.6);  // couleur du monde visité
 uniform float autre = 0.0;  // 0 : la Terre
+uniform float neige = 0.0;
+uniform float mouille = 0.0;
+uniform float nuit = 0.0;
 uniform vec3 autre_eau : source_color = vec3(0.2);
 
 void fragment() {
@@ -43,15 +46,22 @@ void fragment() {
 	vec3 plage = texture(sable, p / 3.7).rgb;
 	c = mix(c, mix(plage, autre_sol * plage * 1.25, autre), smoothstep(0.14, 0.30, e));
 	c *= 1.0 - 0.30 * smoothstep(0.30, 0.40, e);
+	// Sol détrempé, puis neige qui gagne par plaques
+	float flaque = mouille * smoothstep(0.56, 0.68, moyen + 0.10 * v.r);
+	c *= 1.0 - 0.22 * mouille;
+	c = mix(c, vec3(0.36, 0.43, 0.48), flaque * 0.45);
+	float blanc = neige * smoothstep(0.95 - neige * 0.95, 1.25 - neige * 0.95, 0.35 + moyen * 0.75 + grand * 0.25 - 0.25 * v.r);
+	c = mix(c, vec3(0.86, 0.90, 0.96) * (0.72 + 0.42 * dot(c, vec3(0.6)) + 0.12 * grand), blanc * 0.90);
 	// Eau : fond, reflets mouvants, écume au bord
 	float a = texture(bruit, p / 6.0 + vec2(TIME * 0.011, TIME * 0.017)).r;
 	float b = texture(bruit, p / 3.1 - vec2(TIME * 0.019, TIME * 0.008)).r;
 	vec3 eau = mix(vec3(0.22, 0.60, 0.58), vec3(0.06, 0.34, 0.45), smoothstep(0.42, 1.0, e));
 	eau = mix(eau, autre_eau * mix(1.5, 0.9, smoothstep(0.42, 1.0, e)), autre);
 	eau += vec3(0.07, 0.11, 0.12) * smoothstep(0.48, 0.70, (a + b) * 0.5);
+	eau += vec3(0.55, 0.60, 0.80) * nuit * smoothstep(0.66, 0.78, (a + b) * 0.5);
 	eau += vec3(0.20, 0.23, 0.22) * smoothstep(0.70, 0.76, (a + b) * 0.5);
 	float ecume = smoothstep(0.035, 0.0, abs(e - 0.425 - (a - 0.5) * 0.10));
 	eau = mix(eau, vec3(0.80, 0.86, 0.84), ecume * 0.55);
 	c = mix(c, eau, smoothstep(0.375, 0.42, e));
-	COLOR = vec4(c, 1.0);
+	COLOR = vec4(c, 1.0) * COLOR;  // la lumière du moment
 }
