@@ -46,6 +46,9 @@ var _marques: Array = []
 var _soins: Array = []
 var _ruines: Array = []
 var _nb_abrites := {}
+var _attendus := {}  # appareils où l'on est en train de monter
+var _sauts := {}  # parachutistes : unité -> début de la chute
+const CHUTE := 2.2
 var _confirmations: Array = []  # ordres de récolte acceptés
 var _couche_sol := Node2D.new()
 var _couche := Node2D.new()
@@ -337,9 +340,16 @@ func _process(dt: float) -> void:
 		for e in l:
 			_animer(e, vues[e.id])
 	_nb_abrites.clear()
-	for u in sim.unites[moi]:
-		if u.abri > 0:
-			_nb_abrites[u.abri] = _nb_abrites.get(u.abri, 0) + 1
+	_attendus.clear()
+	for id in _sauts.keys():
+		if temps - _sauts[id] > CHUTE:
+			_sauts.erase(id)
+	for l in sim.unites:
+		for u in l:
+			if u.abri > 0 and u.joueur == moi:
+				_nb_abrites[u.abri] = _nb_abrites.get(u.abri, 0) + 1
+			elif u.etat == Entite.EMBARQUE:
+				_attendus[u.cible] = true
 	for l in sim.batiments:
 		nb += l.size() * 1000
 		for e in l:
@@ -514,6 +524,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
 		"centrale", "silo": return "%s_%d" % [type, 7 if age < 9 else 9]
 		"serveur", "dome", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
+		"cargo": return "cargo_%d" % (6 if age < 8 else mini(age, 9))
 		"helico": return "helico_%d" % clampi(age, 7, 9)
 		"chateau": return "chateau_%d" % maxi(age, 2)
 		"mur", "porte": return "%s_x_%d" % [type, age]
@@ -527,9 +538,13 @@ const RANGS := [Vector2(-17, -6), Vector2(15, -9), Vector2(-3, 10)]
 static func dense(e: Entite) -> bool:
 	return troupes and Donnees.unites[e.type].get("famille", "") in ["infanterie", "tireurs"]
 
-static func hauteur(e: Entite) -> Vector2:
+func hauteur(e: Entite) -> Vector2:
 	## Les engins volants sont dessinés au-dessus de leur case.
-	return Vector2(0, -80 if e.type in Simulation.AVIATION else 0)
+	if _sauts.has(e.id):
+		return Vector2(0, -80.0 * maxf(0.0, 1.0 - (temps - _sauts[e.id]) / CHUTE))
+	if not e.type in Simulation.AVIATION:
+		return Vector2.ZERO
+	return Vector2(0, -80.0 * vues[e.id].get("alt", 1.0) if vues.has(e.id) else -80.0)
 
 func _multiplier(v: Dictionary, e: Entite, nom: String) -> void:
 	## Dessine une petite troupe au lieu d'un seul soldat ; elle s'éclaircit avec les pertes.
@@ -683,7 +698,11 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	if e.type in Simulation.MARINE:
 		n.position.y += 1.6 * sin(temps * 1.9 + v["phase"])
 		n.rotation = 0.018 * sin(temps * 1.3 + v["phase"])
+	elif _sauts.has(e.id):
+		n.position += hauteur(e)
 	elif e.type in Simulation.AVIATION:
+		var bas: bool = (_attendus.has(e.id) and absi(dir.x) + absi(dir.y) <= 60) or v.get("pose", -9.0) > temps
+		v["alt"] = move_toward(v.get("alt", 1.0), 0.12 if bas else 1.0, get_process_delta_time() * 1.4)
 		n.position += hauteur(e) + Vector2(0, 4.0 * sin(temps * 1.6 + v["phase"]))
 	var col: int = fiches()[v["nom"]][4]
 	var cadre: int = (img if col == 7 else maxi(0, img - 5)) + v.get("ligne", 1) * col
@@ -1026,6 +1045,38 @@ func _banc(c: Vector2, g: Entite) -> void:
 				var v := Vector2((i - 3) * 13.0, -46.0 - 14.0 * ((i * 5) % 3))
 				_sous.draw_circle(x[0] + v * t + Vector2(0, 150.0 * t * t), 1.7, Color(0.95, 1.0, 1.0, 0.9 * (1.0 - t / 0.45)))
 
+func _passagers(p: Vector2, nb: int) -> void:
+	_sur.draw_rect(Rect2(p + Vector2(-4, -15), Vector2(46, 20)), Color(0.08, 0.07, 0.05, 0.8))
+	_sur.draw_texture_rect(Style.image("i_ouvrier"), Rect2(p + Vector2(-2, -15), Vector2(19, 19)), false)
+	_sur.draw_string(Style.texte, p + Vector2(20, 1), str(nb), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Style.CREME)
+
+func parachuter(ids: Array) -> void:
+	for i in ids.size():
+		_sauts[ids[i]] = temps + 0.07 * i
+
+func poser(id: int) -> void:
+	## L'appareil descend au ras du sol le temps de déposer son monde.
+	if vues.has(id):
+		vues[id]["pose"] = temps + 1.6
+
+func _parachute(p: Vector2, e: Entite) -> void:
+	var t: float = temps - _sauts[e.id]
+	var k := clampf(t / 0.35, 0.15, 1.0) * clampf((CHUTE - t) / 0.25, 0.0, 1.0)
+	if k <= 0.0:
+		return
+	var c := p + Vector2(3.0 * sin(temps * 2.6 + e.id), -66)
+	var l := 27.0 * k
+	var h := 21.0 * k
+	var col: Color = couleur(e.joueur)
+	for s in [-1.0, -0.45, 0.45, 1.0]:
+		_sur.draw_line(c + Vector2(l * s, 0), p + Vector2(0, -30), Color(0.93, 0.90, 0.82, 0.7), 1.0, true)
+	for f in 6:
+		var pts := PackedVector2Array([c + Vector2(0, 3.0 * k)])
+		for q in 5:
+			var a := PI + PI * (f + q / 4.0) / 6.0
+			pts.append(c + Vector2(cos(a) * l, sin(a) * h))
+		_sur.draw_colored_polygon(pts, (col.lerp(Color.WHITE, 0.15) if f % 2 == 0 else Color("ece3cd")).darkened(0.22 * absf(f - 1.5) / 4.0))
+
 func _dessiner_mer() -> void:
 	nature.dessiner_eau(_sous)
 	ciel.dessiner_gouttes(_sous)
@@ -1034,7 +1085,7 @@ func _dessiner_mer() -> void:
 		for u in liste:
 			if u.type in Simulation.AVIATION and est_visible(u):
 				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
-				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type == "bombardier" else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
+				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type in ["bombardier", "cargo"] else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
 				_sous.draw_set_transform(Vector2.ZERO)
 	if sim.mers.is_empty():
 		return
@@ -1250,13 +1301,17 @@ func _dessiner_dessus() -> void:
 			if (e.pv < e.pv_max or choisis.has(e.id)) and e.abri == 0 and est_visible(e):
 				var grand: bool = e.type == "mammouth" or sim.carac(e).get("gros", false)
 				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else ({"lapin": -22, "castor": -24, "oie": -34, "sanglier": -44, "bison": -62}.get(e.type, -58) if e.joueur < 0 else -54))), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
+	for u in sim.unites[moi]:
+		if _nb_abrites.has(u.id) and est_visible(u):
+			_passagers(pos(u) + hauteur(u) + Vector2(-20, -84), _nb_abrites[u.id])
+	for id in _sauts:
+		if sim.ents.has(id) and est_visible(sim.ents[id]):
+			_parachute(pos(sim.ents[id]) + hauteur(sim.ents[id]), sim.ents[id])
 	for l in sim.batiments:
 		for b in l:
 			if b.joueur == moi and sim.carac(b).has("abri") and _nb_abrites.get(b.id, 0) > 0:
 				var p := vers_ecran(b.x, b.y) + Vector2(-14, -52 - b.taille * 26)
-				_sur.draw_rect(Rect2(p + Vector2(-4, -15), Vector2(46, 20)), Color(0.08, 0.07, 0.05, 0.8))
-				_sur.draw_texture_rect(Style.image("i_ouvrier"), Rect2(p + Vector2(-2, -15), Vector2(19, 19)), false)
-				_sur.draw_string(Style.texte, p + Vector2(20, 1), str(_nb_abrites[b.id]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Style.CREME)
+				_passagers(p, _nb_abrites[b.id])
 			if est_visible(b) and (b.pv < b.pv_max or not b.fini):
 				var p := vers_ecran(b.x, b.y) + Vector2(0, -30 - b.taille * 26)
 				if b.fini:

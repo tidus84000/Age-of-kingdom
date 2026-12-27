@@ -538,7 +538,7 @@
     "Astroport"
    ]
   ],
-  "role": "Forme ballons, chasseurs, bombardiers et hélicoptères. L'aviation survole murs, forêts et mers.",
+  "role": "Forme ballons, avions de transport, chasseurs, bombardiers et hélicoptères. L'aviation survole murs, forêts et mers.",
   "cout_ages": [
    [
     4,
@@ -567,6 +567,7 @@
   "armure": 0,
   "forme": [
    "ballon",
+   "cargo",
    "chasseur",
    "bombardier",
    "helico"

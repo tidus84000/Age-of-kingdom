@@ -52,11 +52,11 @@ var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "chasseur", "bombardier", "helico", "drone", "robot"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const A_BATIR := [["Économie", ["hutte", "depot", "champ", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "dome", "fusee"]]]
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "chasseur", "bombardier", "helico", "drone"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -1181,7 +1181,7 @@ func _panneau_selection(sel: Array) -> void:
 			_tuile("Construire", Style.icone("i_batir", 56), func():
 				onglet = "batir"
 				partie.selectionner([]))
-			if s.nombre(partie.moi, "transport") > 0:
+			if not partie.transports().is_empty():
 				_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(sel), 120)
 		return
 	var bats := partie.batiments_choisis()
@@ -1263,8 +1263,8 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Missiles", "prêt" if e.recharge == 0 else "%d s" % ceili(e.recharge / 10.0)])
 	if e.panne > s.tour:
 		l.append(["Piraté", "%d s" % ceili((e.panne - s.tour) / 10.0)])
-	if e.type == "transport":
-		l.append(["À bord", "%d / %d" % [s.abrites(e), c["places"]]])
+	if s.soute(e) > 0 and e.genre == Entite.UNITE:
+		l.append(["À bord", "%d / %d" % [s.abrites(e), s.soute(e)]])
 	if e.type in ["villageois", "peche"]:
 		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"], "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
 	for x in l:
@@ -1276,7 +1276,7 @@ func _fiche(e: Entite) -> Control:
 	return g
 
 static func bonus(c: Dictionary) -> String:
-	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois"}
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "cargo": "avions de transport", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois"}
 	var r := []
 	for k in c.get("bonus", {}):
 		if c["bonus"][k] > 100:
@@ -1302,15 +1302,15 @@ func _panneau_armee() -> void:
 	if visee != "" or quoi != Entite.LIBRE:
 		bo.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
 	_tuile("Repli", Style.icone("i_repli", 54), _repli)
-	var pleins := choix.filter(func(i): return s.ents[i].type == "transport" and s.abrites(s.ents[i]) > 0)
+	var pleins := choix.filter(func(i): return s.ents[i].genre == Entite.UNITE and s.abrites(s.ents[i]) > 0)
 	if not pleins.is_empty():
-		var bd := _tuile("Touche la rive" if debarquement else "Débarquer", Style.icone("i_drapeau", 54), func():
+		var bd := _tuile("Touche où" if debarquement else ("Parachuter" if pleins.all(func(i): return s.ents[i].type == "cargo") else "Débarquer"), Style.icone("i_drapeau", 54), func():
 			debarquement = not debarquement
-			message("Touche la terre où débarquer")
+			message("Touche la terre où les déposer")
 			rafraichir(), 126)
 		if debarquement:
 			bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
-	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and s.nombre(j, "transport") > 0:
+	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and not partie.transports().is_empty():
 		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.choix_militaires()), 120)
 	# Les types d'unités défilent du doigt quand il y en a beaucoup ; les ordres restent toujours visibles
 	var nb_types := 0

@@ -372,7 +372,7 @@ func _sur(e: Entite):
 	## Repère autour d'un élément de la carte ; au bord de l'écran s'il est plus loin.
 	if e == null:
 		return null
-	var p: Vector2 = partie.monde.position + (partie.monde.pos(e) + Monde.hauteur(e)) * partie.zoom
+	var p: Vector2 = partie.monde.position + (partie.monde.pos(e) + partie.monde.hauteur(e)) * partie.zoom
 	var ecran := Rect2(Vector2.ZERO, partie.taille_ecran())
 	if ecran.grow(-40).has_point(p) or not partie._doigts.is_empty():
 		_perdue = _t

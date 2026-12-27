@@ -106,6 +106,25 @@ def helico(a, r, i):
     if i == 6: [feu(r, g, np.array((1, 0, 0)), "#7fe6ff" if a == 9 else "#ffc14a", 1.2) for g in gs]
 
 
+def cargo(a, r, i):
+    """Transport de troupes : fuselage ventru, aile haute, rampe arrière."""
+    e = equipe(.66, .55); m = mat({6: "#6d7657", 8: "#59646e", 9: "#e4e8ec"}[a], .5, .12, 7, .07, .28, motif="panneau" if a == 9 else None); v = mat("#1d3040", .1, 0, 3, 0, .5); n = mat("#23282d", .5); lu = mat("#4fd2ff", lueur=7)
+    if a < 9:
+        fuselage(r, 1.3, .19, .26, m, 1.05); boule(.47, 0, .265, .165, m, 1.45, 1, .98, 4, parent=r); boite(0, 0, .09, .62, .24, .1, m, .04, 0, r); aile(r, .1, .92, .30, .40, m, .04 if a == 6 else .28, .045, .5)
+        derive(r, -.56, .36, .38, .26, e); aile(r, -.62, .36, .17, .70 if a == 8 else .36, m, .04 if a == 6 else .12)
+        for x in (-.18, -.02, .14, .30): [boule(x, s * .172, .31, .025, v, parent=r) for s in (-1, 1)]
+        boite(.56, 0, .335, .13, .19, .055, v, .02, 0, r); [boite(.08, s * .70, .452, .20, .17, .006, e, 0, 0, r) for s in (-1, 1)]; [boite(-.32, s * .165, .22, .13, .012, .13, e, 0, 0, r) for s in (-1, 1)]
+        for y in (.34, .60):
+            for s in (-1, 1):
+                if a == 6: cylindre((.02, s * y, .37 + y * .05), (.32, s * y, .37 + y * .05), .055, m, .05, 12, r); helice(r, .33, s * y, .37 + y * .05, .14)
+                else: q = .10 - (y - .3) * .28; cylindre((q - .02, s * y, .33 + y * .05), (q + .24, s * y, .33 + y * .05), .068, m, .04, 16, r); cylindre((q + .235, s * y, .33 + y * .05), (q + .245, s * y, .33 + y * .05), .055, n, n=16, parent=r)
+        if i == 6: boite(-.50, 0, .12, .30, .2, .03, n, .01, 0, r)
+    else:
+        boule(.02, 0, .28, .22, m, 2.7, 1.05, .8, 3, parent=r); boule(.44, 0, .35, .1, v, 1.4, 1.0, .6, 3, parent=r); aile(r, -.12, .70, .46, .30, m, .22, .05, .35); boite(-.05, 0, .455, .5, .14, .012, e, .003, 0, r)
+        for s in (-1, 1): cylindre((-.52, s * .34, .31), (-.02, s * .34, .31), .085, m, .05, 16, r); cylindre((-.545, s * .34, .31), (-.51, s * .34, .31), .072, lu, n=16, parent=r); derive(r, -.42, .36, .26, .22, e, s * .34); boite(.05, s * .225, .26, .46, .008, .014, lu, 0, 0, r)
+        if i == 6: boite(-.5, 0, .08, .24, .24, .03, lu, .01, 0, r)
+
+
 def drone(a, r, i):
     """Un essaim de trois petits quadricoptères."""
     b = mat("#3d464e" if a == 8 else "#e4e8ec", .4, .06, 5, .04, .4); lu = mat("#ff5a4a", lueur=9); e = equipe(.75, .4)
@@ -130,7 +149,7 @@ def robot(a, r, i):
 
 if __name__ == "__main__":
     P = {"ballon": ((4, 6, 8), (150, 150, 74, 112)), "chasseur": ((6, 7, 9), (160, 126, 80, 82)), "bombardier": ((5, 6, 8, 9), (230, 170, 114, 116)),
-         "helico": ((7, 8, 9), (190, 140, 96, 92)), "drone": ((8, 9), (110, 92, 55, 66)), "robot": ((8, 9), (92, 84, 44, 62))}
+         "helico": ((7, 8, 9), (190, 140, 96, 92)), "cargo": ((6, 8, 9), (230, 170, 114, 116)), "drone": ((8, 9), (110, 92, 55, 66)), "robot": ((8, 9), (92, 84, 44, 62))}
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         ages, c = P[g]
         for a in ([int(x) for x in sys.argv[2].split(",")] if len(sys.argv) > 2 else ages):

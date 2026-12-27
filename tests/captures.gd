@@ -366,6 +366,7 @@ func lecons() -> void:
 	await carcasses()
 	await peche()
 	await meteo()
+	await portage()
 	await films()
 	if OS.has_environment("LECONS"):
 		get_tree().quit(1 if erreurs > 0 else 0)
@@ -1150,3 +1151,53 @@ func ecrans_ciel() -> void:
 			break
 	await attendre(0.3)
 	await image("96_reglages")
+
+func portage() -> void:
+	## Embarquer à pied dans les trois appareils, puis les déposer de l'autre côté.
+	for x in [["ballon", 5, 3, "Débarquer"], ["helico", 8, 5, "Débarquer"], ["cargo", 6, 10, "Parachuter"]]:
+		p.nouvelle([{"civ": "russie", "niveau": 0}, {"civ": "chine", "niveau": 0}], {"taille": 48, "age": x[1]})
+		await attendre(0.3)
+		var e: Partie = p.ecran
+		e.monde.tout_reveler()
+		var d: Vector2i = e.sim.departs[0]
+		var engin: Entite = e.sim._creer_unite(x[0], 0, e.sim._places(d + Vector2i(7, 7), 1)[0])
+		var gens := []
+		for c in e.sim._places(d + Vector2i(5, 5), x[2] + 2):
+			gens.append(e.sim._creer_unite("tir" if gens.size() % 2 else "lance", 0, c).id)
+		await attendre(0.2)
+		e.selectionner(gens)
+		e.zoom = 1.0
+		e.centre = Monde.vers_ecran(d.x * 1000 + 5000, d.y * 1000 + 5000)
+		await attendre(0.3)
+		await bouton("Embarquer")
+		avancer(12)
+		await attendre(0.8)
+		verifier(x[0] + " : l'appareil s'est posé", e.monde.vues[engin.id].get("alt", 1.0) < 0.4 or e.sim.abrites(engin) > 0)
+		await image("97_%s_montee" % x[0])
+		avancer(150)
+		verifier(x[0] + " : plein", e.sim.abrites(engin) == x[2])
+		e.selectionner([engin.id])
+		await attendre(0.3)
+		await image("97_%s_plein" % x[0])
+		await bouton(x[3])
+		verifier(x[0] + " : on attend le lieu", e.hud.debarquement)
+		await doigt(libre(e))
+		verifier(x[0] + " : ordre donné", not e.hud.debarquement)
+		for i in 200:
+			if e.sim.abrites(engin) == 0:
+				break
+			avancer(1)
+		verifier(x[0] + " : vide", e.sim.abrites(engin) == 0)
+		e.centre = e.monde.pos(engin)
+		await attendre(0.5)
+		await image("97_%s_depose" % x[0])
+		await attendre(3.0)
+		verifier(x[0] + " : tout le monde au sol", e.monde._sauts.is_empty())
+		if x[0] == "cargo":
+			var a: Entite = e.sim._creer_batiment("aerodrome", 0, d.x + 9, d.y - 2, true)
+			await attendre(0.2)
+			e.selectionner([a.id])
+			await attendre(0.3)
+			await image("97_aerodrome")
+		e.quitter.emit()
+		await attendre(0.2)

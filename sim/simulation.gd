@@ -19,9 +19,9 @@ const VERSION := 7
 const MURS := ["mur", "porte"]
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport"]
-const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone"]
+const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo"]
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
-const PAISIBLES := ["transport", "ballon"]  # n'attaquent jamais
+const PAISIBLES := ["transport", "ballon", "cargo"]  # n'attaquent jamais
 const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
 const DUREE_FUSEE := 900  # 90 secondes à tenir
@@ -454,7 +454,7 @@ func duree(j: int, x: String) -> int:
 	if x.begins_with("@"):
 		return Donnees.technologies[x.substr(1)]["temps"]
 	# Un guerrier se forme lentement : une armée se prépare, elle ne surgit pas
-	var civil: bool = x in ["villageois", "peche", "transport"] or Donnees.unites[x].get("champion", false) or mission.get("id", 0) < 0  # et pas d'attente dans le didacticiel
+	var civil: bool = x in ["villageois", "peche", "transport", "cargo"] or Donnees.unites[x].get("champion", false) or mission.get("id", 0) < 0  # et pas d'attente dans le didacticiel
 	return stats[j][x]["temps"] * (100 if civil else (INSTRUCTION if mission.is_empty() else INSTRUCTION_MISSION)) / 100
 
 func en_recherche(j: int, tech: String) -> bool:
@@ -700,11 +700,19 @@ func _executer(c: Dictionary) -> void:
 		"embarquer":
 			_embarquer(j, c["ids"], c["cibles"])
 		"debarquer":
+			var rang := 0
 			for u in _mes_unites(j, c["ids"]):
-				if u.type == "transport":
+				if abrites(u) > 0 or u.type == "transport":
 					var p := Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1))
 					u.ralliement = p
-					u.dest = _places(p / CASE, 1, _mer)[0] * CASE + Vector2i(CASE / 2, CASE / 2)
+					if milieu(u.type) == 2:
+						# Plusieurs appareils : chacun largue un peu à côté du précédent
+						u.dest = _places(p / CASE, rang * 5 + 1, grille)[rang * 5] * CASE + Vector2i(CASE / 2, CASE / 2)
+						rang += 1
+					else:
+						u.dest = _places(p / CASE, 1, _mer)[0] * CASE + Vector2i(CASE / 2, CASE / 2)
+					u.cible = 0
+					u.consigne = Entite.LIBRE
 					u.etat = Entite.DEBARQUE
 					_tracer(u, u.dest / CASE)
 		"relais":  # un joueur a quitté la partie en réseau : un bot prend sa place
@@ -1345,7 +1353,7 @@ func avancer() -> void:
 				_villageois(u)
 			elif u.type == "pretre":
 				_pretre(u)
-			elif u.type in PAISIBLES:
+			elif u.type in PAISIBLES or (u.type == "helico" and (u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and u.cible == 0 and _attendu(u)))):
 				_voyager(u)
 			elif u.type == "peche":
 				_pecheur(u)
@@ -1496,10 +1504,10 @@ func _enterrer() -> void:
 				evenements.append({"t": "mort", "id": e.id, "x": e.x, "y": e.y, "type": e.type, "j": e.joueur})
 				if e.joueur >= 0:
 					joueurs[e.joueur]["bilan"]["perdus"] += 1
-				if e.type == "transport":
+				if soute(e) > 0 or e.type == "ballon":
 					for u in unites[e.joueur]:
 						if u.abri == e.id:
-							u.pv = 0  # tout le monde coule
+							u.pv = 0  # tout le monde coule, ou tombe
 							_morts = true
 				if not mission.is_empty():
 					Mission.compter(self, e)
@@ -2262,29 +2270,49 @@ func _convertir(v: Entite, j: int) -> void:
 
 # ---------------------------------------------------------------- transports
 
+func soute(u: Entite) -> int:
+	## Passagers que peut prendre un bateau ou un appareil.
+	return carac(u).get("places", 0)
+
+func embarquable(u: Entite, b: Entite) -> bool:
+	## Par les airs, seulement des gens à pied ; un bateau prend aussi montures et engins.
+	return milieu(u.type) == 0 and soute(b) > 0 and (milieu(b.type) == 1 or not carac(u).get("gros", false))
+
+func _attendu(b: Entite) -> bool:
+	for u in unites[b.joueur]:
+		if u.etat == Entite.EMBARQUE and u.cible == b.id:
+			return true
+	return false
+
 func _embarquer(j: int, ids: Array, cibles: Array) -> void:
 	var gens: Array = _mes_unites(j, ids).filter(func(u): return milieu(u.type) == 0 and u.abri == 0)
-	var bateaux: Array = _mes_unites(j, cibles).filter(func(u): return u.type == "transport")
+	var bateaux: Array = _mes_unites(j, cibles).filter(func(u): return soute(u) > 0)
 	if gens.is_empty() or bateaux.is_empty():
 		return
 	var somme := Vector2i.ZERO
 	for u in gens:
 		somme += Vector2i(u.x, u.y)
 	# Les bateaux viennent au plus près de la troupe
-	var quais := _places(somme / gens.size() / CASE, bateaux.size(), _mer)
-	var i := 0
+	var centre: Vector2i = somme / gens.size() / CASE
+	var quais := _places(centre, bateaux.size(), _mer)
+	var pistes := _places(centre, bateaux.size() * 6, grille)  # les appareils se posent espacés
 	for k in bateaux.size():
 		var b: Entite = bateaux[k]
-		var libres: int = carac(b)["places"] - abrites(b)
-		if libres <= 0 or i >= gens.size():
+		var libres: int = soute(b) - abrites(b)
+		var monte: Array = gens.filter(func(u): return embarquable(u, b)).slice(0, maxi(0, libres))
+		if monte.is_empty():
 			continue
+		var quai: Vector2i = pistes[k * 6] if milieu(b.type) == 2 else quais[k]
+		b.cible = 0
+		b.consigne = Entite.LIBRE
 		b.etat = Entite.MARCHE
-		b.dest = quais[k] * CASE + Vector2i(CASE / 2, CASE / 2)
-		_tracer(b, quais[k])
-		var rive := _places(quais[k], mini(libres, gens.size() - i), grille)
-		for q in rive:
-			var u: Entite = gens[i]
-			i += 1
+		b.dest = quai * CASE + Vector2i(CASE / 2, CASE / 2)
+		_tracer(b, quai)
+		var rive := _places(quai, monte.size(), grille)
+		for i in monte.size():
+			var q: Vector2i = rive[i]
+			var u: Entite = monte[i]
+			gens.erase(u)
 			_retenir(u)
 			u.etat = Entite.EMBARQUE
 			u.cible = b.id
@@ -2301,7 +2329,7 @@ func _rejoindre_bateau(u: Entite) -> void:
 		u.dest = Vector2i(u.x, u.y)
 		return
 	if distance(u, b) <= 2800:
-		if abrites(b) < carac(b)["places"]:
+		if abrites(b) < soute(b):
 			u.abri = b.id
 			u.cible = 0
 			u.etat = Entite.ABRITE
@@ -2346,7 +2374,7 @@ func _voyager(u: Entite) -> void:
 		v.etat = Entite.REPOS
 		v.dest = Vector2i(v.x, v.y)
 		ids.append(v.id)
-	evenements.append({"t": "debarque", "j": u.joueur, "x": u.x, "y": u.y})
+	evenements.append({"t": "debarque", "j": u.joueur, "x": u.x, "y": u.y, "id": u.id, "ids": ids, "para": u.type == "cargo"})
 	_deplacer_groupe(u.joueur, ids, u.ralliement, Entite.ASSAUT)
 
 func _soigneur(u: Entite) -> void:

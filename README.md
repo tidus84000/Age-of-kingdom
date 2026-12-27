@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.11.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.12.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -66,6 +66,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 **Styles des ordinateurs :** équilibré, agressif, bâtisseur ou savant, au choix ou tirés au sort pour chaque rival (`STYLES` dans `sim/bot.gd`).
 
 **Didacticiel :** 37 leçons en six chapitres, dont un avancé (marché, mer, ciel, piratage, missile), avec un repère sur ce qu'il faut toucher (`jeu/didacticiel.gd`).
+
+**Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
 **Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
 

@@ -282,11 +282,15 @@ func _evenements() -> void:
 				elif sim.ennemis(moi, ev["j"]):
 					hud.message("%s a fait venir : %s !" % [nom(ev["j"]), qui], Style.ROUGE)
 			"debarque":
+				if ev["para"]:
+					monde.parachuter(ev["ids"])
+				elif Simulation.milieu(sim.ents[ev["id"]].type if sim.ents.has(ev["id"]) else "transport") == 2:
+					monde.poser(ev["id"])
 				if ev["j"] == moi:
 					Son.jouer("pose")
 			"sans_rive":
 				if ev["j"] == moi:
-					hud.message("Impossible de débarquer ici : trop loin de la rive", Style.ROUGE)
+					hud.message("Impossible de débarquer ici : aucune terre libre à côté", Style.ROUGE)
 			"relais":
 				hud.message("%s est parti : un bot le remplace" % nom(ev["j"]), Style.GRIS)
 	sim.evenements.clear()
@@ -384,7 +388,7 @@ func _toucher(p: Vector2) -> Entite:
 			if u.abri > 0 or not monde.est_visible(u):
 				continue
 			var gros: bool = u.type == "mammouth"
-			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else (-12 if u.joueur < 0 else -24)) + Monde.hauteur(u)) - (28.0 if gros else 0.0)
+			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else (-12 if u.joueur < 0 else -24)) + monde.hauteur(u)) - (28.0 if gros else 0.0)
 			# Un guerrier ou un ennemi est plus facile à toucher qu'un villageois au travail
 			if u.type == "villageois" and u.joueur == moi:
 				d += 9
@@ -465,7 +469,7 @@ func _tap(p: Vector2) -> void:
 		return
 	if hud.debarquement:
 		hud.debarquement = false
-		var bateaux := miennes.filter(func(i): return sim.ents[i].type == "transport")
+		var bateaux := miennes.filter(func(i): return sim.abrites(sim.ents[i]) > 0)
 		if not bateaux.is_empty():
 			ordre({"t": "debarquer", "ids": bateaux, "x": int(but.x), "y": int(but.y)})
 			monde.marquer(m, Style.OCRE)
@@ -586,21 +590,40 @@ func renforcer(g: Entite) -> void:
 		monde.marquer(monde.pos(g), Style.OCRE)
 	selectionner([g.id])
 
+func transports() -> Array:
+	## Bateaux et appareils où il reste de la place.
+	return sim.unites[moi].filter(func(u): return sim.soute(u) > sim.abrites(u))
+
 func embarquer(ids: Array) -> void:
-	## Vers les transports choisis, sinon vers les plus proches qui ont de la place.
-	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0)
+	## Vers les transports choisis, sinon vers les plus proches. Montures et engins ne vont que sur les bateaux.
+	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].abri == 0)
 	if gens.is_empty():
 		return
 	var u0: Entite = sim.ents[gens[0]]
-	var bateaux: Array = sim.unites[moi].filter(func(u): return u.type == "transport" and sim.abrites(u) < sim.carac(u)["places"])
-	bateaux.sort_custom(func(a, b): return (a.id in ids and not b.id in ids) or ((a.id in ids) == (b.id in ids) and sim.distance(u0, a) < sim.distance(u0, b)))
-	if bateaux.is_empty():
-		hud.message("Aucun transport libre : forme-en un au port", Style.ROUGE)
+	var libres := transports()
+	if libres.is_empty():
+		hud.message("Aucun transport libre : forme-en un au port ou à l'aérodrome", Style.ROUGE)
 		return
-	bateaux = bateaux.slice(0, ceili(gens.size() / 10.0))
-	ordre({"t": "embarquer", "ids": gens, "cibles": bateaux.map(func(u): return u.id)})
-	hud.message("Tout le monde à bord !")
-	Son.jouer("clic")
+	# Un hélicoptère qui n'a pas été choisi ne vient qu'en dernier recours
+	var rang := func(b: Entite) -> int: return (0 if b.id in ids else 10000000) + sim.distance(u0, b) + (60000 if b.type == "helico" else 0)
+	libres.sort_custom(func(a, b): return rang.call(a) < rang.call(b))
+	var reste := gens.duplicate()
+	var cibles := []
+	for b in libres:
+		var pris: Array = reste.filter(func(i): return sim.embarquable(sim.ents[i], b)).slice(0, sim.soute(b) - sim.abrites(b))
+		if pris.is_empty():
+			continue
+		cibles.append(b.id)
+		for i in pris:
+			reste.erase(i)
+	if cibles.is_empty():
+		hud.message("Montures et engins ne prennent que le bateau", Style.ROUGE)
+		return
+	ordre({"t": "embarquer", "ids": gens, "cibles": cibles})
+	if reste.is_empty():
+		hud.message("Tout le monde à bord !")
+	else:
+		hud.message("À bord ! %d restent à terre, faute de place" % reste.size(), Style.OCRE)
 
 func _aider(ids: Array, b: Entite) -> bool:
 	var v := ids.filter(func(i): return sim.ents[i].type == "villageois")

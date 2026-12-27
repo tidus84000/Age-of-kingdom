@@ -22,6 +22,8 @@ func _init() -> void:
 		_styles(int(a[1]))
 	elif a[0] == "chasse":
 		ok = _chasse()
+	elif a[0] == "portage":
+		ok = _portage()
 	elif a[0] == "climat":
 		ok = _climat()
 	elif a[0] == "carcasses":
@@ -69,6 +71,7 @@ func _verifier() -> bool:
 		ok = _dire("déterminisme et sauvegarde à %d joueurs" % x[0].size(), a.empreinte() == b.empreinte()) and ok
 	ok = _climat() and ok
 	ok = _chasse() and ok
+	ok = _portage() and ok
 	# 2. Les parties se terminent
 	var finies := 0
 	for g in 4:
@@ -1100,3 +1103,47 @@ func _chasse() -> bool:
 			ok = _dire("la chasse nourrit : +%d" % (s.joueurs[0]["stock"][0] - stock), s.joueurs[0]["stock"][0] > stock) and ok
 	var s := Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]))
 	return _dire("guerriers plus longs à former : %d s, villageois %d s" % [s.duree(0, "melee") / 10, s.duree(0, "villageois") / 10], s.duree(0, "melee") >= 200 and s.duree(0, "villageois") <= 100) and ok
+
+func _portage() -> bool:
+	## Montgolfière, hélicoptère et avion : par-dessus la mer, à pied seulement, et tous perdus si l'appareil tombe.
+	var ok := true
+	for x in [["ballon", 5, 3], ["helico", 7, 5], ["cargo", 6, 10]]:
+		var s := Simulation.nouvelle(12, camps(["europe", "inde"], [0, 0]), {"age": x[1], "relief": "iles", "taille": 64})
+		var d: Vector2i = s.departs[0]
+		var engin := s._creer_unite(x[0], 0, s._places(d + Vector2i(-6, 0), 1, s.grille)[0])
+		var ids := []
+		for p in s._places(d + Vector2i(4, 4), 12):
+			ids.append(s._creer_unite("lance", 0, p).id)
+		var char_ := s._creer_unite("monte", 0, s._places(d + Vector2i(4, 7), 1)[0])
+		s.commander({"j": 0, "t": "embarquer", "ids": [char_.id] + ids, "cibles": [engin.id]})
+		for i in 400:
+			s.avancer()
+		var montes := s.abrites(engin)
+		ok = _dire("%s : %d à bord sur %d places, le char reste à terre" % [x[0], montes, x[2]], montes == x[2] and char_.abri == 0) and ok
+		var b := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+		var but: Vector2i = s._places(s.departs[1] + Vector2i(9, 0), 1)[0]
+		for z in [s, b]:
+			z.commander({"j": 0, "t": "debarquer", "ids": [engin.id], "x": but.x * 1000, "y": but.y * 1000})
+		var arrives := 0
+		for i in 900:
+			s.avancer()
+			b.avancer()
+			for ev in s.evenements:
+				if ev["t"] == "debarque":
+					arrives = ev["ids"].filter(func(k): return s.ile(s.case_de(s.ents[k])) == s.ile(but)).size()
+			s.evenements.clear()
+		ok = _dire("%s : %d déposés sur l'autre île, identique après sauvegarde" % [x[0], arrives], arrives == x[2] and s.abrites(engin) == 0 and s.empreinte() == b.empreinte()) and ok
+	var s := Simulation.nouvelle(12, camps(["europe", "inde"], [0, 0]), {"age": 6})
+	var avion := s._creer_unite("cargo", 0, s.departs[0] + Vector2i(5, 5))
+	var gens := []
+	for p in s._places(s.departs[0] + Vector2i(4, 4), 4):
+		gens.append(s._creer_unite("melee", 0, p))
+	s.commander({"j": 0, "t": "embarquer", "ids": gens.map(func(u): return u.id), "cibles": [avion.id]})
+	for i in 200:
+		s.avancer()
+	var dedans := s.abrites(avion)
+	avion.pv = 0
+	s._morts = true
+	for i in 5:
+		s.avancer()
+	return _dire("avion abattu : %d passagers perdus" % dedans, dedans == 4 and gens.all(func(u): return not s.ents.has(u.id))) and ok
