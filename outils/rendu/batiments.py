@@ -682,6 +682,38 @@ def marche(a):
     drapeau(-1.15, 1.05, 1.1, .36)
 
 
+def enclos(a):
+    """Enclos à moutons : clôture, abri, abreuvoir et foin. Les bêtes sont dessinées par le jeu."""
+    v = 0 if a <= 4 else 1 if a <= 7 else 2; r = 1.36; random.seed(8); b = nu(("#7d5a38", "#8d9399", "#d5dade")[v], rug=(.85, .5, .35)[v], metal=(0, .5, .2)[v]); lu = nu("#4fd2ff", lueur=6)
+    objet([V(0, 0, .006)] + [V((r - .03) * max(-1, min(1, 1.25 * math.cos(k / 48 * 6.2832))), (r - .03) * max(-1, min(1, 1.25 * math.sin(k / 48 * 6.2832))), .005) for k in range(48)], [(0, k + 1, (k + 1) % 48 + 1) for k in range(48)], mat("#76703a", 1, .35, 7, .3))
+    brins([((x, y, 0), (x + random.gauss(0, .03), y + random.gauss(0, .03), random.uniform(.04, .11)), .022) for x, y in ((random.uniform(-r, r), random.uniform(-r, r)) for _ in range(1500))], mat("#6f8a35", .95, .4, 12, 0))
+    n = 9
+    for k in range(n):
+        q = -r + 2 * r * k / (n - 1)
+        for x, y in ((q, -r), (q, r), (-r, q), (r, q)):
+            if v == 0: cylindre((x, y, 0), (x + random.gauss(0, .012), y + random.gauss(0, .012), random.uniform(.30, .36)), .030, b, .026, 8)
+            else: cylindre((x, y, 0), (x, y, .33), .018, b, n=8)
+            if v == 2: boule(x, y, .345, .022, lu, n=2)
+    for z in ((.12, .24) if v == 0 else (.09, .17, .25, .32)):
+        e = .018 if v == 0 else .007
+        for s in (-1, 1): cylindre((-r, s * r, z), (r, s * r, z), e, b, n=6); cylindre((s * r, -r, z), (s * r, r, z), e, b, n=6)
+    # l'abri, dans le coin du fond
+    x, y, h = -.72, .72, .46
+    if v == 0:
+        w = mat("#6f4f31", .85, .3, 12, .4, motif="planche"); boite(x, y + .42, 0, .98, .05, h, w, .01); boite(x - .46, y, 0, .05, .86, h, w, .01); [cylindre((x + .44, y + s * .38, 0), (x + .44, y + s * .38, h + (.10 if s > 0 else 0)), .032, b) for s in (-1, 1)]
+        tuiles(x, y, h, 1.12, 1.0, .30, max(a, 2), axe=0) if a >= 2 else None
+        l = []; c = "#c0a056"
+        for _ in range(900): u, q = random.uniform(-.56, .52), random.uniform(-.52, .50); z = lambda q: h + .02 + (q + .5) * .20; l.append(((x + u, y + q, z(q) + .03), (x + u + random.gauss(0, .02), y + q - .16, z(q - .16) + .02), .024))
+        vs = [V(x - .56, y - .52, h + .02), V(x + .56, y - .52, h + .02), V(x + .56, y + .50, h + .22), V(x - .56, y + .50, h + .22)]; objet(vs + [q + Vector((0, 0, .035)) for q in vs], [(0, 1, 2, 3), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)], mat(c, .95, .3, 20, .3)); brins(l, mat(c, .95, .4, 26, 0))
+    elif v == 1:
+        w = mat("#a33e30", .7, .15, 12, .25, motif="planche"); boite(x, y, 0, .98, .84, h, w, .01); murs_pignon(x, y, h, .98, .84, .30, w, 1); tuiles(x, y, h, 1.10, .96, .32, 5, axe=1); boite(x + .50, y, 0, .02, .34, .36, nu("#efe9dc"), 0); boite(x + .51, y, 0, .02, .27, .32, nu("#3a2f28"), 0)
+    else:
+        m = mat("#e4e8ec", .35, .05, 5, .08, .15, motif="panneau"); boite(x, y, 0, 1.0, .86, h, m, .05); boite(x, y, h, .84, .70, .05, nu("#1d2c48", rug=.15, metal=.4), .01); boite(x + .505, y, .04, .012, .40, .30, lu, 0); [boite(x - .28 + .28 * k, y, h + .052, .012, .70, .004, nu("#8fa6c8"), 0) for k in range(3)]
+    boite(x, y - .455 if v != 0 else y - .50, h - (.02 if v else -.0), .60, .02, .12, equipe(.7, .5), .004)  # la bannière du camp
+    boite(.86, .95, 0, .56, .20, .11, nu("#8b8f92" if v else "#6a4a2e"), .01); boite(.86, .95, .095, .50, .14, .012, nu("#5aa3c4", rug=.1), 0)
+    for k in range(3 if v < 2 else 1): cylindre((.98, .42 - .20 * k, .10), (1.18, .42 - .20 * k, .10), .10, mat("#cda84a", .95, .35, 26, .4), n=16)
+
+
 def champ(a):
     v = 0 if a <= 4 else 1 if a <= 7 else 2
     random.seed(3)
@@ -1107,7 +1139,7 @@ def dome(a):
 
 # largeur, hauteur, ancre x, ancre y, en pixels de jeu
 TAILLES = {"hutte": (240, 190, 104, 132), "foyer": (364, 330, 164, 238), "depot": (240, 180, 104, 124), "camp": (360, 256, 164, 166),
-           "atelier": (360, 266, 164, 176), "marche": (360, 256, 164, 166), "champ": (200, 124, 100, 66), "tour": (120, 190, 52, 158), "fusee": (420, 400, 206, 290),
+           "atelier": (360, 266, 164, 176), "marche": (360, 256, 164, 166), "champ": (200, 124, 100, 66), "enclos": (330, 216, 158, 126), "tour": (120, 190, 52, 158), "fusee": (420, 400, 206, 290),
            "chateau": (460, 420, 206, 300), "port": (360, 290, 164, 200),
            "eglise": (360, 380, 164, 290), "universite": (360, 330, 164, 240), "aerodrome": (360, 330, 164, 240),
            "centrale": (360, 330, 164, 240), "serveur": (360, 330, 164, 240), "silo": (240, 230, 104, 172), "dome": (240, 220, 104, 162),
@@ -1127,11 +1159,11 @@ if __name__ == "__main__":
                 if a not in ((3,) if t == "pilotis" else (1, 2, 3, 4)): continue
                 nom, w = f"{t}_{a}", (a * 96 + 40, a * 48 + 80, a * 48 + 16, a * 24 + 56)
             else:
-                if (t == "champ" and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t in ("marche", "chateau") and a < 2) or (t == "port" and a not in (0, 3, 5, 8)) or (t in ("eglise", "universite") and a not in (3, 5, 8)) or (t == "aerodrome" and a not in (4, 6, 9)) or (t in ("centrale", "silo") and a not in (7, 9)) or (t in ("serveur", "dome") and a not in (8, 9)): continue
+                if (t in ("champ", "enclos") and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t in ("marche", "chateau") and a < 2) or (t == "port" and a not in (0, 3, 5, 8)) or (t in ("eglise", "universite") and a not in (3, 5, 8)) or (t == "aerodrome" and a not in (4, 6, 9)) or (t in ("centrale", "silo") and a not in (7, 9)) or (t in ("serveur", "dome") and a not in (8, 9)): continue
                 nom, w = f"{t}_{a}", TAILLES[t]
             random.seed(a * 7 + len(t))
             neuf(); bpy.context.scene.cycles.samples = 26
-            AGE = a if t not in ("fusee", "champ", "port", *SOLS) else 0
+            AGE = a if t not in ("fusee", "champ", "enclos", "port", *SOLS) else 0
             ombre_sol(); globals()[t](*((a % 10, a // 10) if t in ("charpente", "echafaudage") else (a,)))
             if t in ("hutte", "foyer", "depot", "camp", "atelier", "marche", "eglise", "universite"): decor(3 if t not in ("hutte", "depot") else 2, a)
             if t == "foyer": porte_flamme(a)

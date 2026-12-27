@@ -140,6 +140,10 @@ func _economie(s: Simulation) -> void:
 	if reste < 500 and champs < besoin and chantiers.get("champ", 0) == 0:
 		if _batir(s, "champ", foyer, 4):
 			return
+	# Quelques moutons, une fois les champs en place
+	if s.joueurs[j]["age"] >= 1 and champs >= 2 and s.joueurs[j]["niveau"] >= 3 and s.nombre(j, "enclos") < 2 and chantiers.get("enclos", 0) == 0:
+		if _batir(s, "enclos", foyer, 5):
+			return
 	# Un dépôt près des récoltes lointaines
 	if chantiers.get("depot", 0) == 0 and vill >= 7:
 		for u in s.unites[j]:
@@ -463,7 +467,7 @@ func _armee(s: Simulation) -> void:
 		var proie: Entite = null
 		var md := 17000
 		for m in s.unites[-1]:
-			if not m.type in ["mammouth", "bison"]:
+			if not m.type in ["mammouth", "bison", "rhinolaineux", "aurochs"]:
 				continue
 			var d := s.distance(m, foyer)
 			if d < md:

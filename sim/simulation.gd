@@ -42,6 +42,8 @@ var n := 48  # côté de la carte, en cases
 var pop_max := 100
 var departs: Array = []
 var graine := 0
+var faune := 0  # 1 : les prédateurs s'en prennent aux villageois isolés
+var faune_but := 0  # viande sur pied que la nature cherche à garder
 var climat := 0  # 1 : la nuit tombe et le temps change
 var meteo := 0  # météo du tour, voir Climat
 var _vue := 100
@@ -88,7 +90,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	s.rng.seed = p_graine
 	s.n = options.get("taille", 48)
 	var age: int = options.get("age", 0)
-	var c := Carte.generer(p_graine, s.n, camps.size(), options.get("relief", "terres"))
+	var c := Carte.generer(p_graine, s.n, camps.size(), options.get("relief", "terres"), Faune.epoque(age), camps.map(func(c): return c["civ"]))
 	s.eau = c.eau
 	s.departs = c.departs
 	s.relief = c.relief
@@ -118,8 +120,11 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		var f := s._creer_batiment("foyer", j, d.x, d.y, true)
 		for i in 5 + mini(age, 5):
 			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
-	for p in ([] if s.planete != "" else c.mammouths):
-		s._creer_unite("mammouth", NEUTRE, p)
+	s.faune = options.get("faune", 0)
+	for i in (0 if s.planete != "" else c.mammouths.size()):
+		var gros := Faune.gros(Faune.epoque(age), i)
+		if gros != "":
+			s._creer_unite(gros, NEUTRE, c.mammouths[i])
 	for x in ([] if s.planete != "" else c.faune):
 		s._creer_unite(x[0], NEUTRE, x[1])
 	s._apres_joueurs()
@@ -1379,6 +1384,7 @@ func avancer() -> void:
 			_servir_attente(j)
 	_evoluer()
 	_revenus()
+	_nature()
 	_impacts()
 	if tour % 10 == 0:
 		_decomposer()
@@ -1447,6 +1453,14 @@ func _revenus() -> void:
 					joueurs[j]["stock"][5] += stats[j]["centrale"]["produit"] * (100 + stats[j]["special"]["centrale"]) / 100
 		if tour % 20 == 0 and ressource_ouverte(j, 4):
 			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true)) * (1 + stats[j]["special"]["or_marche"])
+		if tour % 200 == 0:
+			for b in batiments[j]:
+				if b.type == "enclos" and b.fini and b.pv > 0:
+					# Le troupeau grandit avec les époques
+					var viande: int = stats[j]["enclos"]["viande"] + joueurs[j]["age"] / 2
+					joueurs[j]["stock"][0] += viande
+					joueurs[j]["bilan"]["recolte"] += viande
+					evenements.append({"t": "enclos", "j": j, "id": b.id, "x": b.x, "y": b.y, "n": viande})
 		if joueurs[j]["age"] < 9:
 			continue
 		var prete := false
@@ -2551,6 +2565,8 @@ func _batiment_proche(u: Entite) -> Entite:
 
 func _animal(u: Entite) -> void:
 	## Les gros font face, les petits détalent un instant puis se remettent à brouter.
+	if u.type in Faune.PREDATEURS and mission.is_empty() and _chasser(u):
+		return
 	if u.cible != 0:
 		var v: Entite = ents.get(u.cible)
 		if carac(u)["attaque"] == 0:
@@ -2558,7 +2574,7 @@ func _animal(u: Entite) -> void:
 			if v:
 				_fuir(u, v)
 		else:
-			var loin := maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 7 * CASE
+			var loin := maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > (14 if v and v.joueur < 0 else 7) * CASE  # le loup suit sa proie plus loin
 			if v == null or v.pv <= 0 or loin:
 				u.cible = 0
 				_tracer(u, u.dest / CASE)
@@ -2575,6 +2591,142 @@ func _animal(u: Entite) -> void:
 			var p := u.dest / CASE + Vector2i(rng.randi_range(-2, 2), rng.randi_range(-2, 2))
 			if dedans(p) and not grille.is_point_solid(p):
 				_tracer(u, p)
+
+func _chasser(u: Entite) -> bool:
+	## Un prédateur blessé décroche ; sinon il cherche une proie, ou un villageois à l'écart.
+	if u.cible != 0:
+		var v: Entite = ents.get(u.cible)
+		if v and v.joueur >= 0 and u.pv < u.pv_max * 2 / 5:
+			u.cible = 0
+			u.recharge = 0
+			u.ronde = tour + 600
+			_fuir(u, v)
+			return true
+		return false
+	if u.ronde == 0:
+		u.ronde = tour + 200 + u.id % 400
+	if (tour + u.id) % 10 != 0 or tour < u.ronde:
+		return false
+	var mieux: Entite = null
+	if faune == 1 and tour > 1800 and u.type in Faune.DANGEREUX:
+		var md := (6 if climat == 1 and Climat.obscurite(tour) >= 50 else 3) * CASE
+		for j in joueurs.size():
+			for v in unites[j]:
+				if v.type == "villageois" and v.abri == 0 and v.pv > 0 and distance(u, v) < md and _isole(v, u):
+					md = distance(u, v)
+					mieux = v
+	if mieux == null:
+		var md := 8 * CASE
+		for v in unites[NEUTRE]:
+			if v.pv > 0 and v.type in (Faune.PETITES_PROIES if u.type == "goupil" else Faune.PETITES_PROIES + ["biche", "cerf", "castor", "raton", "renne", "chamois"]) and distance(u, v) < md:
+				md = distance(u, v)
+				mieux = v
+	u.ronde = tour + (900 if mieux else 30)
+	if mieux:
+		u.cible = mieux.id
+		u.chemin = PackedInt32Array()
+	return false
+
+func _isole(v: Entite, u: Entite) -> bool:
+	## Ni maison, ni compagnon, ni déjà deux bêtes sur lui.
+	for b in batiments[v.joueur]:
+		if b.type != "champ" and distance(v, b) < 6 * CASE:
+			return false
+	for x in unites[v.joueur]:
+		if x.id != v.id and x.abri == 0 and distance(v, x) < 3 * CASE:
+			return false
+	return unites[NEUTRE].filter(func(x): return x.id != u.id and x.cible == v.id).size() < 2
+
+func _secourir(v: Entite, a: Entite) -> void:
+	## Un villageois mordu se défend, et les guerriers au repos accourent.
+	if v.type == "villageois" and v.etat != Entite.ATTAQUE and v.etat != Entite.MARCHE:
+		_retenir(v)
+		v.etat = Entite.ATTAQUE
+		v.cible = a.id
+		v.chemin = PackedInt32Array()
+	for u in unites[v.joueur]:
+		if u.etat == Entite.REPOS and u.cible == 0 and u.abri == 0 and est_militaire(u) and carac(u)["attaque"] > 0 and distance(u, a) < 8 * CASE and _peut_viser(u, a) and not u.type in PAISIBLES:
+			u.etat = Entite.ATTAQUE
+			u.cible = a.id
+			u.chemin = PackedInt32Array()
+
+func _a_lecart(p: Vector2i, cases: int) -> bool:
+	## Personne ne peut voir cet endroit.
+	for j in joueurs.size():
+		for l in [unites[j], batiments[j]]:
+			for e in l:
+				if maxi(absi(e.x / CASE - p.x), absi(e.y / CASE - p.y)) < cases:
+					return false
+	return true
+
+func _nature() -> void:
+	## Toutes les 30 secondes : les espèces d'une époque passée s'en vont à l'écart des regards, d'autres arrivent.
+	if tour % 300 != 0 or planete != "" or not mission.is_empty():
+		return
+	var viande := 0
+	var nb := {}
+	for u in unites[NEUTRE]:
+		viande += carac(u)["viande"]
+		nb[u.type] = nb.get(u.type, 0) + 1
+	if faune_but == 0:
+		faune_but = maxi(1, viande * 60 / 100)
+	var age := 0
+	for j in joueurs.size():
+		if not joueurs[j]["elimine"]:
+			age = maxi(age, joueurs[j]["age"])
+	var ep := Faune.epoque(age)
+	var partis := 0
+	for u in unites[NEUTRE].duplicate():
+		if partis < 5 and u.cible == 0 and not Faune.de_saison(u.type, ep) and _a_lecart(case_de(u), 13):
+			unites[NEUTRE].erase(u)
+			ents.erase(u.id)
+			evenements.append({"t": "parti", "id": u.id})
+			viande -= carac(u)["viande"]
+			partis += 1
+	# Les espèces nouvelles d'abord, puis de quoi remplacer ce qui a été chassé
+	var manque := []
+	var s := mini(n * n, 6400)
+	for h in Faune.HARDES[ep]:
+		var chef: String = Faune.GROUPES[h[0]][-1]
+		var voulu: int = maxi(1, s / int(h[1])) * Faune.GROUPES[h[0]].size()
+		if nb.get(chef, 0) == 0 or (viande < faune_but and nb.get(chef, 0) * 2 < voulu):
+			manque.append([nb.get(chef, 0) * 100 / voulu, h[0]])
+	if Faune.gros(ep, 0) != "" and nb.get(Faune.gros(ep, 0), 0) == 0 and viande < faune_but:
+		manque.append([0, Faune.gros(ep, 0)])
+	if manque.is_empty() or unites[NEUTRE].size() > 170:
+		return
+	manque.sort()
+	manque = manque.filter(func(m): return m[0] == manque[0][0])
+	var type: String = manque[rng.randi_range(0, manque.size() - 1)][1]
+	for essai in 40:
+		var p := Vector2i(rng.randi_range(1, n - 2), rng.randi_range(1, n - 2))
+		if not type in Faune.RIVE:
+			# Par un bord de la carte
+			match rng.randi_range(0, 3):
+				0: p.x = 1
+				1: p.x = n - 2
+				2: p.y = 1
+				3: p.y = n - 2
+		elif not _au_bord(p):
+			continue
+		if grille.is_point_solid(p) or not _a_lecart(p, 14):
+			continue
+		var but := p + (Vector2i(n / 2, n / 2) - p) * 8 / maxi(1, n / 2)
+		var loin: bool = not type in Faune.RIVE and not grille.is_point_solid(but) and ile(but) == ile(p) and _a_lecart(but, 8)
+		var places := _places(p, Faune.GROUPES[type].size())
+		for i in places.size():
+			var u := _creer_unite(Faune.GROUPES[type][i], NEUTRE, places[i])
+			if loin:
+				_tracer(u, but)
+				u.dest = but * CASE + Vector2i(CASE / 2, CASE / 2)
+		return
+
+func _au_bord(p: Vector2i) -> bool:
+	for x in range(-2, 3):
+		for y in range(-2, 3):
+			if eau.has(p + Vector2i(x, y)):
+				return true
+	return false
 
 func _fuir(u: Entite, de: Entite) -> void:
 	## Une course à l'opposé du chasseur, puis on souffle : on finit toujours par le rattraper.
@@ -2726,6 +2878,8 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][joueurs[maxi(0, a.joueur)]["age"]]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
+	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
+		_secourir(v, a)
 	if v.pv <= 0:
 		_morts = true
 		if a.joueur >= 0 and v.joueur >= 0:
@@ -2857,7 +3011,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "climat": climat, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -2868,6 +3022,8 @@ static func charger(d: Dictionary) -> Simulation:
 	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission", "planete", "relief"]:
 		s.set(k, d[k])
 	s.climat = d.get("climat", 0)
+	s.faune = d.get("faune", 0)
+	s.faune_but = d.get("faune_but", 0)
 	s._maj_climat()
 	s.rng.seed = s.graine
 	s.rng.state = d["rng"]

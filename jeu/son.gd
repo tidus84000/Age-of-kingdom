@@ -131,11 +131,13 @@ static func jouer(nom: String, volume := 0.0, ecart := 90) -> void:
 			return
 
 static var _armes := {}
+# Les espèces proches partagent la même voix
+const VOIX := {"rhinolaineux": "bison", "aurochs": "bison", "megaceros": "cerf", "renne": "cerf", "chamois": "biche", "cygne": "oie", "raton": "castor", "ours_cavernes": "ours_brun"}
 static var _variante := {}
 
 static func arme(type: String, age: int) -> String:
 	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
-	type = {"helico": "chasseur", "drone": "chasseur", "dome": "tour"}.get(type, type)
+	type = {"helico": "chasseur", "drone": "chasseur", "dome": "tour", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup"}.get(type, type)
 	var cle := "%s_%d" % [type, age]
 	if not _armes.has(cle):
 		_armes[cle] = ""

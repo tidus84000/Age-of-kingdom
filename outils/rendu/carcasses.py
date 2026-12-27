@@ -4,6 +4,7 @@ import sys
 from base import *
 from unites import *
 import faune
+import especes as E
 
 # modèle, échelle d'affichage, agrandissement interne, hauteur du dos, rayon, demi-épaisseur, pattes (avant, arrière), écart, hauteur des pattes, largeur d'image
 B = {
@@ -14,6 +15,12 @@ B = {
     "lapin": (faune.lapin, 1.05, 1.35, .118, .08, .07, (.08, -.07), .04, .08, 84),
     "castor": (faune.castor, 1.1, 1.2, .148, .108, .1, (.11, -.1), .07, .1, 110),
     "oie": (faune.oie, 1.05, 1.25, .155, .085, .078, (.09, -.09), .035, .1, 104),
+    "rhinolaineux": (E.rhinolaineux, 1.12, 1.0, .60, .28, .26, (.32, -.36), .17, .38, 256), "aurochs": (E.aurochs, 1.1, 1.0, .64, .22, .19, (.30, -.34), .13, .46, 226),
+    "megaceros": (E.megaceros, 1.05, 1.38, .53, .145, .125, (.2, -.22), .085, .46, 236), "ours_cavernes": (E.ours_cavernes, 1.05, 1.48, .41, .19, .18, (.2, -.24), .12, .27, 214), "ours_brun": (E.ours_brun, 1.05, 1.16, .41, .19, .18, (.2, -.24), .12, .27, 172),
+    "loup": (E.loup, 1.05, 1.28, .32, .10, .085, (.16, -.18), .06, .27, 156), "goupil": (E.goupil, 1.05, .92, .26, .10, .085, (.16, -.18), .06, .21, 118), "raton": (E.raton, 1.05, .90, .20, .10, .10, (.16, -.18), .075, .15, 108),
+    "tigre_bengale": (E.tigre_bengale, 1.05, 1.22, .385, .125, .11, (.22, -.24), .085, .32, 186), "panda": (E.panda, 1.05, 1.0, .41, .19, .18, (.2, -.24), .12, .27, 154), "macaque": (lambda r, i: E.macaque(r, 1), 1.05, 1.22, .235, .082, .075, (.11, -.12), .055, .20, 112),
+    "renne": (E.renne, 1.05, 1.02, .49, .145, .13, (.2, -.22), .085, .42, 170), "chamois": (E.chamois, 1.05, .84, .49, .145, .115, (.2, -.22), .075, .42, 136), "cygne": (E.cygne, 1.05, 1.5, .16, .095, .09, (.09, -.09), .035, .10, 136),
+    "faisan": (E.faisan, 1.05, 1.18, .175, .085, .08, (.09, -.09), .035, .11, 122), "paon": (lambda r, i: E.paon(r, 1), 1.05, 1.38, .205, .085, .08, (.09, -.09), .035, .14, 176), "dindon": (lambda r, i: E.dindon(r, 0), 1.05, 1.5, .185, .085, .08, (.09, -.09), .035, .12, 136),
     "mammouth": (mammouth, 1.0, 1.0, .88, .39, .36, (.34, -.38), .2, .62, 290),
 }
 
@@ -62,10 +69,10 @@ def poser(nom, etape, r):
                 if not de_tete(o) or (etape == 3 and not (o.data.materials and o.data.materials[0] in cornes)): bpy.data.objects.remove(o)
         tete0 = tetes[0] if tetes else None
     e = vide(0, 0, 0, couche); e.scale = (K,) * 3  # repère de l'animal debout ; -y regarde le ciel, +z vient vers nous
-    poil = {"biche": "#a5703f", "cerf": "#8a5a34", "sanglier": "#3f3128", "bison": "#4a2f1c", "lapin": "#a08467", "castor": "#5b3a22", "oie": "#e9e4da", "mammouth": "#5d3b26"}[nom]
-    long = xs[0] - xs[1]; av = R * K * .75; ep = {"mammouth": .1, "bison": .05, "oie": .03}.get(nom, .022) / K  # épaisseur du pelage
+    poil = {"biche": "#a5703f", "cerf": "#8a5a34", "sanglier": "#3f3128", "bison": "#4a2f1c", "lapin": "#a08467", "castor": "#5b3a22", "oie": "#e9e4da", "rhinolaineux": "#5f4029", "aurochs": "#2c1f18", "megaceros": "#7d5535", "ours_cavernes": "#4b3626", "ours_brun": "#5e3d25", "loup": "#6e6a66", "goupil": "#c1602a", "raton": "#77706a", "tigre_bengale": "#d17a26", "panda": "#f1eee6", "macaque": "#8c7a66", "renne": "#75675a", "chamois": "#9b6d42", "cygne": "#f7f5f0", "faisan": "#a8541f", "paon": "#1c47a8", "dindon": "#3a2b20", "mammouth": "#5d3b26"}[nom]
+    long = xs[0] - xs[1]; av = R * K * .75; ep = {"rhinolaineux": .09, "ours_cavernes": .04, "ours_brun": .04, "cygne": .03, "mammouth": .1, "bison": .05, "oie": .03}.get(nom, .022) / K  # épaisseur du pelage
     dedans = mat("#d3a78c", .7, .2, 9, .25)
-    if etape in (1, 2) and nom not in ("lapin", "oie"):
+    if etape in (1, 2) and nom not in ("lapin", "oie", "cygne", "faisan", "paon", "dindon"):
         k = (.62, .92)[etape - 1]; peau_etalee(r, .04, av * .45 + R * K * (.75, 1.15)[etape - 1], long * K * k * 1.05, R * K * k * 1.75, mat(poil, .95, .3, 18, .4), dedans, 2)
     if etape == 1:
         boule(-.01, -w * .3 - ep, zc - R * .05, 1, gr, long * .58, w * .8, R * .86, 4, .06, parent=e); boule(-.01, -w * .36 - ep, zc - R * .02, 1, vi, long * .53, w * .8, R * .78, 4, .06, parent=e)
@@ -92,7 +99,7 @@ def poser(nom, etape, r):
             K2 = 1.0
             segments([(xs[0] * 1.15, 0, zc + R * .5), ((xs[0] * 1.15 + p[0]) / 2, 0, (zc + R * .5 + p[2]) / 2 + R * .1), p], [R * (.36 if ch else .1), R * (.3 if ch else .09), R * (.22 if ch else .08)], vf if ch else o_, e)
             if not ch:  # le crâne
-                t = tete0; q = {"mammouth": .27, "bison": .135, "sanglier": .1, "lapin": .045, "castor": .06}.get(nom, .062)
+                t = tete0; q = {"rhinolaineux": .19, "aurochs": .11, "ours_cavernes": .11, "ours_brun": .11, "panda": .11, "tigre_bengale": .09, "macaque": .06, "mammouth": .27, "bison": .135, "sanglier": .1, "lapin": .045, "castor": .06}.get(nom, .062)
                 boule(0, 0, 0, q, o_, 1.1, .85, .9, 3, .05, parent=t); segments([(q * .6, 0, -q * .15), (q * 2.3, 0, -q * .75)], [q * .62, q * .34], o_, t)
                 for s in (-1, 1): boule(q * .72, s * q * .6, q * .18, q * .24, noir, 1, .6, 1, 2, parent=t)
                 boule(q * 2.45, 0, -q * .72, q * .2, noir, .7, .8, .7, 2, parent=t)

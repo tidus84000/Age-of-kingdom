@@ -39,6 +39,7 @@ var tracer_mur := false
 var _mode := ""  # "", glisse, lasso, fantome, pince
 var _dernier_tap := {"t": -1.0, "id": 0}
 var _alerte := -1000
+var _fauve := -1000
 var _temps_sauve := 0.0
 var _prise := Vector2.ZERO
 var _agacement := 0
@@ -177,6 +178,13 @@ func _evenements() -> void:
 		monde.evenement(ev)
 		match ev["t"]:
 			"tir", "coup":
+				if ev["cj"] == moi and ev["j"] < 0 and sim.tour - _fauve > 300 and sim.ents.has(ev["de"]) and sim.ents.has(ev["vers"]) and sim.ents[ev["vers"]].type == "villageois" \
+						and sim.ents[ev["de"]].type in Faune.DANGEREUX:
+					_fauve = sim.tour
+					hud.message("%s : un villageois isolé est attaqué !" % sim.stats[moi][sim.ents[ev["de"]].type]["nom"], Style.ROUGE)
+					hud.alerte = Vector2(ev["x2"], ev["y2"])
+					hud.alerte_t = 6.0
+					Son.vibrer(80)
 				if ev["cj"] == moi and ev["j"] >= 0 and sim.tour - _alerte > 250:
 					_alerte = sim.tour
 					hud.message("On nous attaque ! (%s)" % nom(ev["j"]), Style.ROUGE)
@@ -387,7 +395,7 @@ func _toucher(p: Vector2) -> Entite:
 		for u in l:
 			if u.abri > 0 or not monde.est_visible(u):
 				continue
-			var gros: bool = u.type == "mammouth"
+			var gros: bool = u.type in ["mammouth", "rhinolaineux", "megaceros", "aurochs"]
 			var d := m.distance_to(monde.pos(u) + Vector2(0, -40 if gros else (-12 if u.joueur < 0 else -24)) + monde.hauteur(u)) - (28.0 if gros else 0.0)
 			# Un guerrier ou un ennemi est plus facile à toucher qu'un villageois au travail
 			if u.type == "villageois" and u.joueur == moi:

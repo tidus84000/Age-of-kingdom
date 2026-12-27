@@ -502,11 +502,13 @@ func _habiller(v: Dictionary, nom: String, j: int) -> void:
 
 ## Apparence selon l'âge : certains dessins servent plusieurs époques.
 static func apparence(type: String, age: int, id := 0) -> String:
+	if Simulation.est_animal(type):
+		return type
 	match type:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"fusee": return "fusee_9"
 		"villageois": return "villageois_%s_%d" % ["h" if id % 2 == 0 else "f", [0, 1, 1, 1, 1, 2, 2, 2, 3, 4][age]]
-		"mammouth", "biche", "cerf", "sanglier", "bison", "lapin", "castor", "oie": return type
+		"enclos": return "enclos_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"heros": return "heros_0"
 		"tortue", "aigle", "ours", "dragon", "tigre", "renard": return type
 		"belier": return "belier_%d" % [1, 1, 1, 3, 3, 5, 6, 6, 6, 9][age]
@@ -581,6 +583,57 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 		_habiller(v, nom, e.joueur)
 	if not e.fini or v.has("chantier"):
 		_maj_chantier(e, v, part, age)
+	elif e.type == "enclos" and v["n"].visible:
+		_troupeau(v)
+
+const LOURDS := ["mammouth", "bison", "rhinolaineux", "aurochs", "ours_cavernes", "panda"]
+var _gains: Array = []  # [position, texte, début]
+
+func _troupeau(v: Dictionary) -> void:
+	## Cinq moutons vont et viennent entre l'herbe, le foin et l'abri.
+	var f: Array = fiches()["mouton"]
+	if not v.has("moutons"):
+		v["moutons"] = []
+		for i in 5:
+			var s := Sprite2D.new()
+			s.texture = Style.image("mouton")
+			s.hframes = f[4]
+			s.vframes = f[5]
+			s.centered = false
+			s.offset = -Vector2(f[2], f[3]) / S
+			s.scale = Vector2(S, S) * 0.86
+			v["n"].add_child(s)
+			var p := _coin_enclos()
+			v["moutons"].append({"s": s, "p": p, "but": p, "t": temps + randf_range(0, 6), "sens": 1.0})
+	var dt := get_process_delta_time()
+	for m in v["moutons"]:
+		var s: Sprite2D = m["s"]
+		var d: Vector2 = m["but"] - m["p"]
+		var img := 0
+		if d.length() > 1.0:
+			m["p"] += d.normalized() * minf(d.length(), 11.0 * dt)
+			img = 1 + int(temps * 5.0 + m["t"]) % 4
+			m["sens"] = signf(d.x) if absf(d.x) > 1.0 else m["sens"]
+			m["t"] = temps + randf_range(3, 9)
+		elif temps > m["t"]:
+			m["but"] = _coin_enclos()
+		else:
+			img = 5 if fmod(m["t"], 2.0) < 1.4 else 0
+		s.frame = img + f[4] * (0 if d.y >= -1.0 else 2)
+		s.position = m["p"]
+		s.scale.x = S * 0.86 * m["sens"]
+	# Le plus proche passe devant
+	v["moutons"].sort_custom(func(a, b): return a["p"].y < b["p"].y)
+	var n: Node2D = v["n"]
+	for m in v["moutons"]:
+		n.move_child(m["s"], -1)
+
+func _coin_enclos() -> Vector2:
+	for i in 20:
+		var p := Vector2(randf_range(-20, 92), randf_range(-42, 26))
+		if absf(p.x) / 131.0 + absf(p.y) / 66.0 < 0.70 and not (p.y > 12 and p.x < 60):
+			return p
+	return Vector2(20, -10)
 
 const SOL_CHANTIER := 0.12  # terrassement, puis fondations jusqu'à deux fois cette part
 
@@ -669,7 +722,7 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	var img := 0
 	var c := sim.carac(e)
 	if absi(dir.x) + absi(dir.y) > 60:
-		img = 1 + int(temps * (9.0 if not c.get("gros", false) and not e.type in ["mammouth", "bison"] else 7.0) + v["phase"]) % 4
+		img = 1 + int(temps * (9.0 if not c.get("gros", false) and not e.type in LOURDS else 7.0) + v["phase"]) % 4
 	else:
 		var g: Entite = null
 		if e.joueur < 0 and e.cible == 0 and sin(temps * 0.35 + v["phase"] * 3.0) > 0.1:
@@ -802,6 +855,13 @@ func evenement(ev: Dictionary) -> void:
 				_projectiles.append({"a": a + Vector2(0, -h) + (hauteur(de) if de else Vector2.ZERO), "b": b, "t": 0.0, "g": son, "choc": matiere(vise), "v": {"fusil": 9.0, "mitraille": 9.0, "laser": 7.0, "canon": 5.0, "roquette": 3.2, "catapulte": 1.8}.get(son, 4.5)})
 			else:
 				eclats(b, 3, Color("d9c8a8"))
+		"parti":
+			retirer(ev["id"])
+		"enclos":
+			if ev["j"] == moi and vues.has(ev["id"]) and ecran.has_point(vers_ecran(ev["x"], ev["y"])):
+				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -40), "+%d" % ev["n"], temps])
+				if randf() < 0.35:
+					Son.frapper("cri_mouton", -14.0, _cote(vers_ecran(ev["x"], ev["y"])), 9000)
 		"mort":
 			if _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
 				eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -14), 8, Color("9c8a6c"))
@@ -923,7 +983,7 @@ func _bruit_combat(ev: Dictionary, p: Vector2) -> void:
 	var vise: Entite = sim.ents.get(ev["vers"])
 	var m := matiere(vise)
 	if vise and vise.joueur < 0:
-		Son.frapper("cri_" + vise.type, -7.0, _cote(p), 1400)
+		Son.frapper("cri_" + Son.VOIX.get(vise.type, vise.type), -7.0, _cote(p), 1400)
 	if ev["t"] == "coup" and m != "":
 		if ResourceLoader.exists("res://assets/sons/combat/%s_mur_0.ogg" % nom):
 			nom += "_mur"
@@ -1157,7 +1217,7 @@ func _dessiner_dessous() -> void:
 		if e == null:
 			continue
 		if e.genre == Entite.UNITE:
-			_ellipse(_sous, pos(e), 56 if e.type == "mammouth" or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type == "bison" else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
+			_ellipse(_sous, pos(e), 56 if e.type in ["mammouth", "rhinolaineux"] or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type in LOURDS else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
 			if e.ralliement.x >= 0 and e.joueur == moi:
@@ -1300,7 +1360,14 @@ func _dessiner_dessus() -> void:
 		for e in l:
 			if (e.pv < e.pv_max or choisis.has(e.id)) and e.abri == 0 and est_visible(e):
 				var grand: bool = e.type == "mammouth" or sim.carac(e).get("gros", false)
-				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else ({"lapin": -22, "castor": -24, "oie": -34, "sanglier": -44, "bison": -62}.get(e.type, -58) if e.joueur < 0 else -54))), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
+				_barre(pos(e) + hauteur(e) + Vector2(0, -92 if e.type == "mammouth" else (-74 if grand else ({"lapin": -22, "castor": -24, "oie": -34, "sanglier": -44, "bison": -62, "rhinolaineux": -80, "aurochs": -70, "megaceros": -100, "ours_cavernes": -64, "ours_brun": -52, "loup": -48, "goupil": -34, "raton": -28, "faisan": -34, "paon": -52, "dindon": -42, "macaque": -40, "tigre_bengale": -50, "panda": -46, "chamois": -56, "renne": -70, "cygne": -52}.get(e.type, -58) if e.joueur < 0 else -54))), 44.0 if grand else 26.0, float(e.pv) / e.pv_max, e.joueur)
+	for x in _gains.duplicate():
+		var t: float = temps - x[2]
+		if t > 1.8:
+			_gains.erase(x)
+			continue
+		_sur.draw_texture_rect(Style.image("i_nourriture"), Rect2(x[0] + Vector2(-24, -16 - 26 * t), Vector2(20, 20)), false, Color(1, 1, 1, clampf(1.8 - t, 0, 1)))
+		_sur.draw_string(Style.texte, x[0] + Vector2(0, -26 * t), x[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Style.CREME, clampf(1.8 - t, 0, 1)))
 	for u in sim.unites[moi]:
 		if _nb_abrites.has(u.id) and est_visible(u):
 			_passagers(pos(u) + hauteur(u) + Vector2(-20, -84), _nb_abrites[u.id])

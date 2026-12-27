@@ -145,6 +145,35 @@
   "places": 2,
   "armure": 0
  },
+ "enclos": {
+  "age": 1,
+  "noms": [
+   [
+    1,
+    "Enclos"
+   ],
+   [
+    5,
+    "Bergerie"
+   ],
+   [
+    8,
+    "Bergerie connectée"
+   ]
+  ],
+  "role": "Les moutons donnent de la viande toutes les 20 secondes, sans villageois",
+  "cout": {
+   "bois": 110,
+   "nourriture": 80
+  },
+  "temps": 210,
+  "pv": 260,
+  "taille": 3,
+  "vision": 4,
+  "armure": 0,
+  "limite": 4,
+  "viande": 10
+ },
  "camp": {
   "noms": [
    [

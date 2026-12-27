@@ -11,15 +11,19 @@ var eau := {}
 var gisements := {}
 var mammouths: Array = []
 var faune: Array = []  # [type, case]
+var epoque := 0  # voir Faune
+var civs: Array = []
 var relief := "terres"  # "terres", "lac", "baies" ou "iles"
 var departs: Array = []  # coin du foyer de chaque joueur
 
-static func generer(graine: int, taille: int, joueurs: int, p_relief := "terres") -> Carte:
+static func generer(graine: int, taille: int, joueurs: int, p_relief := "terres", p_epoque := 0, p_civs := []) -> Carte:
 	var essai := 0
 	while true:
 		var c := Carte.new()
 		c.n = taille
 		c.relief = p_relief
+		c.epoque = p_epoque
+		c.civs = p_civs
 		c.rng.seed = graine + essai * 7919
 		c._remplir(joueurs)
 		if c._reliee():
@@ -79,18 +83,25 @@ func _peupler() -> void:
 	for d in departs:
 		for x in [["biche", 2, 11], ["lapin", 5, 9]]:
 			foyers.append([x[0], d + Vector2i(1, 1) + _dir(tourne + x[1], x[2])])
-	for x in [["biche", 1000], ["lapin", 900], ["sanglier", 1100], ["bison", 1900], ["oie", 1000], ["castor", 1300]]:
+	# Les animaux de la région de chacun, un peu plus loin
+	for j in civs.size():
+		for t in Faune.REGIONS.get(civs[j], []):
+			for essai in 30:
+				var p: Vector2i = departs[j] + Vector2i(1, 1) + _dir(rng.randi_range(0, 7), rng.randi_range(17, 21) if t in Faune.PREDATEURS else rng.randi_range(11, 15))
+				if _libre(p) and _loin(p, 16 if t in Faune.PREDATEURS else 9):
+					foyers.append([t, p])
+					break
+	for x in Faune.HARDES[epoque]:
 		for i in maxi(1, s / int(x[1])):
-			var bord: bool = x[0] in ["oie", "castor"]
+			var bord: bool = x[0] in Faune.RIVE
 			for essai in (200 if bord else 40):
 				var p := _hasard(3)
-				if _loin(p, 9 if bord else 11) and _libre(p) and (not bord or _rive(p)) \
+				if _loin(p, 9 if bord else (16 if x[0] in Faune.PREDATEURS else 11)) and _libre(p) and (not bord or _rive(p)) \
 						and foyers.all(func(q): return (q[1] - p).length_squared() > 30) and mammouths.all(func(q): return (q - p).length_squared() > 16):
 					foyers.append([x[0], p])
 					break
 	for q in foyers:
-		var groupe: Array = {"biche": ["cerf", "biche", "biche", "biche"], "lapin": ["lapin", "lapin"], "sanglier": ["sanglier", "sanglier"], "bison": ["bison", "bison", "bison"],
-			"oie": ["oie", "oie", "oie", "oie"], "castor": ["castor", "castor"]}[q[0]]
+		var groupe: Array = Faune.GROUPES[q[0]].duplicate()
 		if q[0] in ["biche", "bison"] and rng.randi_range(0, 1) == 0:
 			groupe.pop_back()
 		for t in groupe:

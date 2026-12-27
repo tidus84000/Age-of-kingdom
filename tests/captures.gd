@@ -367,6 +367,7 @@ func lecons() -> void:
 	await peche()
 	await meteo()
 	await portage()
+	await bestiaire()
 	await films()
 	if OS.has_environment("LECONS"):
 		get_tree().quit(1 if erreurs > 0 else 0)
@@ -613,6 +614,7 @@ func _derouler() -> void:
 	age(0, 1)  # la palissade arrive avec le bronze
 	await attendre(0.2)
 	await bouton("Construire")
+	await bouton("Défense")
 	await bouton("Palissade")
 	verifier("mode tracé de mur", e.tracer_mur)
 	var d0: Vector2i = e.sim.departs[0]
@@ -1201,3 +1203,47 @@ func portage() -> void:
 			await image("97_aerodrome")
 		e.quitter.emit()
 		await attendre(0.2)
+
+func bestiaire() -> void:
+	## Les animaux de chaque époque côte à côte, l'enclos et ses moutons, l'alerte au loup.
+	for x in [[0, ["mammouth", "rhinolaineux", "megaceros", "ours_cavernes", "bison", "cerf"]], [1, ["aurochs", "loup", "loup", "ours_brun", "sanglier"]], [3, ["goupil", "faisan", "faisan", "lapin", "biche"]], [8, ["cygne", "raton", "castor", "oie"]], [2, ["tigre_bengale", "paon", "panda", "macaque", "dindon", "renne", "chamois"]]]:
+		p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": x[0]})
+		await attendre(0.2)
+		var e: Partie = p.ecran
+		var d: Vector2i = e.sim.departs[0]
+		for u in e.sim.unites[-1].duplicate():
+			e.sim.unites[-1].erase(u)
+			e.sim.ents.erase(u.id)
+			e.monde.retirer(u.id)
+		for i in x[1].size():
+			e.sim._creer_unite(x[1][i], -1, e.sim._places((d + Vector2i(4 + 2 * (i % 4), 9 - 2 * (i % 4) + 3 * (i / 4))).clampi(1, 46), 1)[0])
+		e.sim._creer_batiment("enclos", 0, d.x - 5, d.y + 4, true)
+		e.monde.tout_reveler()
+		avancer(1)
+		e.zoom = 1.0
+		e.centre = Monde.vers_ecran(d.x * 1000 + 3500, d.y * 1000 + 5000)
+		await attendre(1.6)
+		verifier("moutons dans l'enclos, âge %d" % x[0], e.monde.vues.values().any(func(v): return v.get("moutons", []).size() == 5))
+		await image("98_epoque_%d" % x[0])
+		if x[0] == 1:
+			var v: Entite = e.sim.unites[0][0]
+			var l: Entite = e.sim.unites[-1].filter(func(u): return u.type == "loup")[0]
+			e.sim._frapper(l, v, e.sim.carac(l))
+			await attendre(0.3)
+			verifier("alerte au loup", e.hud.find_children("*", "Label", true, false).any(func(t): return "isolé est attaqué" in t.text))
+		e.quitter.emit()
+		await attendre(0.2)
+
+func reglages_partie() -> void:
+	p.menu()
+	p.ecran.preparation()
+	await attendre(0.4)
+	await image("99_preparation")
+	p.nouvelle([{"civ": "chine", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": 1})
+	var e: Partie = p.ecran
+	riche(e)
+	await attendre(0.3)
+	await bouton("Construire")
+	await attendre(0.4)
+	await image("99_construire")
+	e.quitter.emit()

@@ -22,6 +22,8 @@ func _init() -> void:
 		_styles(int(a[1]))
 	elif a[0] == "chasse":
 		ok = _chasse()
+	elif a[0] == "epoques":
+		ok = _epoques()
 	elif a[0] == "portage":
 		ok = _portage()
 	elif a[0] == "climat":
@@ -72,6 +74,7 @@ func _verifier() -> bool:
 	ok = _climat() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
+	ok = _epoques() and ok
 	# 2. Les parties se terminent
 	var finies := 0
 	for g in 4:
@@ -912,9 +915,9 @@ func _faune() -> bool:
 			var total: int = s.unites[-1].size()
 			ok = ok and n.size() >= 6 and total >= 18 and total <= 170
 		ok = _dire("faune sur « %s » : petite %s, immense %s" % [relief, nb[0], nb[1]], ok) and ok
-	for type in ["lapin", "oie", "castor", "biche", "cerf", "sanglier", "bison"]:
+	for type in ["lapin", "oie", "castor", "biche", "cerf", "sanglier", "bison", "megaceros", "raton", "faisan", "cygne", "paon", "panda", "macaque", "dindon", "renne", "chamois", "goupil", "aurochs", "ours_brun"]:
 		var s := Simulation.nouvelle(8, [{"civ": "inde", "niveau": 0}, {"civ": "japon", "niveau": 0}], {"taille": 48, "relief": "terres"})
-		var nb: int = 3 if type in ["sanglier"] else (5 if type == "bison" else 1)
+		var nb: int = 3 if type in ["sanglier"] else (6 if type in ["bison", "aurochs", "ours_brun"] else 1)
 		var p: Vector2i = s._places(s.departs[0] + Vector2i(5, -5), 1)[0]
 		var b := s._creer_unite(type, -1, p)
 		var ids := []
@@ -923,13 +926,15 @@ func _faune() -> bool:
 				ids.append(u.id)
 		s.commander({"j": 0, "t": "attaquer", "ids": ids, "cible": b.id})
 		var mort := -1
+		var mange := false
 		for i in 900:
 			s.avancer()
+			mange = mange or s.gisements.any(func(g): return g.espece == type and g.quantite < g.pv_max)
 			if mort < 0 and not s.ents.has(b.id):
 				mort = i
 				s.commander({"j": 0, "t": "repartition", "poids": [1, 0, 0, 0, 0, 0]})
-		var viande: Array = s.gisements.filter(func(g): return g.type == "gibier")
-		var mange: bool = viande.is_empty() or viande[0].quantite < viande[0].pv_max
+		var viande: Array = s.gisements.filter(func(g): return g.type == "gibier" and g.espece == type and g.joueur == -1 and maxi(absi(g.cx - p.x), absi(g.cy - p.y)) < 12)
+		mange = mange or viande.is_empty()
 		var pertes: int = ids.filter(func(i): return not s.ents.has(i)).size()
 		ok = _dire("%d villageois chassent : %s, abattu en %d s, dépecé %s, pertes %d" % [nb, type, mort / 10, mange, pertes], mort > 0 and mange and pertes <= 1) and ok
 	return ok
@@ -1147,3 +1152,75 @@ func _portage() -> bool:
 	for i in 5:
 		s.avancer()
 	return _dire("avion abattu : %d passagers perdus" % dedans, dedans == 4 and gens.all(func(u): return not s.ents.has(u.id))) and ok
+
+func _compte(s: Simulation) -> Dictionary:
+	var n := {}
+	for u in s.unites[-1]:
+		n[u.type] = n.get(u.type, 0) + 1
+	return n
+
+func _epoques() -> bool:
+	## Pas d'anachronisme, des espèces qui se relaient, des prédateurs qui chassent, un enclos qui nourrit.
+	var ok := true
+	for age in 10:
+		var s := Simulation.nouvelle(40 + age, camps(["inde", "russie", "chine"], [0, 0, 0]), {"age": age, "taille": 84})
+		var n := _compte(s)
+		var intrus: Array = n.keys().filter(func(t): return not Faune.de_saison(t, Faune.epoque(age)))
+		ok = _dire("âge %d : %s" % [age, n], intrus.is_empty() and n.size() >= 8 and n.has("panda") and n.has("renne") and n.has("tigre_bengale")) and ok
+	# Une partie qui traverse les âges : les mammouths s'effacent, la relève arrive
+	var a := Simulation.nouvelle(51, camps(["europe", "japon"], [0, 0]), {"taille": 64, "faune": 1, "climat": 1})
+	var viande0 := 0
+	for u in a.unites[-1]:
+		viande0 += Donnees.unites[u.type]["viande"]
+	for age in [1, 3, 5, 7, 9]:
+		a.joueurs[0]["age"] = age
+		a._recalculer(0)
+		for i in 5400:
+			a.avancer()
+		var n := _compte(a)
+		var viande := 0
+		for u in a.unites[-1]:
+			viande += Donnees.unites[u.type]["viande"]
+		var intrus: Array = n.keys().filter(func(t): return not Faune.de_saison(t, Faune.epoque(age)))
+		ok = _dire("passage à l'âge %d : %s, restes %s, viande %d %%" % [age, n, intrus, viande * 100 / viande0], intrus.size() <= 2 and viande * 100 / viande0 < 130 and viande > 0) and ok
+	var b := Simulation.charger(bytes_to_var(var_to_bytes(a.sauver())))
+	for i in 1500:
+		a.avancer()
+		b.avancer()
+	ok = _dire("faune identique après sauvegarde", a.empreinte() == b.empreinte()) and ok
+	# Le loup et le villageois isolé, puis le villageois entouré
+	for groupe in [1, 4]:
+		var s := Simulation.nouvelle(8, camps(["europe", "japon"], [0, 0]), {"taille": 64, "age": 1, "faune": 1})
+		for u in s.unites[-1].duplicate():
+			s.unites[-1].erase(u)
+			s.ents.erase(u.id)
+		s.tour = 2400
+		var p: Vector2i = s._places(Vector2i(s.n / 2, s.n / 2), 1)[0]
+		var gens := []
+		for q in s._places(p, groupe):
+			gens.append(s._creer_unite("villageois", 0, q))
+			gens[-1].etat = Entite.MARCHE
+		var loup := s._creer_unite("loup", -1, s._places(p + Vector2i(2, 0), 1)[0])
+		loup.ronde = s.tour
+		s._creer_unite("lapin", -1, s._places(p + Vector2i(5, 0), 1)[0])
+		var mordu := false
+		var lapin := true
+		for i in (700 if groupe == 1 else 3000):
+			s.avancer()
+			for u in gens:
+				mordu = mordu or u.pv < u.pv_max
+			lapin = lapin and s.unites[-1].any(func(u): return u.type == "lapin")
+		ok = _dire("%d villageois près d'un loup : mordu %s, lapin mangé %s" % [groupe, mordu, not lapin], mordu == (groupe == 1) and (groupe == 1 or not lapin)) and ok
+	var s := Simulation.nouvelle(8, camps(["europe", "japon"], [0, 0]), {"taille": 48, "age": 1})
+	var f: Entite = s.batiments[0][0]
+	s._creer_batiment("enclos", 0, f.cx + 6, f.cy + 5, true)
+	var avant: int = s.joueurs[0]["bilan"]["recolte"]
+	var gagne := 0
+	for i in 1200:
+		s.avancer()
+		for ev in s.evenements:
+			if ev["t"] == "enclos":
+				gagne += ev["n"]
+		s.evenements.clear()
+	ok = _dire("l'enclos rapporte %d de viande en 2 minutes" % gagne, gagne == 60) and ok
+	return ok

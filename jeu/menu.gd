@@ -15,8 +15,9 @@ const TAILLES := ["petite", "moyenne", "grande", "immense"]
 const RELIEFS := ["Grand lac", "Baies", "Terres", "Îles", "Au hasard"]
 const CARTES := ["lac", "baies", "terres", "iles", "lac"]
 
+const FAUNES := ["Paisible", "Sauvage"]  # les prédateurs attaquent-ils les villageois ?
 const CIELS := ["Toujours beau", "Changeant"]  # météo et nuit
-var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0, "climat": 1}
+var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0, "climat": 1, "faune": 1}
 const CARACTERES := ["", "equilibre", "agressif", "batisseur", "savant"]
 var reseau: Reseau
 var pseudo := ""
@@ -503,7 +504,7 @@ func salon() -> void:
 	r.add_child(q)
 	for x in [["Carte", "taille", 0, 3, func(i): return TAILLES[i].capitalize()], ["Relief", "relief", 0, 3, func(i): return RELIEFS[i]],
 			["Âge de départ", "age", 0, 9, func(i): return Donnees.ages[i]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize()],
-			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Ciel", "climat", 0, 1, func(i): return CIELS[i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]], ["Style des bots", "style", 0, 4, nom_caractere]]:
+			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Ciel", "climat", 0, 1, func(i): return CIELS[i]], ["Faune", "faune", 0, 1, func(i): return FAUNES[i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]], ["Style des bots", "style", 0, 4, nom_caractere]]:
 		var l := HBoxContainer.new()
 		l.add_theme_constant_override("separation", 6)
 		var t := Style.etiquette(x[0], 20, Style.GRIS)
@@ -736,7 +737,17 @@ func preparation() -> void:
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
 	_reglage(l, "Relief", "relief", 0, 4, func(x): return RELIEFS[x])
 	_reglage(l, "Âge de départ", "age", 0, 9, func(x): return Donnees.ages[x]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize())
-	_reglage(l, "Ciel", "climat", 0, 1, func(x): return CIELS[x])
+	# Deux choix à deux valeurs : une touche suffit pour basculer
+	var nature := HBoxContainer.new()
+	nature.add_theme_constant_override("separation", 8)
+	for x in [["Ciel", "climat", CIELS], ["Faune", "faune", FAUNES]]:
+		var b := Style.bouton("%s : %s" % [x[0], x[2][choix[x[1]]].to_lower()], func():
+			choix[x[1]] = 1 - choix[x[1]]
+			preparation(), Vector2(0, 56))
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 18)
+		nature.add_child(b)
+	l.add_child(nature)
 	_reglage(l, "Avec un allié", "allie", 0, 1, func(x): return ["Non", "Oui"][x])
 	# Lancement
 	var a := HBoxContainer.new()
@@ -794,4 +805,4 @@ func _partir(o: Dictionary) -> void:
 		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "style": caractere(o.get("style", choix["style"])), "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
 	# La carte s'agrandit d'elle-même s'il y a trop de monde pour elle
 	var taille: int = maxi(o["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
-	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "climat": o.get("climat", choix["climat"]), "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})
+	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "climat": o.get("climat", choix["climat"]), "faune": o.get("faune", choix["faune"]), "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})

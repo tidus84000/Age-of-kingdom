@@ -69,6 +69,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
+**Faune :** 25 espèces, choisies selon l'époque et les civilisations présentes (`sim/faune.gd`). Quand les âges passent, les anciennes s'en vont hors de vue et d'autres arrivent. Loups, ours et tigres chassent le gibier et, si « Faune : sauvage », les villageois isolés. L'enclos (bronze) donne de la viande sans villageois.
+
 **Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
 
 **Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).

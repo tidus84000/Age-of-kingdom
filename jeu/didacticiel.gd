@@ -437,7 +437,12 @@ func _batir(type: String):
 	if partie.tracer_mur:
 		return _cadre_de(_bouton("Terminé"))
 	if hud.onglet == "batir":
-		return _cadre_de(_bouton(_nom(type)))
+		var tuile := _bouton(_nom(type))
+		if tuile == null:  # rangé dans une autre catégorie
+			for g in Hud.A_BATIR:
+				if type in g[1]:
+					tuile = _bouton(g[0])
+		return _cadre_de(tuile)
 	var b := _bouton("Construire")
 	return _cadre_de(b if b else _bouton_image("i_fermer"))
 

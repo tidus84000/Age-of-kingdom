@@ -217,7 +217,15 @@ BLANCHES = "melee_1 melee_2 melee_3 melee_4 lance_0 lance_1 lance_2 lance_3 lanc
 # Animaux qui se défendent, puis cris de ceux que l'on touche
 SONS["sanglier_0"] = (bete(lambda v: gueule(95 + 12 * v, .4, 1, 1.1, .5, (420, 1300)), lambda v, b=False: suite((0, corps(1.3)), (0, sabots(2, 130, 0) * .6))), .58)
 SONS["bison_0"] = (bete(lambda v: gueule(62 + 5 * v, .7, 1.6, .9, .15, (330, 760)), lambda v, b=False: suite((0, corps(1.8)), (0, sabots(3, 85, 0)))), .68)
+SONS["loup_0"] = (bete(lambda v: gueule(150 + 25 * v, .38, .9, 1.0, .6, (620, 1700)), lambda v, b=False: suite((0, corps(.8)), (0, sabots(2, 190, 0) * .3))), .5)
+SONS["ours_brun_0"] = (bete(lambda v: gueule(72 + 8 * v, .8, 1.5, 1.2, .5, (420, 1050)), lambda v, b=False: suite((0, corps(1.7)), (0, sabots(2, 95, 0) * .5))), .66)
+SONS["tigre_bengale_0"] = (bete(lambda v: gueule(88 + 9 * v, .7, 1.4, 1.3, .7, (520, 1500)), lambda v, b=False: suite((0, corps(1.4)), (0, sabots(2, 130, 0) * .3))), .64)
 CRIS = {
+    "loup": (lambda v: salle(gueule(360 + 40 * v, .55, .5, .3, .5, (700, 1500)), 1.6, .4), .46), "ours_brun": (lambda v: salle(gueule(80 + 9 * v, .9, 1.2, 1.1, .5, (430, 1100)), 1.0, .2), .58),
+    "tigre_bengale": (lambda v: salle(gueule(98 + 10 * v, .8, 1.1, 1.2, .6, (560, 1600)), 1.1, .25), .56), "goupil": (lambda v: suite((0, gueule(700 + 80 * v, .16, .2, .8, .5, (1300, 2900))), (.2, gueule(660, .14, .2, .8, .5, (1300, 2900)))), .36),
+    "dindon": (lambda v: suite(*[(k * .055, gueule(u(430, 520), .05, 0, .8, .3, (900, 2300)) * (1 - k * .06)) for k in range(9 + v)]), .42), "paon": (lambda v: salle(suite((0, gueule(620 + 50 * v, .30, .2, .5, .6, (1200, 2700))), (.34, gueule(780 + 40 * v, .42, .2, .5, .5, (1300, 2900)))), 1.2, .3), .4),
+    "faisan": (lambda v: suite((0, gueule(760 + 60 * v, .10, .2, 1.1, .3, (1500, 3100))), (.13, gueule(840, .16, .2, 1.1, .4, (1500, 3100)))), .4), "macaque": (lambda v: suite(*[(k * .13, gueule(u(820, 1050), .10, .2, .7, .5, (1400, 3200))) for k in range(3 + v)]), .38),
+    "panda": (lambda v: gueule(240 + 30 * v, .35, .4, .7, .4, (700, 1800)), .4), "mouton": (lambda v: gueule(330 + 45 * v, .62, 1.6, .5, .1, (800, 1800)), .4),
     "cerf": (lambda v: salle(gueule(185 + 25 * v, .9, .7, .6, .45, (520, 1250)), 1.4, .3), .5), "biche": (lambda v: salle(gueule(430 + 60 * v, .28, .1, .25, .35, (900, 1900)), .9, .25), .42),
     "oie": (lambda v: salle(suite(*[(k * u(.17, .24), gueule(u(390, 470), .16, .1, .7, .3, (850, 2100)) * u(.6, 1)) for k in range(3 + v)]), .7, .2), .46),
     "sanglier": (lambda v: gueule(120 + 20 * v, .45, .6, 1.2, .9, (600, 1700)), .5), "bison": (lambda v: salle(gueule(58 + 5 * v, 1.0, 1.7, .8, .2, (300, 700)), 1.0, .2), .6),
