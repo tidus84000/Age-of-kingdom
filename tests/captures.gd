@@ -713,6 +713,7 @@ func _derouler() -> void:
 		await image("38_marine_%d" % a)
 	e.quitter.emit()
 	await faune()
+	await ponts()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1246,4 +1247,108 @@ func reglages_partie() -> void:
 	await bouton("Construire")
 	await attendre(0.4)
 	await image("99_construire")
+	e.quitter.emit()
+
+func ponts() -> void:
+	## Tracé au doigt entre deux îles, puis les six époques et le pont-levis.
+	p._partie(Simulation.nouvelle(21, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "russie", "niveau": 0, "equipe": 1}], {"taille": 64, "age": 3, "relief": "iles"}), {})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	var s := e.sim
+	e.monde.tout_reveler()
+	riche(e)
+	avancer(12)
+	for i in 40:
+		s.joueurs[0]["visites"][i] = true
+	var choix := []
+	for i in range(1, 40):
+		for x in Ponts.possibles(s, 0, i):
+			if x[2] >= 7 and Ponts.travee(s, 0, x[0], x[1])["motif"] == "":
+				choix.append(x)
+	verifier("des passages où bâtir un pont (%d)" % choix.size(), not choix.is_empty())
+	if choix.is_empty():
+		return
+	choix.sort_custom(func(a, b): return a[2] > b[2])
+	var x: Array = choix[0]
+	var t := Ponts.travee(s, 0, x[0], x[1])
+	var milieu: Vector2i = t["cases"][t["cases"].size() / 2]
+	e.zoom = 1.0
+	e.centre = Monde.vers_ecran(milieu.x * 1000 + 500, milieu.y * 1000 + 500) + Vector2(0, 60)
+	e._cadrer()
+	e.hud.onglet = "batir"
+	e.hud.cat_batir = 2
+	e.hud.rafraichir()
+	await attendre(0.2)
+	await bouton("Pont de pierre")
+	await image("p0_trace")
+	var ecran := func(c: Vector2i) -> Vector2: return Monde.vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500) * e.zoom + e.monde.position
+	await doigt(ecran.call(t["rives"][0]), ecran.call(t["rives"][1]))
+	await attendre(0.2)
+	await image("p1_trace")
+	verifier("tracé d'une rive à l'autre : %d cases" % e.monde.trace.size(), e.monde.trace_ok == t["cases"].size())
+	await bouton("Pont-levis : non")
+	verifier("pont-levis choisi", e.levis)
+	await bouton("Pont-levis : oui")
+	e.valider_mur()
+	avancer(2)
+	verifier("chantier posé", s.nombre(0, "pont") == t["cases"].size() and not e.tracer_mur)
+	for i in 3:
+		var u: Entite = s._creer_unite("villageois", 0, s._places(t["rives"][0], 5)[i])
+		u.metier = -1
+	avancer(300)
+	await attendre(0.3)
+	await image("p2_chantier")
+	var fini := func():
+		for b in s.batiments[0].filter(func(b): return b.type == "pont" and not b.fini):
+			b.fini = true
+			b.pv = b.pv_max
+			Ponts.achever(s, b)
+	fini.call()
+	for i in 4:
+		s._creer_unite(["melee", "tir", "monte", "lance"][i], 0, t["cases"][[1, 3, 4, 6][i]]).consigne = Entite.TENIR
+	var v: Vector2i = Vector2i(0, 1) if x[1] == 1 else Vector2i(1, 0)
+	var w := Vector2i(v.y, v.x)
+	var nefs := []
+	for c in [milieu, milieu - w * 2, milieu + w * 2]:
+		if s.eau.has(c):
+			nefs.append(s._creer_unite("navire", 0, c))
+	for a in [3, 5, 7, 9]:
+		s.joueurs[0]["age"] = a
+		s.joueurs[0]["voies"] = range(a).map(func(_i): return "a")
+		s._recalculer(0)
+		riche(e)
+		avancer(2)
+		if a > 3:
+			e.selectionner([s.ponts[milieu].id])
+			await attendre(0.2)
+			await image("p3_age%d_fiche" % a)
+			await bouton(Ponts.paliers()[Ponts.palier(a)]["nom"])
+			avancer(2)
+			verifier("modernisé à l'âge %d" % a, s.ponts[milieu].palier == Ponts.palier(a))
+			e.selectionner([])
+		await attendre(0.4)
+		await image("p4_age%d" % a)
+	# Pont-levis, en repartant de zéro
+	for u in nefs:
+		u.pv = 0
+	for b in s.batiments[0].filter(func(b): return b.type == "pont"):
+		b.pv = 0
+	s._morts = true
+	avancer(3)
+	verifier("pont tombé", s.ponts.is_empty())
+	s.joueurs[0]["age"] = 3
+	s.joueurs[0]["voies"] = ["a", "a", "a"]
+	s._recalculer(0)
+	s.commander({"t": "ponter", "j": 0, "x": x[0].x, "y": x[0].y, "axe": x[1], "levis": true})
+	avancer(2)
+	fini.call()
+	avancer(2)
+	e.selectionner([s.ponts[milieu].id])
+	await attendre(0.4)
+	await image("p5_levis_baisse")
+	await bouton("Lever")
+	avancer(3)
+	await attendre(0.4)
+	await image("p6_levis_leve")
+	verifier("pont levé au bouton", s.ponts[milieu].levis == Ponts.LEVE)
 	e.quitter.emit()

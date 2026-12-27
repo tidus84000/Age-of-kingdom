@@ -746,5 +746,153 @@
   "armure": 0,
   "limite": 3,
   "antiaerien": true
+ },
+ "pont": {
+  "noms": [
+   [
+    0,
+    "Pont de troncs"
+   ],
+   [
+    1,
+    "Pont de bois"
+   ],
+   [
+    3,
+    "Pont de pierre"
+   ],
+   [
+    5,
+    "Pont d'acier"
+   ],
+   [
+    7,
+    "Pont suspendu"
+   ],
+   [
+    9,
+    "Pont de lumière"
+   ]
+  ],
+  "role": "Relie deux îles où tu as déjà posé le pied. Tout le monde peut l'emprunter.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 10
+    }
+   ],
+   [
+    1,
+    {
+     "bois": 18
+    }
+   ],
+   [
+    3,
+    {
+     "pierre": 18,
+     "bois": 6
+    }
+   ],
+   [
+    5,
+    {
+     "metal": 20,
+     "pierre": 16
+    }
+   ],
+   [
+    7,
+    {
+     "metal": 28,
+     "pierre": 20
+    }
+   ],
+   [
+    9,
+    {
+     "metal": 30,
+     "energie": 30
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 10
+  },
+  "temps": 60,
+  "pv": 260,
+  "taille": 1,
+  "vision": 2,
+  "armure": 15,
+  "traversable": true,
+  "age": 0,
+  "levis": {
+   "age": 3,
+   "cout": {
+    "bois": 60,
+    "metal": 60
+   }
+  },
+  "paliers": [
+   {
+    "age": 0,
+    "nom": "Pont de troncs",
+    "long": 3,
+    "cout": {
+     "bois": 10
+    },
+    "solidite": 100
+   },
+   {
+    "age": 1,
+    "nom": "Pont de bois",
+    "long": 6,
+    "cout": {
+     "bois": 18
+    },
+    "solidite": 130
+   },
+   {
+    "age": 3,
+    "nom": "Pont de pierre",
+    "long": 10,
+    "cout": {
+     "pierre": 18,
+     "bois": 6
+    },
+    "solidite": 200
+   },
+   {
+    "age": 5,
+    "nom": "Pont d'acier",
+    "long": 16,
+    "cout": {
+     "metal": 20,
+     "pierre": 16
+    },
+    "solidite": 220
+   },
+   {
+    "age": 7,
+    "nom": "Pont suspendu",
+    "long": 24,
+    "cout": {
+     "metal": 28,
+     "pierre": 20
+    },
+    "solidite": 220
+   },
+   {
+    "age": 9,
+    "nom": "Pont de lumière",
+    "long": 35,
+    "cout": {
+     "metal": 30,
+     "energie": 30
+    },
+    "solidite": 220
+   }
+  ]
  }
 }

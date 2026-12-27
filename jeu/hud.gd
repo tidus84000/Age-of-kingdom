@@ -55,7 +55,7 @@ const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant",
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "dome", "fusee"]]]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "dome", "fusee"]]]
 const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
@@ -761,7 +761,7 @@ func _suivre_etudes() -> void:
 func _panneau_batir() -> void:
 	_retour()
 	# Tout sur une ligne aux premiers âges, puis par catégories quand la liste s'allonge
-	var groupes := A_BATIR.map(func(x): return x[1].filter(func(t): return partie.sim.debloque(partie.moi, t)))
+	var groupes := A_BATIR.map(func(x): return x[1].filter(func(t): return partie.sim.debloque(partie.moi, t) and (t != "pont" or partie.sim.port_possible())))
 	var tout := []
 	for g in groupes:
 		tout.append_array(g)
@@ -1006,7 +1006,42 @@ func _suivre_cout(l: Label, i: int, prix: int) -> void:
 	f.call()
 	m.timeout.connect(f)
 
+func _panneau_pont() -> void:
+	var s := partie.sim
+	var fin_ := Style.bouton("Terminé", partie.finir_mur, Vector2(120, 96))
+	var oui := Style.bouton("", partie.valider_mur, Vector2(130, 96))
+	_icone(oui, "i_valider")
+	partie.juger_pont()
+	oui.disabled = partie.monde.trace_ok == 0
+	_contenu.add_child(fin_)
+	var v := VBoxContainer.new()
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	v.custom_minimum_size.x = 400
+	var palier: Dictionary = Ponts.paliers()[Ponts.palier(s.joueurs[partie.moi]["age"])]
+	v.add_child(Style.etiquette("%s, %d cases au plus" % [palier["nom"], palier["long"]], 23, Style.OCRE, Style.titre))
+	var motif: String = partie.pont.get("motif", "Touche l'eau entre deux îles que tu as visitées")
+	if motif != "":
+		v.add_child(Style.etiquette(motif, 17, Style.CREME if partie.pont.is_empty() else Style.ROUGE))
+	else:
+		var nb: int = partie.pont["manque"].size()
+		var riche := partie.monde.trace_ok > 0
+		v.add_child(Style.etiquette("%d case%s à bâtir%s" % [nb, "s" if nb > 1 else "", "" if riche else " : il manque des ressources"], 18, Style.CREME if riche else Style.ROUGE))
+		var hc := _cout(partie.prix_pont(), 20)
+		hc.alignment = BoxContainer.ALIGNMENT_BEGIN
+		v.add_child(hc)
+	_contenu.add_child(v)
+	if Ponts.levis_ouvert(s, partie.moi):
+		var b := _tuile("Pont-levis : " + ("oui" if partie.levis else "non"), Style.portrait("porte", 54, partie.monde.couleur(partie.moi), 3), func():
+			partie.levis = not partie.levis
+			rafraichir(), 136)
+		if partie.levis:
+			b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	_contenu.add_child(oui)
+
 func _panneau_mur() -> void:
+	if partie.tracer_pont:
+		_panneau_pont()
+		return
 	var s := partie.sim
 	var fin_ := Style.bouton("Terminé", partie.finir_mur, Vector2(130, 96))
 	var oui := Style.bouton("", partie.valider_mur, Vector2(140, 96))
@@ -1153,8 +1188,8 @@ func _panneau_selection(sel: Array) -> void:
 			_contenu.add_child(h)
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
-		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), s.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
-		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else ("%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.genre == Entite.GISEMENT and e.espece != "" else ("Mammouth cloné" if e.type == "mammouth" and s.joueurs.any(func(x): return x["age"] == 9) else fiche["nom"])), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
+		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), (s.joueurs[e.joueur]["age"] if e.type != "pont" else int(Ponts.paliers()[e.palier]["age"])) if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
+		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else ("%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.genre == Entite.GISEMENT and e.espece != "" else ("Mammouth cloné" if e.type == "mammouth" and s.joueurs.any(func(x): return x["age"] == 9) else (fiche["nom"] if e.type != "pont" else ("Pont-levis" if Ponts.mobile(s, e) else Ponts.paliers()[e.palier]["nom"])))), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
 			if e.espece != "":
@@ -1223,6 +1258,8 @@ func _panneau_selection(sel: Array) -> void:
 			_payants.append([tp, prix, func(): return e.recharge == 0 and e.panne <= s.tour, tp.get_child(0)])
 			if tir == e.id:
 				tp.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
+		if e.type == "pont":
+			_actions_pont(e)
 		if e.type == "marche":
 			_tuile("Échanger", Style.icone("i_echange", 52), func(): _basculer("echange"))
 		if e.type in ["camp", "atelier", "chateau", "port", "eglise", "aerodrome", "serveur"]:
@@ -1230,12 +1267,32 @@ func _panneau_selection(sel: Array) -> void:
 				ralliement = true
 				message("Touche l'endroit où envoyer les nouveaux guerriers")
 				rafraichir(), 142)
-		if e.pv < e.pv_max and s.peut_reparer(partie.moi):
+		if e.pv < e.pv_max and e.type != "pont" and s.peut_reparer(partie.moi):
 			_tuile("Réparer", Style.icone("i_batir", 52), func(): partie.ordre({"t": "batir", "cible": e.id}))
 	if s.carac(e).has("abri") and s.abrites(e) > 0:
 		_tuile("Sortir (%d/%d)" % [s.abrites(e), s.carac(e)["abri"]], Style.icone("i_ouvrier", 52), func(): partie.ordre({"t": "sortir", "cible": e.id}))
 	if e.type != "foyer" and bats.size() < 2:
-		_tuile("Détruire", Style.icone("i_supprimer", 52), func(): _confirmer("Détruire ce bâtiment ?", "Détruire", func(): partie.ordre({"t": "detruire", "cible": e.id})))
+		_tuile("Détruire", Style.icone("i_supprimer", 52), func(): _confirmer("Détruire ce bâtiment ?" if e.type != "pont" else "Couper le pont ici ? Ceux qui passent à cet endroit tomberont.", "Détruire", func(): partie.ordre({"t": "detruire", "cible": e.id})))
+
+func _actions_pont(e: Entite) -> void:
+	var s := partie.sim
+	var m := Ponts.mobile(s, e)
+	if m and m.fini:
+		var leve: bool = m.levis == Ponts.LEVE
+		var b := _tuile("Baisser" if leve else "Lever", Style.portrait("pont", 60, Color.WHITE, s.joueurs[partie.moi]["age"]) if leve else Style.icone("i_repli", 52), func(): partie.ordre({"t": "lever", "cible": e.id}), 120)
+		b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+	var c := Ponts.prix_modernisation(s, e)
+	if not c.is_empty():
+		var t := _tuile(Ponts.paliers()[Ponts.palier(s.joueurs[partie.moi]["age"])]["nom"], Style.portrait("pont", 54, Color.WHITE, s.joueurs[partie.moi]["age"]), func():
+			partie.ordre({"t": "moderniser", "cible": e.id}), 136)
+		t.get_child(0).add_child(_cout_serre(c))
+		_payants.append([t, c, func(): return not Ponts.prix_modernisation(s, e).is_empty(), t.get_child(0)])
+	var abimee: Entite = null
+	for x in Ponts.tablier(s, e):
+		if x.fini and x.pv < x.pv_max and (abimee == null or x.pv < abimee.pv):
+			abimee = x
+	if abimee and s.peut_reparer(partie.moi):
+		_tuile("Réparer", Style.icone("i_batir", 52), func(): partie.ordre({"t": "batir", "cible": abimee.id}))
 
 func _fiche(e: Entite) -> Control:
 	## Toutes les caractéristiques, bonus d'âge et de civilisation compris.

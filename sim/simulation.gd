@@ -17,6 +17,8 @@ const NEUTRE := -1
 const MELEE := 900
 const VERSION := 7
 const MURS := ["mur", "porte"]
+const PASSIFS := ["mur", "porte", "pont"]  # on ne les attaque que sur ordre
+const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport"]
 const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo"]
@@ -66,6 +68,9 @@ var planete := ""  # monde du système solaire, vide sur Terre
 var relief := "terres"
 var _ciel := AStarGrid2D.new()
 var _sols := {}  # case -> numéro de l'île
+var ponts := {}  # case -> travée
+var _liens := {}  # île -> île à laquelle un pont la rattache
+var _pays_ponts := {}
 var _conversions: Array = []
 var mission := {}  # état de la mission de campagne, vide en partie libre
 var unites: Array = []  # par joueur ; la dernière liste = animaux
@@ -197,23 +202,24 @@ func _creer_grille() -> void:
 		_mer.set_point_solid(p, false)
 	_ciel.region = Rect2i(0, 0, n, n)
 	_ciel.update()
-	if relief == "iles":
-		var nb := 0
-		for x in n:
-			for y in n:
-				var p0 := Vector2i(x, y)
-				if eau.has(p0) or _sols.has(p0):
-					continue
-				nb += 1
-				_sols[p0] = nb
-				var ile := [p0]
-				while not ile.is_empty():
-					var q: Vector2i = ile.pop_back()
-					for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
-						if dedans(q + v) and not eau.has(q + v) and not _sols.has(q + v):
-							_sols[q + v] = nb
-							ile.append(q + v)
-	for q in 6:
+	var nb := 0
+	for x in n:
+		for y in n:
+			var p0 := Vector2i(x, y)
+			if eau.has(p0) or _sols.has(p0):
+				continue
+			nb += 1
+			_sols[p0] = nb
+			var ile := [p0]
+			while not ile.is_empty():
+				var q: Vector2i = ile.pop_back()
+				for v in [Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+					if dedans(q + v) and not eau.has(q + v) and not _sols.has(q + v):
+						_sols[q + v] = nb
+						ile.append(q + v)
+	for q in LOURDES + 6:
+		if q >= 6 and q < LOURDES:
+			continue
 		_grilles[q] = AStarGrid2D.new()
 		_preparer_grille(_grilles[q])
 
@@ -227,10 +233,13 @@ func _preparer_grille(g: AStarGrid2D) -> void:
 		g.set_point_solid(p)
 
 func _solidifier(p: Vector2i, oui: bool, amis := -1) -> void:
+	if ponts.has(p):
+		Ponts.poser(self, p)
+		return
 	var mouille := eau.has(p)
 	grille.set_point_solid(p, oui or mouille)
 	for q in _grilles:
-		_grilles[q].set_point_solid(p, mouille or (oui and q != amis))
+		_grilles[q].set_point_solid(p, mouille or (oui and q % LOURDES != amis))
 	if mers.has(p):
 		_mer.set_point_solid(p, oui)
 
@@ -242,7 +251,13 @@ static func milieu(type: String) -> int:
 	return 1 if type in MARINE else (2 if type in AVIATION else 0)
 
 func ile(p: Vector2i) -> int:
-	return _sols.get(p, 0)
+	return Ponts.pays(self, p) if relief == "iles" else 0
+
+func banc_en(p: Vector2i) -> Entite:
+	for g in gisements:
+		if g.type == "poisson" and g.cx == p.x and g.cy == p.y and g.quantite > 0:
+			return g
+	return null
 
 func a_bord(u: Entite) -> bool:
 	return u.abri > 0 and ents.has(u.abri) and ents[u.abri].genre == Entite.UNITE
@@ -251,6 +266,8 @@ func _grille_pour(u: Entite) -> AStarGrid2D:
 	match milieu(u.type):
 		1: return _mer
 		2: return _ciel
+	if u.joueur >= 0 and Ponts.lourd(u):
+		return _grilles[joueurs[u.joueur]["equipe"] + LOURDES]
 	return _grille_de(u.joueur)
 
 func _libre_pour(u: Entite) -> AStarGrid2D:
@@ -505,6 +522,8 @@ func mur_en(j: int, cx: int, cy: int) -> Entite:
 func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 	if type == "porte" and j >= 0 and mur_en(j, cx, cy) != null:
 		return true  # une porte se perce dans un mur existant
+	if type == "pont":
+		return false  # se trace d'une rive à l'autre, voir Ponts
 	var t: int = Donnees.batiments[type]["taille"]
 	if type == "port":
 		# Sur l'eau navigable, contre la rive et sans boucher la passe
@@ -518,13 +537,13 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 		for i in range(-1, t + 1):
 			for p in [Vector2i(cx + i, cy - 1), Vector2i(cx + i, cy + t), Vector2i(cx - 1, cy + i), Vector2i(cx + t, cy + i)]:
 				if dedans(p):
-					terre += 0 if grille.is_point_solid(p) else 1
+					terre += 0 if grille.is_point_solid(p) or ponts.has(p) else 1
 					large += 0 if _mer.is_point_solid(p) else 1
 		return terre >= 2 and large >= 3 and _rive_ouverte(cx, cy, t)
 	for x in range(cx - marge, cx + t + marge):
 		for y in range(cy - marge, cy + t + marge):
 			var p := Vector2i(x, y)
-			if not dedans(p) or grille.is_point_solid(p):
+			if not dedans(p) or grille.is_point_solid(p) or ponts.has(p):
 				return false
 	# Les champs ne bloquent pas le passage : on les vérifie à part
 	for l in batiments:
@@ -677,6 +696,15 @@ func _executer(c: Dictionary) -> void:
 				_appeler_batisseurs(poses[i * (poses.size() - 1) / 2], 1)
 			if not poses.is_empty():
 				evenements.append({"t": "chantier", "j": j})
+		"ponter":
+			Ponts.batir(self, j, Vector2i(c["x"], c["y"]), clampi(c["axe"], 0, 1), c["levis"])
+		"moderniser", "lever":  # réservé à celui qui a construit le pont
+			var b: Entite = ents.get(c["cible"])
+			if b and b.joueur == j and b.type == "pont" and b.pv > 0:
+				if c["t"] == "lever":
+					Ponts.basculer(self, b)
+				else:
+					Ponts.moderniser(self, b)
 		"former":
 			# Sans les ressources, l'unité est mise en attente au lieu d'être refusée
 			# `batiments` : liste choisie par le joueur, où l'on répartit la formation (vide = tous)
@@ -1188,7 +1216,7 @@ func _egarer(u: Entite, reprise: int, but: Vector2i) -> bool:
 	var murs := _remparts(u.joueur)
 	if murs.is_empty():
 		return false
-	var g := _grille_de(u.joueur)
+	var g := _grille_pour(u)
 	for p in murs:
 		g.set_point_solid(p, false)
 	var sans := _joignable(u, but)
@@ -1386,6 +1414,8 @@ func avancer() -> void:
 	_revenus()
 	_nature()
 	_impacts()
+	if tour % 10 == 1:
+		Ponts.explorer(self)
 	if tour % 10 == 0:
 		_decomposer()
 	if _morts:
@@ -1412,7 +1442,7 @@ func _ranger_secteurs() -> void:
 		for j in joueurs.size():
 			var d := {}
 			for b in batiments[j]:
-				if b.type != "champ" and not b.type in MURS:
+				if b.type != "champ" and not b.type in PASSIFS:
 					var k: int = (b.x / SECTEUR) * 64 + b.y / SECTEUR
 					if d.has(k):
 						d[k].append(b)
@@ -1440,7 +1470,7 @@ func _recalculer(j: int) -> void:
 	for l in [unites[j], batiments[j]]:
 		for e in l:
 			# Chacun garde sa proportion de vie
-			var pm: int = stats[j][e.type]["pv"] * 100
+			var pm: int = stats[j][e.type]["pv"] * 100 if e.type != "pont" else Ponts.pv_max(self, e)
 			e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
 			e.pv_max = pm
 
@@ -1527,7 +1557,7 @@ func _enterrer() -> void:
 					Mission.compter(self, e)
 				if e.joueur < 0 and est_animal(e.type):
 					var p := case_de(e)
-					if not grille.is_point_solid(p):
+					if not grille.is_point_solid(p) and not ponts.has(p):
 						var g := _creer(Entite.GISEMENT, "gibier", NEUTRE)
 						_poser_gisement(g, p, Donnees.unites[e.type]["viande"])
 						g.espece = e.type
@@ -1551,6 +1581,8 @@ func _enterrer() -> void:
 				_proches[e.joueur] = {}
 				if not stats[e.joueur][e.type].get("traversable", false):
 					_bloquer(e, false)
+				elif e.type == "pont":
+					Ponts.tomber(self, e)
 				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
 				if e.type == "centrale" and e.fini and e.avance >= 0 and not joueurs[e.joueur]["elimine"]:
 					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
@@ -1595,8 +1627,14 @@ func _repartir(j: int) -> void:
 			actifs.append(u)
 	# Chantiers abandonnés
 	var murs_vus := false
+	var ponts_vus := false
 	for b in batiments[j]:
 		if not b.fini and tour % 20 == 0:
+			if b.type == "pont":
+				if not ponts_vus and not Ponts.en_chantier(self, j):
+					Ponts.appeler(self, j, 2)
+				ponts_vus = true
+				continue
 			if b.type in MURS:
 				# Une même équipe enchaîne toute la ligne : inutile d'appeler tout le monde
 				if murs_vus:
@@ -1994,6 +2032,15 @@ func _villageois(u: Entite) -> void:
 					_envoyer_recolter(u, b)
 				elif b and carac(b).get("depot", false):
 					_inaugurer(u, b)
+				elif b and b.type == "pont":
+					var suite := Ponts.suivante(self, u)
+					if suite == null and peut_reparer(u.joueur):
+						for x in Ponts.tablier(self, b):
+							if x.fini and x.pv < x.pv_max:
+								suite = x
+								break
+					if suite:
+						_envoyer_batir(u, suite)
 				elif b == null or b.type in MURS:
 					var suite := _mur_suivant(u)
 					if suite:
@@ -2013,6 +2060,9 @@ func _villageois(u: Entite) -> void:
 					_proches[b.joueur] = {}
 				b.pv = mini(b.pv_max, b.pv + 100)
 				joueurs[b.joueur]["bilan"]["batiments"] += 1
+				if b.type == "pont":
+					Ponts.achever(self, b)
+					return
 				evenements.append({"t": "fini", "j": b.joueur, "type": b.type, "x": b.x, "y": b.y})
 
 func _pecheur(u: Entite) -> void:
@@ -2143,7 +2193,7 @@ func _guerrier(u: Entite) -> void:
 				elif v.genre == Entite.BATIMENT and not u.type in ENGINS and u.type != "bombardier" and (tour + u.id) % 10 == 0:
 					var mieux := _ennemi_proche(u, vision(u) * CASE, false)
 					# Devant un mur, seulement pour qui est vraiment à portée
-					if mieux and (not v.type in MURS or distance(u, mieux) <= carac(u)["portee"]):
+					if mieux and (not v.type in PASSIFS or distance(u, mieux) <= carac(u)["portee"]):
 						u.cible = mieux.id
 			if u.cible == 0 and (tour + u.id) % 4 == 0:
 				var v := _batiment_proche(u) if u.type in ENGINS or u.type == "bombardier" else null
@@ -2156,7 +2206,7 @@ func _guerrier(u: Entite) -> void:
 					var but := u.dest / CASE
 					if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 1500:
 						if not _tracer(u, but):
-							var m := _breche(u, u.dest) if u.etat == Entite.ASSAUT and milieu(u.type) == 0 else null
+							var m := (_breche(u, u.dest) if milieu(u.type) == 0 else _barrage(u)) if u.etat == Entite.ASSAUT else null
 							if m:
 								u.cible = m.id
 								u.chemin = PackedInt32Array()
@@ -2493,7 +2543,7 @@ func peut_tirer(j: int, b: Entite) -> bool:
 		and carac(b).has("pouvoir") and peut_payer(j, carac(b)["tir"])
 
 func piratable(j: int, v: Entite) -> bool:
-	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in MURS and not v.type in ["fusee", "champ"]
+	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in PASSIFS and not v.type in ["fusee", "champ"]
 
 func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 	if not peut_tirer(j, b):
@@ -2556,7 +2606,7 @@ func _batiment_proche(u: Entite) -> Entite:
 	var md: int = 9 * CASE
 	for j in _adversaires[u.joueur]:
 		for b in batiments[j]:
-			if b.type != "champ" and not b.type in MURS and absi(b.x - u.x) < 12 * CASE and absi(b.y - u.y) < 12 * CASE and b.pv > 0:
+			if b.type != "champ" and not b.type in PASSIFS and absi(b.x - u.x) < 12 * CASE and absi(b.y - u.y) < 12 * CASE and b.pv > 0:
 				var d := distance(u, b)
 				if d < md:
 					md = d
@@ -2831,7 +2881,7 @@ func _combattre(u: Entite) -> void:
 			barre = not _tracer(u, case_de(v))
 		elif u.chemin.is_empty():
 			barre = not _aller_vers(u, v)
-		var m := _breche(u, Vector2i(v.x, v.y)) if barre and not v.type in MURS and u.joueur >= 0 else null
+		var m := _breche(u, Vector2i(v.x, v.y)) if barre and not v.type in PASSIFS and u.joueur >= 0 else null
 		if m:
 			# Un rempart barre la route : on l'abat, puis on revient à sa cible
 			u.ancien = v.id if u.etat == Entite.ATTAQUE else 0
@@ -2859,6 +2909,19 @@ func _breche(u: Entite, but: Vector2i) -> Entite:
 					if d < md:
 						md = d
 						mieux = b
+	return mieux
+
+func _barrage(u: Entite) -> Entite:
+	## Le pont trop bas qui arrête nos navires.
+	if milieu(u.type) != 1 or carac(u)["portee"] <= 2000:
+		return null
+	var mieux: Entite = null
+	var md := 14 * CASE
+	for j in _adversaires[u.joueur]:
+		for b in batiments[j]:
+			if b.type == "pont" and b.pv > 0 and Ponts.bas(b) and distance(u, b) < md:
+				md = distance(u, b)
+				mieux = b
 	return mieux
 
 func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
@@ -3042,6 +3105,13 @@ static func charger(d: Dictionary) -> Simulation:
 	for i in listes.size():
 		for id in d["ordre"][i]:
 			listes[i].append(s.ents[id])
+	for l in s.batiments:
+		for b in l:
+			if b.type == "pont":
+				s.ponts[Vector2i(b.cx, b.cy)] = b
+	for p in s.ponts:
+		Ponts.poser(s, p)
+	Ponts.relier(s)
 	s._apres_joueurs()
 	for i in s.bots.size():
 		s.bots[i].memoire.merge(d["bots"][i], true)

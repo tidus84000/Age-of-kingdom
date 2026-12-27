@@ -69,6 +69,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
+**Ponts :** une ligne de travées d'une rive à l'autre, entre deux îles où l'on a posé le pied (`sim/ponts.gd`). Troncs (3 cases, à pied), bois (6), pierre (10), acier (16), suspendu (24), lumière (35). Les deux premiers arrêtent les navires, comme le pont-levis baissé (médiéval) que seul son constructeur manœuvre. Tout le monde traverse ; une travée abattue emporte ceux qui sont dessus. Images : `outils/rendu/ponts.py`. Les bots reconnaissent l'autre rive en bateau, bâtissent, et coupent les ponts adverses quand ils sont les plus faibles.
+
 **Faune :** 25 espèces, choisies selon l'époque et les civilisations présentes (`sim/faune.gd`). Quand les âges passent, les anciennes s'en vont hors de vue et d'autres arrivent. Loups, ours et tigres chassent le gibier et, si « Faune : sauvage », les villageois isolés. L'enclos (bronze) donne de la viande sans villageois.
 
 **Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.

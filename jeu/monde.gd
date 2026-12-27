@@ -31,6 +31,9 @@ static var troupes := true  # plusieurs soldats dessinés par unité
 var _murs_sens := {}  # orientation de chaque pan de mur
 var trace: Array = []  # murs en cours de tracé
 var trace_ok := 0
+var rives: Array = []  # les deux bouts du pont tracé
+var _pieces := {}  # travée -> [tablier, pièce haute, rang, longueur]
+var _pieces_sig := 0
 var dernier_choc := -1000
 var _dernier_id := 0
 var _nb_bat := -1
@@ -231,7 +234,7 @@ func _maj_terrain() -> void:
 					foyer = b
 					break
 			for b in sim.batiments[j]:
-				if b.type in Simulation.MURS or b.type == "port" or not b.fini or not est_visible(b):
+				if b.type in Simulation.PASSIFS or b.type == "port" or not b.fini or not est_visible(b):
 					continue
 				if b.type != "champ":
 					var g := 1 if b.taille > 1 else 0
@@ -268,6 +271,14 @@ func est_visible(e: Entite) -> bool:
 	if e.genre == Entite.BATIMENT:
 		return vus.has(e.id)
 	return _visible[(e.y / 1000) * N + e.x / 1000] == 255
+
+func voit(x: int, y: int) -> bool:
+	return _visible[(y / 1000) * N + x / 1000] == 255
+
+func sur_tablier(b: Entite, m: Vector2) -> bool:
+	## Le doigt touche-t-il cette travée, là où elle est dessinée ?
+	var z := _z_tablier(b.palier, _pieces.get(b.id, ["m"])[0], 0.5) * Z_PX
+	return Vector2i((vers_carte(m + Vector2(0, z)) / 1000.0).floor()) == Vector2i(b.cx, b.cy)
 
 func a_explore(p: Vector2i) -> bool:
 	return sim.dedans(p) and explore[p.y * N + p.x] > 0
@@ -385,6 +396,8 @@ func remplacer(s: Simulation) -> void:
 func retirer(id: int) -> void:
 	if vues.has(id):
 		vues[id]["n"].queue_free()
+		if vues[id].has("haut"):
+			vues[id]["haut"].queue_free()
 		vues.erase(id)
 
 func _creer_vue(e: Entite) -> Dictionary:
@@ -404,7 +417,9 @@ func _creer_vue(e: Entite) -> Dictionary:
 		"gibier": nom = "carcasse_" + e.espece if e.espece != "" else "gibier"
 	if e.genre == Entite.BATIMENT:
 		nom = ""
-		(_couche_sol if e.type == "champ" else _couche).add_child(n)
+		(_couche_sol if e.type in ["champ", "pont"] else _couche).add_child(n)
+		if e.type == "pont":
+			n.position.y += AVANT
 	else:
 		(_couche_air if e.type in Simulation.AVIATION else _couche).add_child(n)
 		if e.genre == Entite.GISEMENT or e.joueur < 0:
@@ -530,6 +545,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"helico": return "helico_%d" % clampi(age, 7, 9)
 		"chateau": return "chateau_%d" % maxi(age, 2)
 		"mur", "porte": return "%s_x_%d" % [type, age]
+		"pont": return "pont_%d_m_x" % Ponts.palier(age)
 		"soin": return "soin_%d" % (3 if age < 5 else (5 if age < 8 else 8))
 		"atelier", "monte": return "%s_%d" % [type, maxi(age, 1)]
 		"marche", "siege": return "%s_%d" % [type, maxi(age, 2)]
@@ -545,7 +561,7 @@ func hauteur(e: Entite) -> Vector2:
 	if _sauts.has(e.id):
 		return Vector2(0, -80.0 * maxf(0.0, 1.0 - (temps - _sauts[e.id]) / CHUTE))
 	if not e.type in Simulation.AVIATION:
-		return Vector2.ZERO
+		return Vector2(0, -_hauteur_pont(e)) if not sim.ponts.is_empty() and e.genre == Entite.UNITE and not e.type in Simulation.MARINE else Vector2.ZERO
 	return Vector2(0, -80.0 * vues[e.id].get("alt", 1.0) if vues.has(e.id) else -80.0)
 
 func _multiplier(v: Dictionary, e: Entite, nom: String) -> void:
@@ -568,7 +584,142 @@ func _multiplier(v: Dictionary, e: Entite, nom: String) -> void:
 		v["n"].add_child(n)
 		v["troupe"].append(x)
 
+const AVANT := 26.0  # un pont se dessine après les navires qui passent dessous
+const PONT_H := 0.42  # hauteur du tablier, voir outils/rendu/ponts.py
+const Z_PX := 58.8
+
+func _piece_de(b: Entite) -> Array:
+	## Quelle image pour cette travée, selon sa place entre les deux rives.
+	var v := Vector2i(0, 1) if b.sens == 1 else Vector2i(1, 0)
+	var c := Vector2i(b.cx, b.cy)
+	var rang := 0
+	while sim.eau.has(c - v * (rang + 1)):
+		rang += 1
+	var reste := 0
+	while sim.eau.has(c + v * (reste + 1)):
+		reste += 1
+	var l := rang + reste + 1
+	if b.levis != Ponts.FIXE:
+		var pres := false
+		for d in [-v, v]:
+			var x: Entite = sim.ponts.get(c + d)
+			pres = pres or (x != null and x.levis >= Ponts.MOBILE)
+		return [["l", "l", "k", "u"][b.levis], "t" if pres else ("v" if b.levis == Ponts.LEVE else ""), rang, l]
+	if b.palier < 2:
+		return ["m", "", rang, l]
+	var g := "p" if l == 1 else ("a" if rang == 0 else ("b" if reste == 0 else "m"))
+	return [g, "y" if b.palier >= 4 and g == "m" and rang % 4 == 1 else ("c" if b.palier == 4 and l > 4 else ""), rang, l]
+
+func _maj_pieces() -> void:
+	var sig := sim.ponts.size()
+	for p in sim.ponts:
+		var b: Entite = sim.ponts[p]
+		sig = (sig * 31 + b.id * 8 + b.palier * 5 + b.levis) & 0xffffffffff
+	if sig == _pieces_sig:
+		return
+	_pieces_sig = sig
+	_pieces.clear()
+	for p in sim.ponts:
+		_pieces[sim.ponts[p].id] = _piece_de(sim.ponts[p])
+
+func _hauteur_pont(e: Entite) -> float:
+	var q := Vector2(lerpf(e.px, e.x, melange), lerpf(e.py, e.y, melange)) / 1000.0
+	var b: Entite = sim.ponts.get(Vector2i(q.floor()))
+	if b == null or not _pieces.has(b.id):
+		return 0.0
+	var t := q.y - floorf(q.y) if b.sens == 1 else q.x - floorf(q.x)
+	return _z_tablier(b.palier, _pieces[b.id][0], t) * Z_PX
+
+static func _z_tablier(palier: int, piece: String, t: float) -> float:
+	if palier < 2:
+		return 0.14
+	match piece:
+		"a": return lerpf(0.05, PONT_H, t)
+		"b": return lerpf(PONT_H, 0.05, t)
+		"m": return PONT_H
+	return 0.12
+
+func _maj_pont(e: Entite, v: Dictionary) -> void:
+	_maj_pieces()
+	var n: Node2D = v["n"]
+	n.visible = est_visible(e)
+	var x: Array = _pieces.get(e.id, ["m", "", 0, 1])
+	var axe := "y" if e.sens == 1 else "x"
+	var nom := "pont_%d_%s_%s" % [e.palier, x[0], axe]
+	if v["nom"] != nom:
+		_habiller(v, nom, e.joueur)
+		v["base"].position = Vector2(0, -AVANT)
+	# Le tracé se devine d'abord sur l'eau, puis la travée prend corps
+	var part := 1.0 if e.fini else clampf(float(e.avance) / (sim.carac(e)["temps"] * 100), 0, 1)
+	n.modulate.a = 1.0 if e.fini else 0.28 + 0.55 * part
+	if part > 0.0 and part < 1.0 and n.visible and randf() < 0.02:
+		eclats(vers_ecran(e.x, e.y) + Vector2(randf_range(-30, 30), randf_range(-10, 10)), 2, Color("b9a07a"))
+	var haut: String = x[1] if e.fini else ""
+	if v.get("haut_nom", "") != haut + nom:
+		v["haut_nom"] = haut + nom
+		if v.has("haut"):
+			v["haut"].queue_free()
+			v.erase("haut")
+		if haut != "":
+			_elever(e, v, haut, axe, x)
+	if v.has("haut"):
+		v["haut"].visible = n.visible
+
+func _elever(e: Entite, v: Dictionary, haut: String, axe: String, x: Array) -> void:
+	## Pylônes, tours et câbles : parmi les passants, qui marchent devant ou derrière.
+	var z := _z_tablier(e.palier, x[0], 0.5) * Z_PX
+	var h := Node2D.new()
+	h.position = vers_ecran(e.x, e.y) + Vector2(0, -z)
+	_couche.add_child(h)
+	v["haut"] = h
+	if haut != "c":
+		var nom := "pont_%d_%s_%s" % [e.palier, haut, axe]
+		var f: Array = fiches()[nom]
+		for cle in [nom, nom + "_e"]:
+			var tex := Style.image(cle)
+			if tex:
+				var s := Sprite2D.new()
+				s.texture = tex
+				s.centered = false
+				s.offset = -Vector2(f[2], f[3]) / S
+				s.scale = Vector2(S, S)
+				s.position = Vector2(0, z)
+				if cle != nom:
+					s.modulate = couleur(e.joueur)
+				h.add_child(s)
+	if e.palier == 4 and x[3] > 4 and x[0] in ["a", "b", "m"]:
+		var rang: int = x[2]
+		var l: int = x[3]
+		h.draw.connect(func(): _cables(h, e.sens, x[0], rang, l, z))
+		h.queue_redraw()
+
+static func _z_cable(s: float, l: int) -> float:
+	## Hauteur du câble porteur à la distance `s` de la première rive.
+	var der := 1 + (l - 3) / 4 * 4  # rang du dernier pylône
+	if s <= 1.5:
+		return 0.12 + 1.24 * pow(s / 1.5, 1.6)
+	if s >= der + 0.5:
+		return 0.12 + 1.24 * pow(maxf(0.0, (l - s) / (l - der - 0.5)), 1.6)
+	var t := fmod(s - 1.5, 4.0) / 4.0
+	return 0.62 + 0.74 * pow(2.0 * t - 1.0, 2.0)
+
+func _cables(h: Node2D, sens: int, piece: String, rang: int, l: int, z: float) -> void:
+	for v in [-0.40, 0.40]:
+		var pts := PackedVector2Array()
+		for i in 9:
+			var t := i / 8.0
+			var p := Vector2(v, t - 0.5) if sens == 1 else Vector2(t - 0.5, v)
+			var q := vers_ecran(p.x * 1000, p.y * 1000) + Vector2(0, z - _z_cable(rang + t, l) * Z_PX)
+			pts.append(q)
+			var bas := vers_ecran(p.x * 1000, p.y * 1000) + Vector2(0, z - (_z_tablier(4, piece, t) + 0.1) * Z_PX)
+			if i % 2 == 1 and q.y < bas.y - 2:
+				h.draw_line(q, bas, Color("aeb4b8", 0.9), 1.0, true)
+		h.draw_polyline(pts, Color("d8453a").darkened(0.15), 2.6, true)
+
 func _maj_batiment(e: Entite, v: Dictionary) -> void:
+	if e.type == "pont":
+		_maj_pont(e, v)
+		return
 	v["n"].visible = est_visible(e)
 	var age: int = sim.joueurs[e.joueur]["age"]
 	var nom := apparence(e.type, age)
@@ -751,7 +902,15 @@ func _animer(e: Entite, v: Dictionary) -> void:
 	if e.type in Simulation.MARINE:
 		n.position.y += 1.6 * sin(temps * 1.9 + v["phase"])
 		n.rotation = 0.018 * sin(temps * 1.3 + v["phase"])
-	elif _sauts.has(e.id):
+		# Sous un pont, ou tout près, le navire se dessine avant le tablier
+		var sous := false
+		if not sim.ponts.is_empty():
+			for d in [Vector2i.ZERO, Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1), Vector2i(-1, 0), Vector2i(0, -1)]:
+				sous = sous or sim.ponts.has(sim.case_de(e) + d)
+		var ou := _couche_sol if sous else _couche
+		if n.get_parent() != ou:
+			n.reparent(ou, false)  # sinon un navire tourné vers la gauche se retourne
+	elif _sauts.has(e.id) or (not sim.ponts.is_empty() and not e.type in Simulation.AVIATION):
 		n.position += hauteur(e)
 	elif e.type in Simulation.AVIATION:
 		var bas: bool = (_attendus.has(e.id) and absi(dir.x) + absi(dir.y) <= 60) or v.get("pose", -9.0) > temps
@@ -871,6 +1030,8 @@ func evenement(ev: Dictionary) -> void:
 			retirer(ev["id"])
 			if ecran.has_point(p) and _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
 				Son.jouer("ecroulement", -4)
+				if sim.eau.has(Vector2i(ev["x"] / 1000, ev["y"] / 1000)):
+					eclats(p, 16, Color("cfe6ee"))
 			if ev["taille"] > 1 and _ruines.size() < 40:
 				var r := Sprite2D.new()
 				var f: Array = fiches()["ruine_%d" % ev["taille"]]
@@ -961,6 +1122,8 @@ func matiere(e: Entite) -> String:
 		return ""
 	if e.type == "champ":
 		return ""
+	if e.type == "pont":
+		return ["bois", "bois", "pierre", "metal", "beton", "metal"][e.palier]
 	if e.type == "port":
 		return "coque" if age < 5 else "beton"
 	if age == 9 and e.type in Simulation.MURS:
@@ -1217,7 +1380,7 @@ func _dessiner_dessous() -> void:
 		if e == null:
 			continue
 		if e.genre == Entite.UNITE:
-			_ellipse(_sous, pos(e), 56 if e.type in ["mammouth", "rhinolaineux"] or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type in LOURDS else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
+			_ellipse(_sous, pos(e) + (hauteur(e) if not e.type in Simulation.AVIATION else Vector2.ZERO), 56 if e.type in ["mammouth", "rhinolaineux"] or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type in LOURDS else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
 			if e.ralliement.x >= 0 and e.joueur == moi:
@@ -1236,6 +1399,8 @@ func _dessiner_dessous() -> void:
 		_ellipse(_sous, m["p"], 26 * (1.0 - m["t"]) + 5, Color(m["c"], 1.0 - m["t"]), 4)
 	for i in trace.size():
 		losange(_sous, trace[i].x, trace[i].y, 1, Color(Style.VERT if i < trace_ok else Style.ROUGE, 0.45), true)
+	for c in rives:
+		losange(_sous, c.x, c.y, 1, Color(Style.OCRE, 0.6), true)
 	_dessiner_mer()
 	_dessiner_cibles()
 	var lieu: Vector2i = sim.mission.get("lieu", Vector2i(-1, -1))

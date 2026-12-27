@@ -7,7 +7,7 @@ enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CH
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -56,6 +56,9 @@ var reprise := REPOS  # ce que faisait l'unité avant de longer un rempart sans 
 var ronde := 0
 var etudes: Array = []  # améliorations en cours et à suivre, à part des unités
 var etude_t := 0
+var palier := 0  # travée de pont : son époque
+var sens := 0  # 0 : pont le long de x, 1 : le long de y
+var levis := 0  # voir Ponts
 var pourri := 0  # carcasse : viande perdue ; `avance` garde le tour du dernier coup de couteau
 
 func en_dico() -> Dictionary:

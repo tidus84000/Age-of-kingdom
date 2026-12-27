@@ -84,3 +84,8 @@ if __name__ == "__main__":
     n = R; s[:n] = s[:n] * np.linspace(0, 1, n) + s[-n:] * np.linspace(1, 0, n); s = s[:-n]
     ecrire("ambiance", s, .3)
     print(len(os.listdir(D)), "sons")
+    # pont-levis : cliquet et chaînes, bois qui grince ; baissé, le tablier retombe avec un bruit sourd
+    cran = lambda f: metal(f, .12, 40) * .5 + tambour(180, .12, 40) * .5
+    grince = lambda d: filtre(np.sign(np.sin(2 * np.pi * np.cumsum(np.linspace(38, 62, int(R * d)) + 6 * np.sin(np.linspace(0, 14, int(R * d)))) / R)) * np.sin(np.pi * t(d) / d), 250, 1400) * .5
+    ecrire("pont_leve", salle(suite(*[(i * .13, cran(rng.uniform(420, 560))) for i in range(12)], (.1, grince(1.5))), .8, .25), .6)
+    ecrire("pont_baisse", salle(suite(*[(i * .08, cran(rng.uniform(420, 560))) for i in range(11)], (0, grince(.9)), (.95, tambour(62, .7, 7) * 2.2), (.95, filtre(bruit(.3), haut=900) * env(t(.3), .002, 16) * 1.6)), 1.0, .3), .7)

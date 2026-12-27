@@ -36,6 +36,9 @@ var _doigts := {}
 var _depart := Vector2.ZERO
 var _temps_appui := 0.0
 var tracer_mur := false
+var tracer_pont := false  # le même geste, d'une rive à l'autre
+var levis := false
+var pont := {}  # ce que donnerait le tracé, voir Ponts.travee
 var _mode := ""  # "", glisse, lasso, fantome, pince
 var _dernier_tap := {"t": -1.0, "id": 0}
 var _alerte := -1000
@@ -194,6 +197,16 @@ func _evenements() -> void:
 					Son.vibrer(120)
 				elif ev["cj"] == moi and ev["j"] >= 0:
 					_alerte = maxi(_alerte, sim.tour - 180)
+			"pont":
+				if ev["j"] == moi:
+					Son.jouer("fini", -4)
+					hud.message("Le pont est prêt", Style.VERT)
+					monde.eclats(Monde.vers_ecran(ev["x"], ev["y"]), 14, Color("f2c14e"))
+					hud.rafraichir()
+			"levis":
+				if ev["j"] == moi or monde.voit(ev["x"], ev["y"]):
+					Son.jouer("pont_leve" if ev["leve"] else "pont_baisse", -4)
+					hud.rafraichir()
 			"fini":
 				if ev["j"] == moi:
 					Son.jouer("fini", -6)
@@ -409,7 +422,9 @@ func _toucher(p: Vector2) -> Entite:
 	for j in sim.batiments.size():
 		for b in sim.batiments[j]:
 			if monde.est_visible(b):
-				var haut := 0 if b.type == "champ" else 1
+				var haut := 0 if b.type in ["champ", "pont"] else 1
+				if b.type == "pont" and monde.sur_tablier(b, m):
+					return b
 				for k in range(0, haut + 1):  # toucher le toit compte aussi
 					if Rect2i(b.cx, b.cy, b.taille, b.taille).has_point(c + Vector2i(k, k)):
 						return b
@@ -504,7 +519,7 @@ func _tap(p: Vector2) -> void:
 			# Un ordre de marche va jusqu'au bout ; le mode combat s'arrête pour se battre
 			var case_but := Vector2i(int(but.x) / 1000, int(but.y) / 1000)
 			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
-				hud.message("La mer barre la route : il faut un transport (port)", Style.OCRE)
+				hud.message("La mer barre la route : il faut un transport (port), ou un pont", Style.OCRE)
 			ordre({"t": "assaut" if hud.combat else "aller", "ids": miennes, "x": int(but.x), "y": int(but.y)})
 			monde.marquer(m, Style.VERT)
 			_crier(miennes, _ennemi_vers(but))
@@ -662,6 +677,14 @@ func _aider(ids: Array, b: Entite) -> bool:
 
 func commencer_placement(type: String) -> void:
 	selectionner([])
+	if type == "pont":
+		tracer_mur = true
+		tracer_pont = true
+		pont = {}
+		monde.trace = []
+		hud.message("Touche l'eau entre deux îles, ou glisse d'une rive à l'autre")
+		hud.rafraichir()
+		return
 	if type == "mur":
 		tracer_mur = true
 		monde.trace = []
@@ -721,6 +744,9 @@ func _orienter_porte() -> void:
 
 func _tracer_mur(de: Vector2, vers: Vector2) -> void:
 	## Deux segments droits, le plus long d'abord.
+	if tracer_pont:
+		_tracer_pont(vers_monde(de), vers_monde(vers))
+		return
 	var a := Vector2i((Monde.vers_carte(vers_monde(de)) / 1000.0).floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (sim.n - 1))
 	var b := Vector2i((Monde.vers_carte(vers_monde(vers)) / 1000.0).floor()).clamp(Vector2i.ZERO, Vector2i.ONE * (sim.n - 1))
 	var cases := [a]
@@ -736,6 +762,41 @@ func _tracer_mur(de: Vector2, vers: Vector2) -> void:
 	monde.trace = cases.slice(0, 60)
 	monde.trace_ok = _murs_payables()
 
+func _tracer_pont(de: Vector2, vers: Vector2) -> void:
+	## Le doigt n'a pas à être précis : on cherche l'eau sous lui, et la rive la plus proche des deux côtés.
+	var a := Monde.vers_carte(de) / 1000.0
+	var b := Monde.vers_carte(vers) / 1000.0
+	var p := Vector2i(-1, -1)
+	for i in 41:
+		var q := Vector2i(a.lerp(b, i / 40.0).floor())
+		if sim.dedans(q) and sim.eau.has(q):
+			p = q
+			break
+	pont = {"cases": [], "rives": [], "manque": [], "motif": "Touche l'eau entre deux rives", "axe": 0}
+	if p.x >= 0:
+		var d := (b - a).abs()
+		if maxf(d.x, d.y) > 1.2:
+			pont = Ponts.travee(sim, moi, p, 0 if d.x >= d.y else 1)
+		else:
+			# Un simple toucher : le plus court des deux sens possibles
+			var x := Ponts.travee(sim, moi, p, 0)
+			var y := Ponts.travee(sim, moi, p, 1)
+			var note := func(t: Dictionary) -> int: return t["cases"].size() + (0 if t["motif"] == "" else 1000)
+			pont = x if note.call(x) <= note.call(y) else y
+	for c in pont["cases"] + pont["rives"]:
+		if sim.dedans(c) and not monde.a_explore(c):
+			pont["motif"] = "Explore d'abord ce passage"
+			break
+	monde.trace = pont["cases"].slice(0, 60)
+	monde.rives = pont["rives"].filter(func(c): return sim.dedans(c))
+	juger_pont()
+
+func prix_pont() -> Dictionary:
+	return Ponts.prix(sim, moi, pont["manque"].size(), levis and Ponts.levis_ouvert(sim, moi))
+
+func juger_pont() -> void:
+	monde.trace_ok = monde.trace.size() if pont.get("motif", "?") == "" and sim.peut_payer(moi, prix_pont()) else 0
+
 func _murs_payables() -> int:
 	var k := 999
 	var c := sim.cout(moi, "mur")
@@ -748,6 +809,17 @@ func _murs_payables() -> int:
 func valider_mur() -> void:
 	if monde.trace.is_empty():
 		return
+	if tracer_pont:
+		juger_pont()
+		if monde.trace_ok == 0:
+			hud.message(pont["motif"] if pont["motif"] != "" else "Il manque des ressources", Style.ROUGE)
+			return
+		var c: Vector2i = pont["cases"][0]
+		ordre({"t": "ponter", "x": c.x, "y": c.y, "axe": pont["axe"], "levis": levis and Ponts.levis_ouvert(sim, moi)})
+		Son.jouer("pose")
+		Son.villageois(randi(), "batir", 7000)
+		finir_mur()
+		return
 	ordre({"t": "murer", "cases": monde.trace.slice(0, monde.trace_ok)})
 	Son.jouer("pose")
 	monde.trace = []
@@ -755,6 +827,8 @@ func valider_mur() -> void:
 
 func finir_mur() -> void:
 	tracer_mur = false
+	tracer_pont = false
+	monde.rives = []
 	monde.trace = []
 	hud.onglet = ""
 	hud.rafraichir()

@@ -24,7 +24,7 @@ const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lan
 
 var j := 0
 var r: Dictionary
-var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0}
+var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "cap": Vector2i(-1, -1)}
 var style: Dictionary
 
 func _init(joueur: int, niveau: int, caractere := "equilibre") -> void:
@@ -67,7 +67,7 @@ func _observer(s: Simulation) -> void:
 	var total := 0
 	for e in s.adversaires(j):
 		for b in s.batiments[e]:
-			if not b.type in Simulation.MURS and not memoire["vus"].has(b.id) and vois.call(b.x, b.y):
+			if not b.type in Simulation.PASSIFS and not memoire["vus"].has(b.id) and vois.call(b.x, b.y):
 				memoire["vus"][b.id] = true
 		for u in s.unites[e]:
 			var genre: String = Donnees.unites[u.type].get("classe", u.type)
@@ -418,8 +418,12 @@ func _armee(s: Simulation) -> void:
 		return
 
 	if s.relief == "iles":
-		_invasion(s, foyer, centre)
-		return
+		if _ponts(s, foyer, libres, tous.size()):
+			return
+		# Une fois les îles reliées, on attaque à pied comme sur la terre ferme
+		if not _relie(s, foyer) or memoire["inv"] != 0:
+			_invasion(s, foyer, centre)
+			return
 	if memoire["assaut"]:
 		if r["repli"] > 0 and tous.size() * 100 < memoire["effectif"] * r["repli"]:
 			memoire["assaut"] = false
@@ -476,6 +480,95 @@ func _armee(s: Simulation) -> void:
 		if proie:
 			_ordre(s, {"t": "attaquer", "ids": libres, "cible": proie.id})
 
+func _relie(s: Simulation, foyer: Entite) -> bool:
+	var c: int = memoire["cible"]
+	return c >= 0 and s.ile(s.departs[c] - Vector2i.ONE) == s.ile(Vector2i(foyer.cx - 1, foyer.cy - 1))
+
+func _ponts(s: Simulation, foyer: Entite, libres: Array, force: int) -> bool:
+	## Couper le pont de l'adversaire quand on est le plus faible, sinon bâtir le sien, île après île.
+	if r["cadence"] >= 60:
+		return false
+	var chez := s.ile(Vector2i(foyer.cx - 1, foyer.cy - 1))
+	if force < r["vague"] and libres.size() >= 3:
+		var mieux: Entite = null
+		var md := 22000
+		for e in s.adversaires(j):
+			for b in s.batiments[e]:
+				if b.type == "pont" and s.distance(foyer, b) < md and (not b.fini or s.ile(Vector2i(b.cx, b.cy)) == chez):
+					md = s.distance(foyer, b)
+					mieux = b
+		if mieux:
+			_ordre(s, {"t": "attaquer", "ids": libres, "cible": mieux.id})
+			return true
+	var c: int = memoire["cible"]
+	if c < 0 or s.tour < memoire["pont_t"] or s.tour < r["debut"] / 2 or _relie(s, foyer) or s.batiments[j].any(func(b): return b.type == "pont" and not b.fini):
+		return false
+	memoire["pont_t"] = s.tour + 150
+	memoire["cap"] = Vector2i(-1, -1)
+	var but: Vector2i = s.departs[c]
+	var ici := 1 << 40
+	for i in s.n:  # d'où l'on part : le point de nos terres le plus proche du but
+		for k in s.n:
+			if s.ile(Vector2i(i, k)) == chez:
+				ici = mini(ici, (Vector2i(i, k) - but).length_squared())
+	var mieux := []
+	var mn := 1 << 40
+	for x in Ponts.possibles(s, j, chez):
+		var d: int = (x[3] - but).length_squared()
+		if s.ile(x[3]) == s.ile(but - Vector2i.ONE):
+			d = 0  # droit chez lui
+		elif d >= ici:
+			continue
+		d = d * 4 + x[2] * x[2] * 3
+		if d < mn:
+			mn = d
+			mieux = x
+	if mieux.is_empty():
+		return false
+	if Ponts.visitee(s, j, mieux[3]):
+		var prix := Ponts.prix(s, j, mieux[2], false)
+		if s.peut_payer(j, prix):
+			_ordre(s, {"t": "ponter", "x": mieux[0].x, "y": mieux[0].y, "axe": mieux[1], "levis": false})
+		else:
+			_echanger(s, prix)
+	else:
+		memoire["cap"] = mieux[3]  # il faut d'abord y envoyer des éclaireurs
+	return false
+
+func _eclaireurs(s: Simulation, gens: Array, bateaux: Array, a_bord: int) -> bool:
+	## Deux guerriers traversent en bateau pour reconnaître l'autre rive avant d'y jeter un pont.
+	var cap: Vector2i = memoire["cap"]
+	match memoire["inv"]:
+		0:
+			if cap.x < 0 or gens.size() < 4:
+				return false
+			if bateaux.is_empty():
+				for b in s.batiments[j]:
+					if b.type == "port" and b.fini and not "transport" in b.file and s.peut_payer(j, s.cout(j, "transport")):
+						_ordre(s, {"t": "former", "type": "transport", "batiments": [b.id]})
+						break
+				return true
+			_ordre(s, {"t": "embarquer", "ids": gens.slice(0, 2), "cibles": bateaux.slice(0, 1)})
+			memoire["inv"] = 3
+			memoire["inv_t"] = s.tour
+		3:
+			if bateaux.is_empty() or s.tour - memoire["inv_t"] > 700:
+				memoire["inv"] = 0
+			elif a_bord >= 2 or (s.tour - memoire["inv_t"] > 400 and a_bord > 0):
+				if cap.x < 0:
+					memoire["inv"] = 0
+					return true
+				_ordre(s, {"t": "debarquer", "ids": bateaux, "x": cap.x * 1000 + 500, "y": cap.y * 1000 + 500})
+				memoire["inv"] = 4
+				memoire["inv_t"] = s.tour
+		4:
+			if a_bord == 0 or s.tour - memoire["inv_t"] > 900:
+				memoire["inv"] = 0
+				memoire["pont_t"] = 0
+		_:
+			return false
+	return true
+
 func _invasion(s: Simulation, foyer: Entite, centre: Vector2i) -> void:
 	## Entre des îles : on embarque, on débarque chez l'ennemi, et l'aviation frappe seule.
 	var chez := s.ile(Vector2i(foyer.cx - 1, foyer.cy - 1))
@@ -505,6 +598,8 @@ func _invasion(s: Simulation, foyer: Entite, centre: Vector2i) -> void:
 		_ordre(s, {"t": "assaut", "ids": avions, "x": but.x, "y": but.y})
 	if not loin.is_empty():
 		_ordre(s, {"t": "assaut", "ids": loin, "x": but.x, "y": but.y})
+	if _eclaireurs(s, gens, bateaux, a_bord):
+		return
 	var voulu: int = mini(r["vague"], 20)
 	var quais := (voulu + 9) / 10
 	match memoire["inv"]:

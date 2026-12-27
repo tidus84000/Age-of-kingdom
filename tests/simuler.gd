@@ -38,6 +38,8 @@ func _init() -> void:
 		ok = _consignes()
 	elif a[0] == "faune":
 		ok = _faune()
+	elif a[0] == "ponts":
+		ok = _ponts()
 	elif a[0] == "champions":
 		ok = _champions()
 	elif a[0] == "campagne":
@@ -72,6 +74,7 @@ func _verifier() -> bool:
 				b = Simulation.charger(bytes_to_var(var_to_bytes(b.sauver())))
 		ok = _dire("déterminisme et sauvegarde à %d joueurs" % x[0].size(), a.empreinte() == b.empreinte()) and ok
 	ok = _climat() and ok
+	ok = _ponts() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
 	ok = _epoques() and ok
@@ -842,7 +845,7 @@ func _paliers() -> bool:
 		var st := Donnees.calculer("inde", [], age)
 		var n := 0
 		for x in Donnees.batiments.keys() + Donnees.unites.keys():
-			if x == "heros" or Simulation.est_animal(x) or st[x].get("age", 0) > age:
+			if x in ["heros", "pont"] or Simulation.est_animal(x) or st[x].get("age", 0) > age:
 				continue
 			n += 1
 			for k in st[x]["cout"]:
@@ -1223,4 +1226,158 @@ func _epoques() -> bool:
 				gagne += ev["n"]
 		s.evenements.clear()
 	ok = _dire("l'enclos rapporte %d de viande en 2 minutes" % gagne, gagne == 60) and ok
+	return ok
+
+func _detroit(age: int, longueur: int, graine := 5) -> Array:
+	## Deux îles séparées par un bras d'eau de `longueur` cases : [partie, case d'eau, rive gauche, rive droite].
+	var s := Simulation.new()
+	s.graine = graine
+	s.n = 48
+	s.relief = "iles"
+	for x in range(20, 20 + longueur):
+		for y in 48:
+			s.eau[Vector2i(x, y)] = true
+	s.departs = [Vector2i(8, 22), Vector2i(20 + longueur + 6, 22)]
+	s._preparer(2)
+	for j in 2:
+		var voies := []
+		for i in age:
+			voies.append("a")
+		s.joueurs.append({"civ": ["europe", "japon"][j], "niveau": 0, "equipe": j, "stock": [9000, 9000, 9000, 9000, 9000, 9000], "voies": voies, "age": age, "evolution": 0, "voie_en_cours": "",
+			"style": "equilibre", "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [], "techs": [], "extra": [], "bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
+		s.stats.append(s._calculer(j))
+		var f := s._creer_batiment("foyer", j, s.departs[j].x, s.departs[j].y, true)
+		for i in 5:
+			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(24, 22 + i)))
+	s._apres_joueurs()
+	return [s, Vector2i(22, 24), Vector2i(17, 24), Vector2i(22 + longueur, 24)]
+
+func _tourner(s: Simulation, nb: int) -> void:
+	for i in nb:
+		s.avancer()
+		s.evenements.clear()
+
+func _ponts() -> bool:
+	var ok := true
+	# Longueur, îles visitées
+	var l := _detroit(1, 6)
+	var s: Simulation = l[0]
+	var p: Vector2i = l[1]
+	_tourner(s, 12)
+	ok = _dire("pas de pont vers une île inconnue", Ponts.travee(s, 0, p, 0)["motif"].begins_with("Tu n'as pas")) and ok
+	var eclaireur := s._creer_unite("melee", 0, l[3])
+	_tourner(s, 12)
+	ok = _dire("pont possible après la visite", Ponts.travee(s, 0, p, 0)["motif"] == "" and s.ile(l[2]) != s.ile(l[3])) and ok
+	ok = _dire("dans l'autre sens, pas de rive", Ponts.travee(s, 0, p, 1)["motif"] != "") and ok
+	s.joueurs[0]["age"] = 0
+	ok = _dire("trop long à l'âge de pierre", Ponts.travee(s, 0, p, 0)["motif"].begins_with("Trop long")) and ok
+	s.joueurs[0]["age"] = 1
+	var avant: int = s.joueurs[0]["stock"][1]
+	s.commander({"t": "ponter", "j": 0, "x": p.x, "y": p.y, "axe": 0, "levis": false})
+	s.avancer()
+	ok = _dire("prix payé : %d" % (avant - s.joueurs[0]["stock"][1]), avant - s.joueurs[0]["stock"][1] >= 6 * 15) and ok
+	var temps := 0
+	while s.ile(l[2]) != s.ile(l[3]) and temps < 3000:
+		_tourner(s, 10)
+		temps += 10
+	ok = _dire("pont de 6 cases bâti case par case en %d s" % (temps / 10), temps < 1500 and s.nombre(0, "pont", true) == 6) and ok
+	ok = _dire("un pont bas barre la mer", s._mer.is_point_solid(p) and not s.grille.is_point_solid(p)) and ok
+	# Traversée des deux camps, sauvegarde au milieu du pont
+	var ami := s._creer_unite("melee", 0, l[2])
+	s._deplacer_groupe(0, [ami.id], Vector2i(l[3].x + 2, 24) * 1000, Entite.MARCHE)
+	var rival := s._creer_unite("villageois", 1, l[3] + Vector2i(1, 3))
+	s._deplacer_groupe(1, [rival.id], Vector2i(15, 28) * 1000, Entite.MARCHE)
+	_tourner(s, 40)
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	_tourner(s, 200)
+	_tourner(copie, 200)
+	ok = _dire("chacun a traversé", ami.x > 26000 and s.case_de(rival).x < 20) and ok
+	ok = _dire("ponts identiques après sauvegarde", s.empreinte() == copie.empreinte()) and ok
+	# Maison sur le pont, montés sur des troncs
+	ok = _dire("rien ne se bâtit sur un pont", not s.peut_placer("mur", p.x, p.y)) and ok
+	s.ponts[p].palier = 0
+	Ponts.poser(s, p)
+	var cheval := s._creer_unite("monte", 0, l[2])
+	ok = _dire("troncs : à pied oui, à cheval non", not s._joignable(cheval, l[3]) and s._joignable(ami, l[2])) and ok
+	s.ponts[p].palier = 1
+	Ponts.poser(s, p)
+	ok = _dire("pont de bois : à cheval aussi", s._joignable(cheval, l[3])) and ok
+	# Effondrement : seul celui qui est sur la travée tombe
+	var perdu := s._creer_unite("melee", 0, p)
+	var sauf := s._creer_unite("melee", 0, p - Vector2i(1, 0))
+	perdu.consigne = Entite.TENIR
+	sauf.consigne = Entite.TENIR
+	s.ponts[p].pv = 0
+	s._morts = true
+	_tourner(s, 3)
+	ok = _dire("la travée tombe avec son guerrier", not s.ents.has(perdu.id) and s.ents.has(sauf.id) and s.ile(l[2]) != s.ile(l[3]) and not s._mer.is_point_solid(p)) and ok
+	ok = _dire("reste une travée à refaire", Ponts.travee(s, 0, p, 0)["manque"].size() == 1) and ok
+	s.commander({"t": "ponter", "j": 0, "x": p.x, "y": p.y, "axe": 0, "levis": false})
+	_tourner(s, 500)
+	ok = _dire("pont réparé", s.ile(l[2]) == s.ile(l[3])) and ok
+	# Attaque ennemie
+	var brutes := []
+	for i in 5:
+		brutes.append(s._creer_unite("melee", 1, l[3] + Vector2i(1, i)).id)
+	s.commander({"t": "attaquer", "j": 1, "ids": brutes, "cible": s.ponts[p].id})
+	_tourner(s, 900)
+	ok = _dire("l'ennemi coupe le pont", not s.ponts.has(p)) and ok
+	# Pont de pierre, pont-levis, modernisation
+	l = _detroit(3, 9)
+	s = l[0]
+	p = l[1]
+	s.joueurs[0]["visites"] = {1: true, 2: true}
+	s.commander({"t": "ponter", "j": 0, "x": p.x, "y": p.y, "axe": 0, "levis": false})
+	_tourner(s, 1500)
+	ok = _dire("les navires passent sous la pierre", s.ile(l[2]) == s.ile(l[3]) and not s._mer.is_point_solid(p)) and ok
+	s.commander({"t": "ponter", "j": 0, "x": p.x, "y": 30, "axe": 0, "levis": true})
+	_tourner(s, 1500)
+	var m: Entite = Ponts.mobile(s, s.ponts[Vector2i(p.x, 30)])
+	var c := Vector2i(m.cx, m.cy)
+	ok = _dire("pont-levis baissé : mer fermée", m.fini and s._mer.is_point_solid(c) and not s.grille.is_point_solid(c)) and ok
+	var dessus := s._creer_unite("melee", 0, c)
+	dessus.consigne = Entite.TENIR
+	s.commander({"t": "lever", "j": 1, "cible": m.id})
+	_tourner(s, 2)
+	ok = _dire("l'adversaire ne peut pas le lever", m.levis == Ponts.MOBILE) and ok
+	s.commander({"t": "lever", "j": 0, "cible": s.ponts[Vector2i(p.x, 30)].id})
+	_tourner(s, 2)
+	ok = _dire("levé : navires oui, piétons non, personne ne tombe", m.levis == Ponts.LEVE and not s._mer.is_point_solid(c) and s.grille.is_point_solid(c) and dessus.pv > 0 and s.case_de(dessus) != c) and ok
+	var nef := s._creer_unite("navire", 0, c + Vector2i(0, 3))
+	s._deplacer_groupe(0, [nef.id], (c - Vector2i(0, 4)) * 1000 , Entite.MARCHE)
+	_tourner(s, 200)
+	ok = _dire("un navire franchit le pont levé", s.case_de(nef).y < 30) and ok
+	copie = Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	s.commander({"t": "lever", "j": 0, "cible": m.id})
+	copie.commander({"t": "lever", "j": 0, "cible": m.id})
+	_tourner(s, 30)
+	_tourner(copie, 30)
+	ok = _dire("rebaissé, et pareil après sauvegarde", m.levis == Ponts.MOBILE and s.empreinte() == copie.empreinte()) and ok
+	s.joueurs[0]["age"] = 5
+	s.joueurs[0]["voies"] = ["a", "a", "a", "a", "a"]
+	s._recalculer(0)
+	var pr := Ponts.prix_modernisation(s, s.ponts[p])
+	var pv: int = s.ponts[p].pv_max
+	s.commander({"t": "moderniser", "j": 0, "cible": s.ponts[p].id})
+	_tourner(s, 2)
+	ok = _dire("modernisé en acier : %s" % pr, not pr.is_empty() and s.ponts[p].palier == 3 and s.ponts[p].pv_max > pv and Ponts.prix_modernisation(s, s.ponts[p]).is_empty()) and ok
+	# Bots sur des îles
+	var bilan := [0, 0, 0]
+	for g in 6:
+		s = Simulation.nouvelle(700 + g, camps(["europe", "chine"], [5, 4]), {"taille": [48, 64][g % 2], "age": [2, 4, 5][g % 3], "relief": "iles"})
+		var batis := {}
+		var relie := false
+		while s.gagnant == -2 and s.tour < 14000:
+			s.avancer()
+			for ev in s.evenements:
+				if ev["t"] == "pont":
+					batis[ev["j"]] = batis.get(ev["j"], 0) + 1
+			s.evenements.clear()
+			if s.tour % 100 == 0:
+				relie = relie or s.ile(s.departs[0] - Vector2i.ONE) == s.ile(s.departs[1] - Vector2i.ONE)
+		bilan[0] += 1 if not batis.is_empty() else 0
+		bilan[1] += 1 if relie else 0
+		bilan[2] += 1 if s.gagnant != -2 else 0
+		print("     îles %d : ponts %s, reliées %s, vainqueur %d à %d s" % [700 + g, batis, relie, s.gagnant, s.tour / 10])
+	ok = _dire("bots : ponts dans %d parties sur 6, îles de départ reliées dans %d, %d finies" % bilan, bilan[0] >= 2) and ok
 	return ok
