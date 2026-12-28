@@ -92,6 +92,9 @@ static func calculer(civ: String, voies: Array, age: int, techs := [], extra := 
 		for x in b.get("cout_ages", []):
 			if x[0] <= age:
 				b["cout"] = x[1].duplicate()
+		for x in b.get("role_ages", []):
+			if x[0] <= age:
+				b["role"] = x[1]
 		b["pv"] = b["pv"] * puissance / 100
 		if b.has("attaque"):
 			b["attaque"] = b["attaque"] * puissance

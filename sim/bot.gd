@@ -24,7 +24,7 @@ const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lan
 
 var j := 0
 var r: Dictionary
-var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "cap": Vector2i(-1, -1)}
+var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "piege_t": 0, "cap": Vector2i(-1, -1)}
 var style: Dictionary
 
 func _init(joueur: int, niveau: int, caractere := "equilibre") -> void:
@@ -187,6 +187,7 @@ func _economie(s: Simulation) -> void:
 			return
 		if r["cadence"] < 40 and guerriers >= 12 and s.nombre(j, "silo") == 0 and _batir(s, "silo", foyer, 7):
 			return
+	_pieger(s, foyer, guerriers)
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
 	if age < 9 and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
@@ -332,6 +333,21 @@ func _batir(s: Simulation, type: String, pres: Entite, rmin: int) -> bool:
 				_ordre(s, {"t": "construire", "type": type, "x": p.x, "y": p.y})
 				return true
 	return false
+
+func _pieger(s: Simulation, foyer: Entite, guerriers: int) -> void:
+	## De temps en temps, une courte ligne de pièges sur la route de l'adversaire.
+	if r["cadence"] >= 40 or guerriers < 8 or s.tour < memoire["piege_t"] or memoire["cible"] < 0:
+		return
+	memoire["piege_t"] = s.tour + 900
+	var type: String = ["piege", "obstacle"][s.rng.randi_range(0, 1)]
+	if not s.debloque(j, type) or s.nombre(j, type) >= 9:
+		return
+	var c := s.case_de(foyer)
+	var v: Vector2i = s.departs[memoire["cible"]] - c
+	var m := maxi(1, maxi(absi(v.x), absi(v.y)))
+	var o: Vector2i = c + v * 12 / m
+	var w := Vector2i(0, 1) if absi(v.x) >= absi(v.y) else Vector2i(1, 0)
+	_ordre(s, {"t": "pieger", "type": type, "cases": [o - w * 2, o, o + w * 2]})
 
 func _frapper_loin(s: Simulation) -> void:
 	## Missile sur le plus gros groupe de bâtiments connus ; piratage de ce qui gêne l'assaut.

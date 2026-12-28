@@ -313,7 +313,7 @@ func maj_brouillard() -> void:
 						explore[i] = 130
 	for j in sim.adversaires(moi):
 		for b in sim.batiments[j]:
-			if not vus.has(b.id):
+			if not vus.has(b.id) and (not Pieges.cache(b) or (_visible[b.cy * N + b.cx] == 255 and Pieges.repere(sim, moi, b))):
 				for i in b.taille:
 					if _visible[(b.cy + i) * N + b.cx + i] == 255:
 						vus[b.id] = true
@@ -417,7 +417,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 		"gibier": nom = "carcasse_" + e.espece if e.espece != "" else "gibier"
 	if e.genre == Entite.BATIMENT:
 		nom = ""
-		(_couche_sol if e.type in ["champ", "pont"] else _couche).add_child(n)
+		(_couche_sol if e.type in ["champ", "pont", "piege"] else _couche).add_child(n)
 		if e.type == "pont":
 			n.position.y += AVANT
 	else:
@@ -546,6 +546,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"chateau": return "chateau_%d" % maxi(age, 2)
 		"mur", "porte": return "%s_x_%d" % [type, age]
 		"pont": return "pont_%d_m_x" % Ponts.palier(age)
+		"piege", "obstacle": return "piege_" + Pieges.version(type, age)
 		"soin": return "soin_%d" % (3 if age < 5 else (5 if age < 8 else 8))
 		"atelier", "monte": return "%s_%d" % [type, maxi(age, 1)]
 		"marche", "siege": return "%s_%d" % [type, maxi(age, 2)]
@@ -720,6 +721,15 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 	if e.type == "pont":
 		_maj_pont(e, v)
 		return
+	if e.type in Pieges.TYPES:
+		var image := apparence(e.type, sim.joueurs[e.joueur]["age"])
+		if image in ["piege_frise", "piege_barbele"] and not sim.pieges.has(Vector2i(e.cx + 1, e.cy)) and not sim.pieges.has(Vector2i(e.cx - 1, e.cy)) and (sim.pieges.has(Vector2i(e.cx, e.cy + 1)) or sim.pieges.has(Vector2i(e.cx, e.cy - 1))):
+			image += "_y"
+		if v["nom"] != image:
+			_habiller(v, image, e.joueur)
+		v["n"].visible = est_visible(e)
+		v["n"].modulate.a = 1.0 if e.fini else 0.3 + 0.5 * clampf(float(e.avance) / (sim.carac(e)["temps"] * 100), 0, 1)
+		return
 	v["n"].visible = est_visible(e)
 	var age: int = sim.joueurs[e.joueur]["age"]
 	var nom := apparence(e.type, age)
@@ -805,7 +815,7 @@ func _maj_chantier(e: Entite, v: Dictionary, part: float, age: int) -> void:
 	var d: Dictionary = v["chantier"]
 	var f: Array = fiches()[v["nom"]]
 	var acier := 1 if age >= 5 else 0
-	var haute: bool = not e.type in Simulation.MURS and e.type != "champ"
+	var haute: bool = not e.type in Simulation.PASSIFS and e.type != "champ"
 	var sol := "pilotis_3" if e.type == "port" else ("chantier_%d" % e.taille if part < SOL_CHANTIER else "fondations_%d" % e.taille)
 	_piece(n, d, "sol", sol, 0)
 	d["sol"].visible = e.type != "champ" or part < 0.3
@@ -1122,6 +1132,8 @@ func matiere(e: Entite) -> String:
 		return ""
 	if e.type == "champ":
 		return ""
+	if e.type in Pieges.TYPES:
+		return "bois" if sim.joueurs[e.joueur]["age"] < 5 else "metal"
 	if e.type == "pont":
 		return ["bois", "bois", "pierre", "metal", "beton", "metal"][e.palier]
 	if e.type == "port":

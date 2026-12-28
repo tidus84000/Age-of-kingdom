@@ -715,6 +715,7 @@ func _derouler() -> void:
 	await faune()
 	await ponts()
 	await economie()
+	await pieges()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1393,3 +1394,59 @@ func economie() -> void:
 		await attendre(0.3)
 		await image("q3_campagne_%02d" % x)
 	Campagne.etoiles = progres
+
+func pieges() -> void:
+	## Tracé au doigt, puis les cinq versions, avec leurs effets sur une troupe ennemie.
+	p._partie(Simulation.nouvelle(21, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "russie", "niveau": 0, "equipe": 1}], {"taille": 64, "age": 3}), {})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	var s := e.sim
+	riche(e)
+	e.monde.tout_reveler()
+	var f: Entite = s.batiments[0][0]
+	var c := Vector2i(-1, -1)
+	for r in range(6, 20):  # un carré dégagé
+		for x in range(-r, r + 1):
+			for y in range(-r, r + 1):
+				var q := Vector2i(f.cx + x, f.cy + y)
+				if c.x < 0 and range(9).all(func(i): return range(7).all(func(k): return s.peut_placer("mur", q.x + i, q.y + k))):
+					c = q
+	verifier("terrain dégagé", c.x >= 0)
+	s._creer_unite("melee", 0, c)
+	e.zoom = 1.15
+	e.centre = Monde.vers_ecran(c.x * 1000 + 4500, c.y * 1000 + 3500) + Vector2(0, 50)
+	e._cadrer()
+	var ecran := func(q: Vector2i) -> Vector2: return Monde.vers_ecran(q.x * 1000 + 500, q.y * 1000 + 500) * e.zoom + e.monde.position
+	for x in [["Fosse cachée", "piege", 1], ["Chevaux de frise", "obstacle", 4]]:
+		e.hud.onglet = "batir"
+		e.hud.cat_batir = 2
+		e.hud.rafraichir()
+		await attendre(0.2)
+		if x[1] == "piege":
+			await image("r0_menu")
+		await bouton(x[0])
+		await doigt(ecran.call(c + Vector2i(1, x[2])), ecran.call(c + Vector2i(7, x[2])))
+		await attendre(0.2)
+		verifier("%s : %d cases tracées" % [x[0], e.monde.trace.size()], e.monde.trace_ok >= 6)
+		if x[1] == "obstacle":
+			await image("r1_trace")
+		e.valider_mur()
+		avancer(2)
+		e.finir_mur()
+		verifier(x[0] + " en chantier", s.nombre(0, x[1]) >= 6)
+	for b in s.pieges.values():
+		b.fini = true
+		b.pv = b.pv_max
+		Pieges.poser(s, b)
+	for a in [3, 5, 6]:
+		s.joueurs[0]["age"] = a
+		s.joueurs[0]["voies"] = range(a).map(func(_i): return "a")
+		s._recalculer(0)
+		avancer(2)
+		await attendre(0.4)
+		await image("r2_age%d" % a)
+	var cible: Entite = s.pieges[c + Vector2i(4, 1)]
+	e.selectionner([cible.id])
+	await attendre(0.3)
+	await image("r3_fiche")
+	e.quitter.emit()

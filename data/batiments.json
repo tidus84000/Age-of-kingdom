@@ -903,5 +903,118 @@
     "solidite": 220
    }
   ]
+ },
+ "piege": {
+  "noms": [
+   [
+    2,
+    "Fosse cachée"
+   ],
+   [
+    6,
+    "Mine"
+   ],
+   [
+    8,
+    "Mine intelligente"
+   ]
+  ],
+  "role": "Caché : l'ennemi ne le voit pas, sauf une tour ou un ballon tout proche. Blesse et arrête. Trace-le au doigt.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 25
+    }
+   ],
+   [
+    6,
+    {
+     "metal": 25,
+     "energie": 10
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 25
+  },
+  "temps": 70,
+  "pv": 90,
+  "taille": 1,
+  "vision": 1,
+  "armure": 0,
+  "traversable": true,
+  "ligne": true,
+  "limite": 20,
+  "age": 2,
+  "role_ages": [
+   [
+    6,
+    "Cachée et à usage unique : dévastatrice contre les chars, faible contre les fantassins. Trace-les au doigt."
+   ]
+  ]
+ },
+ "obstacle": {
+  "noms": [
+   [
+    3,
+    "Chevaux de frise"
+   ],
+   [
+    5,
+    "Barbelés"
+   ],
+   [
+    6,
+    "Hérissons antichars"
+   ],
+   [
+    9,
+    "Plots magnétiques"
+   ]
+  ],
+  "role": "Arrête cavaliers et chars, ralentit les hommes à pied. Trace-le au doigt.",
+  "role_ages": [
+   [
+    5,
+    "Ralentit beaucoup les hommes à pied et les blesse. Les chars les écrasent. Trace-les au doigt."
+   ],
+   [
+    6,
+    "Arrête les chars et les engins ennemis, ralentit les hommes à pied. Trace-les au doigt."
+   ]
+  ],
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 20
+    }
+   ],
+   [
+    5,
+    {
+     "metal": 10
+    }
+   ],
+   [
+    6,
+    {
+     "metal": 22
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 20
+  },
+  "temps": 60,
+  "pv": 170,
+  "taille": 1,
+  "vision": 1,
+  "armure": 10,
+  "traversable": true,
+  "ligne": true,
+  "limite": 40,
+  "age": 3
  }
 }

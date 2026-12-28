@@ -36,6 +36,7 @@ var _doigts := {}
 var _depart := Vector2.ZERO
 var _temps_appui := 0.0
 var tracer_mur := false
+var tracer_type := "mur"  # mur, piege ou obstacle
 var tracer_pont := false  # le même geste, d'une rive à l'autre
 var levis := false
 var pont := {}  # ce que donnerait le tracé, voir Ponts.travee
@@ -203,6 +204,15 @@ func _evenements() -> void:
 					hud.message("Le pont est prêt", Style.VERT)
 					monde.eclats(Monde.vers_ecran(ev["x"], ev["y"]), 14, Color("f2c14e"))
 					hud.rafraichir()
+			"piege":
+				if monde.voit(ev["x"], ev["y"]):
+					monde.vus[ev["id"]] = true
+					monde.eclats(Monde.vers_ecran(ev["x"], ev["y"]), 22 if ev["v"] == "mine" else 10, Color("ffb04a") if ev["v"] == "mine" else Color("8a6a45"))
+					Son.jouer("mine" if ev["v"] == "mine" else "bois_1", -3)
+				if ev["cj"] == moi:
+					hud.message("Un des tiens a sauté sur une mine !" if ev["v"] == "mine" else "Un des tiens est tombé dans une fosse !", Style.ROUGE)
+				elif ev["j"] == moi:
+					hud.message("Un ennemi est pris dans tes pièges", Style.VERT)
 			"levis":
 				if ev["j"] == moi or monde.voit(ev["x"], ev["y"]):
 					Son.jouer("pont_leve" if ev["leve"] else "pont_baisse", -4)
@@ -424,7 +434,7 @@ func _toucher(p: Vector2) -> Entite:
 	for j in sim.batiments.size():
 		for b in sim.batiments[j]:
 			if monde.est_visible(b):
-				var haut := 0 if b.type in ["champ", "pont"] else 1
+				var haut := 0 if b.type in ["champ", "pont", "piege", "obstacle"] else 1
 				if b.type == "pont" and monde.sur_tablier(b, m):
 					return b
 				for k in range(0, haut + 1):  # toucher le toit compte aussi
@@ -687,8 +697,9 @@ func commencer_placement(type: String) -> void:
 		hud.message("Touche l'eau entre deux îles, ou glisse d'une rive à l'autre")
 		hud.rafraichir()
 		return
-	if type == "mur":
+	if type in ["mur", "piege", "obstacle"]:
 		tracer_mur = true
+		tracer_type = type
 		monde.trace = []
 		hud.message("Trace la ligne du doigt. Deux doigts pour déplacer la carte.")
 		hud.rafraichir()
@@ -760,7 +771,7 @@ func _tracer_mur(de: Vector2, vers: Vector2) -> void:
 			p += ax * signi(d)
 			cases.append(p)
 	# Arbres et rochers complètent la ligne : inutile d'y bâtir
-	cases = cases.filter(func(c): return _libre("mur", c.x, c.y))
+	cases = cases.filter(func(c): return _libre(tracer_type, c.x, c.y))
 	monde.trace = cases.slice(0, 60)
 	monde.trace_ok = _murs_payables()
 
@@ -800,8 +811,8 @@ func juger_pont() -> void:
 	monde.trace_ok = monde.trace.size() if pont.get("motif", "?") == "" and sim.peut_payer(moi, prix_pont()) else 0
 
 func _murs_payables() -> int:
-	var k := 999
-	var c := sim.cout(moi, "mur")
+	var k := maxi(0, sim.limite(moi, tracer_type) - sim.nombre(moi, tracer_type))
+	var c := sim.cout(moi, tracer_type)
 	for i in 6:
 		var u: int = c.get(Donnees.ressources["ordre"][i], 0)
 		if u > 0:
@@ -822,7 +833,10 @@ func valider_mur() -> void:
 		Son.villageois(randi(), "batir", 7000)
 		finir_mur()
 		return
-	ordre({"t": "murer", "cases": monde.trace.slice(0, monde.trace_ok)})
+	if tracer_type == "mur":
+		ordre({"t": "murer", "cases": monde.trace.slice(0, monde.trace_ok)})
+	else:
+		ordre({"t": "pieger", "type": tracer_type, "cases": monde.trace.slice(0, monde.trace_ok)})
 	Son.jouer("pose")
 	monde.trace = []
 	hud.rafraichir()

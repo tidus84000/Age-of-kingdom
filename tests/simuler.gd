@@ -40,6 +40,8 @@ func _init() -> void:
 		ok = _faune()
 	elif a[0] == "ponts":
 		ok = _ponts()
+	elif a[0] == "pieges":
+		ok = _pieges()
 	elif a[0] == "ciel":
 		ok = _ciel()
 	elif a[0] == "champions":
@@ -78,6 +80,7 @@ func _verifier() -> bool:
 	ok = _climat() and ok
 	ok = _ponts() and ok
 	ok = _ciel() and ok
+	ok = _pieges() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
 	ok = _epoques() and ok
@@ -1304,6 +1307,7 @@ func _detroit(age: int, longueur: int, graine := 5) -> Array:
 	## Deux îles séparées par un bras d'eau de `longueur` cases : [partie, case d'eau, rive gauche, rive droite].
 	var s := Simulation.new()
 	s.graine = graine
+	s.rng.seed = graine  # sinon le tirage change à chaque lancement
 	s.n = 48
 	s.relief = "iles"
 	for x in range(20, 20 + longueur):
@@ -1485,4 +1489,102 @@ func _ciel() -> bool:
 	var vide := s.a_sec(a)
 	_tourner(s, 200)
 	ok = _dire("soute vide, l'avion rentre se réarmer", vide and a.tirs == 0) and ok
+	return ok
+
+func _pieges() -> bool:
+	## Fosse, chevaux de frise, barbelés, mines, hérissons : chacun son effet, et tous suivent l'époque.
+	var ok := true
+	var poser := func(s: Simulation, type: String, cases: Array) -> Array:
+		s.commander({"t": "pieger", "j": 0, "type": type, "cases": cases})
+		s.avancer()
+		return cases.map(func(c):
+			var b: Entite = s.pieges[c]
+			b.fini = true
+			b.pv = b.pv_max
+			Pieges.poser(s, b)
+			return b)
+	var terrain := func(age: int) -> Simulation:
+		var s := _detroit(age, 3)[0] as Simulation
+		return s
+	var passer := func(s: Simulation, type: String, j: int, y: int, nb := 60) -> Entite:
+		var u := s._creer_unite(type, j, Vector2i(10, y))
+		s._deplacer_groupe(j, [u.id], Vector2i(17, y) * 1000 + Vector2i(500, 500), Entite.MARCHE)
+		_tourner(s, nb)
+		return u
+	# Fosse
+	var s: Simulation = terrain.call(2)
+	var b: Entite = poser.call(s, "piege", [Vector2i(13, 30)])[0]
+	var ami: Entite = passer.call(s, "melee", 0, 30, 80)
+	ok = _dire("mes troupes traversent la fosse sans mal", ami.pv == ami.pv_max and s.case_de(ami).x >= 16 and b.tirs == 0) and ok
+	var pris: Entite = passer.call(s, "melee", 1, 30, 45)
+	ok = _dire("l'ennemi y tombe : %d %% de vie, figé" % (100 * pris.pv / pris.pv_max), pris.pv < pris.pv_max * 60 / 100 and s.case_de(pris).x == 13) and ok
+	ok = _dire("rien ne se bâtit dessus", not s.peut_placer("hutte", 13, 30)) and ok
+	# Chevaux de frise : une ligne complète arrête le cavalier, pas le fantassin
+	s = terrain.call(3)
+	var ligne: Array = range(48).map(func(y): return Vector2i(13, y))
+	s.commander({"t": "pieger", "j": 0, "type": "obstacle", "cases": ligne})
+	s.avancer()
+	ok = _dire("limite respectée : %d" % s.nombre(0, "obstacle"), s.nombre(0, "obstacle") == 40) and ok
+	for y in range(40, 48):
+		s.eau[Vector2i(13, y)] = true
+		s._solidifier(Vector2i(13, y), false)
+	for x in s.pieges.values():
+		x.fini = true
+		Pieges.poser(s, x)
+	var cheval: Entite = passer.call(s, "monte", 1, 30, 100)
+	var pieton: Entite = passer.call(s, "melee", 1, 32, 100)
+	var mien: Entite = passer.call(s, "monte", 0, 34, 100)
+	ok = _dire("chevaux de frise : cavalier arrêté, fantassin et cavalier ami passés", s.case_de(cheval).x < 13 and s.case_de(pieton).x > 13 and s.case_de(mien).x > 13) and ok
+	for x in s.unites[0]:
+		x.pv = 0
+	var horde: Array = range(5).map(func(i): return s._creer_unite("monte", 1, Vector2i(11, 36 + i)))
+	for x in horde:
+		x.pv_max *= 40
+		x.pv = x.pv_max
+	s._deplacer_groupe(1, horde.map(func(x): return x.id), Vector2i(17, 38) * 1000, Entite.ASSAUT)
+	_tourner(s, 900)
+	ok = _dire("à l'assaut, il s'ouvre un passage", s.nombre(0, "obstacle") < 40) and ok
+	# La sauvegarde garde les pièges et leurs effets
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+	_tourner(s, 100)
+	_tourner(copie, 100)
+	ok = _dire("pièges identiques après sauvegarde", s.empreinte() == copie.empreinte() and copie.pieges.size() == s.pieges.size()) and ok
+	# Industriel : les mêmes deviennent des barbelés
+	s = terrain.call(4)
+	b = poser.call(s, "obstacle", [Vector2i(13, 30)])[0]
+	var t := func(e: Simulation, type: String, y: int) -> int:
+		var u := e._creer_unite(type, 1, Vector2i(12, y))
+		e._deplacer_groupe(1, [u.id], Vector2i(15, y) * 1000 + Vector2i(500, 500), Entite.MARCHE)
+		var k := 0
+		while e.case_de(u).x < 14 and k < 200:
+			_tourner(e, 1)
+			k += 1
+		return k
+	s.joueurs[0]["evolution"] = 1
+	s.joueurs[0]["voie_en_cours"] = "a"
+	_tourner(s, 2)
+	ok = _dire("frise devenue barbelés au changement d'âge", Pieges.version_de(s, b) == "barbele" and not s._grilles[Simulation.LOURDES + 1].is_point_solid(Vector2i(13, 30))) and ok
+	var lent: int = t.call(s, "melee", 30)
+	var libre: int = t.call(s, "melee", 27)
+	ok = _dire("barbelés : %d tours au lieu de %d" % [lent, libre], lent > libre * 3 / 2) and ok
+	passer.call(s, "monte", 1, 30, 60)
+	ok = _dire("les lourds écrasent les barbelés", not s.pieges.has(Vector2i(13, 30))) and ok
+	# Guerres mondiales : mines et hérissons
+	s = terrain.call(6)
+	poser.call(s, "piege", [Vector2i(13, 30), Vector2i(13, 32)])
+	var char_: Entite = passer.call(s, "monte", 1, 30, 60)
+	var soldat: Entite = passer.call(s, "melee", 1, 32, 60)
+	ok = _dire("mine : char à %d %%, fantassin à %d %%, usage unique" % [100 * char_.pv / char_.pv_max, 100 * soldat.pv / soldat.pv_max], char_.pv < char_.pv_max * 35 / 100 and soldat.pv > soldat.pv_max * 60 / 100 and s.pieges.is_empty()) and ok
+	b = poser.call(s, "obstacle", [Vector2i(13, 36)])[0]
+	ok = _dire("hérisson : barre les chars adverses seulement", s._grilles[Simulation.LOURDES + 1].is_point_solid(Vector2i(13, 36)) and not s._grilles[Simulation.LOURDES].is_point_solid(Vector2i(13, 36)) and not s._grilles[1].is_point_solid(Vector2i(13, 36))) and ok
+	# Repérage
+	b = poser.call(s, "piege", [Vector2i(16, 40)])[0]
+	var avant := Pieges.repere(s, 1, b)
+	s._creer_unite("ballon", 1, Vector2i(14, 40))
+	ok = _dire("un ballon repère la mine cachée", not avant and Pieges.repere(s, 1, b)) and ok
+	# Chantier réel, par les villageois
+	s = terrain.call(3)
+	s.commander({"t": "pieger", "j": 0, "type": "piege", "cases": [Vector2i(13, 26), Vector2i(13, 27), Vector2i(13, 28)]})
+	_tourner(s, 700)
+	ok = _dire("les villageois creusent toute la ligne", s.nombre(0, "piege", true) == 3) and ok
 	return ok

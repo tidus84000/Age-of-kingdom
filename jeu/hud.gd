@@ -55,7 +55,7 @@ const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant",
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "dome", "fusee"]]]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee"]]]
 const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
@@ -1057,15 +1057,15 @@ func _panneau_mur() -> void:
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 400
-	v.add_child(Style.etiquette(s.stats[partie.moi]["mur"]["nom"], 25, Style.OCRE, Style.titre))
+	v.add_child(Style.etiquette(s.stats[partie.moi][partie.tracer_type]["nom"], 25, Style.OCRE, Style.titre))
 	var nb: int = partie.monde.trace.size()
 	if nb == 0:
-		v.add_child(Style.etiquette("Trace une ligne du doigt sur la carte", 19))
+		v.add_child(Style.etiquette("Trace une ligne du doigt sur la carte" if partie.tracer_type == "mur" else "Trace la ligne du doigt : %d sur %d posés" % [s.nombre(partie.moi, partie.tracer_type), s.limite(partie.moi, partie.tracer_type)], 19))
 	else:
 		var c := {}
-		for r in s.cout(partie.moi, "mur"):
-			c[r] = s.cout(partie.moi, "mur")[r] * partie.monde.trace_ok
-		v.add_child(Style.etiquette("%d pans" % nb if partie.monde.trace_ok == nb else "%d pans, de quoi en payer %d" % [nb, partie.monde.trace_ok], 19, Style.CREME if partie.monde.trace_ok == nb else Style.ROUGE))
+		for r in s.cout(partie.moi, partie.tracer_type):
+			c[r] = s.cout(partie.moi, partie.tracer_type)[r] * partie.monde.trace_ok
+		v.add_child(Style.etiquette(("%d pans" if partie.tracer_type == "mur" else "%d cases") % nb if partie.monde.trace_ok == nb else "%d cases, %d possibles" % [nb, partie.monde.trace_ok], 19, Style.CREME if partie.monde.trace_ok == nb else Style.ROUGE))
 		var hc := _cout(c, 20)
 		hc.alignment = BoxContainer.ALIGNMENT_BEGIN
 		v.add_child(hc)

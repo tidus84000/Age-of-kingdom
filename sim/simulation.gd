@@ -17,7 +17,7 @@ const NEUTRE := -1
 const MELEE := 900
 const VERSION := 7
 const MURS := ["mur", "porte"]
-const PASSIFS := ["mur", "porte", "pont"]  # on ne les attaque que sur ordre
+const PASSIFS := ["mur", "porte", "pont", "piege", "obstacle"]  # on ne les attaque que sur ordre
 const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport"]
@@ -69,6 +69,7 @@ var relief := "terres"
 var _ciel := AStarGrid2D.new()
 var _sols := {}  # case -> numéro de l'île
 var ponts := {}  # case -> travée
+var pieges := {}  # case -> piège ou obstacle, voir Pieges
 var _liens := {}  # île -> île à laquelle un pont la rattache
 var _pays_ponts := {}
 var _conversions: Array = []
@@ -550,7 +551,7 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 	for x in range(cx - marge, cx + t + marge):
 		for y in range(cy - marge, cy + t + marge):
 			var p := Vector2i(x, y)
-			if not dedans(p) or grille.is_point_solid(p) or ponts.has(p):
+			if not dedans(p) or grille.is_point_solid(p) or ponts.has(p) or pieges.has(p):
 				return false
 	# Les champs ne bloquent pas le passage : on les vérifie à part
 	for l in batiments:
@@ -703,6 +704,8 @@ func _executer(c: Dictionary) -> void:
 				_appeler_batisseurs(poses[i * (poses.size() - 1) / 2], 1)
 			if not poses.is_empty():
 				evenements.append({"t": "chantier", "j": j})
+		"pieger":  # une ligne de pièges ou d'obstacles
+			Pieges.ligne(self, j, c["type"], c["cases"])
 		"ponter":
 			Ponts.batir(self, j, Vector2i(c["x"], c["y"]), clampi(c["axe"], 0, 1), c["levis"])
 		"moderniser", "lever":  # réservé à celui qui a construit le pont
@@ -1145,6 +1148,8 @@ func _degage(a: Vector2i, b: Vector2i, g: AStarGrid2D) -> bool:
 
 func _avancer(u: Entite) -> bool:
 	## Un pas sur le chemin ; vrai quand on est arrivé.
+	if u.fige > tour:
+		return false
 	if u.etape >= u.chemin.size():
 		return true
 	var c := u.chemin[u.etape]
@@ -1167,6 +1172,12 @@ func _avancer(u: Entite) -> bool:
 		v = v * 90 / 100
 	elif meteo == Climat.ORAGE and milieu(u.type) == 1:
 		v = v * 85 / 100
+	if not pieges.is_empty() and u.joueur >= 0 and milieu(u.type) == 0:
+		var piege: Entite = pieges.get(case_de(u))
+		if piege:
+			v = v * Pieges.fouler(self, u, piege) / 100
+			if v <= 0:
+				return false
 	if d <= v:
 		u.x += dx
 		u.y += dy
@@ -1480,6 +1491,7 @@ func _recalculer(j: int) -> void:
 			var pm: int = stats[j][e.type]["pv"] * 100 if e.type != "pont" else Ponts.pv_max(self, e)
 			e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
 			e.pv_max = pm
+	Pieges.actualiser(self, j)
 
 func _revenus() -> void:
 	## Or des marchés et compte à rebours des fusées.
@@ -1564,7 +1576,7 @@ func _enterrer() -> void:
 					Mission.compter(self, e)
 				if e.joueur < 0 and est_animal(e.type):
 					var p := case_de(e)
-					if not grille.is_point_solid(p) and not ponts.has(p):
+					if not grille.is_point_solid(p) and not ponts.has(p) and not pieges.has(p):
 						var g := _creer(Entite.GISEMENT, "gibier", NEUTRE)
 						_poser_gisement(g, p, Donnees.unites[e.type]["viande"])
 						g.espece = e.type
@@ -1590,6 +1602,8 @@ func _enterrer() -> void:
 					_bloquer(e, false)
 				elif e.type == "pont":
 					Ponts.tomber(self, e)
+				elif e.type in Pieges.TYPES:
+					Pieges.retirer(self, e)
 				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
 				if e.type == "centrale" and e.fini and e.avance >= 0 and not joueurs[e.joueur]["elimine"]:
 					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
@@ -1642,12 +1656,12 @@ func _repartir(j: int) -> void:
 					Ponts.appeler(self, j, 2)
 				ponts_vus = true
 				continue
-			if b.type in MURS:
+			if b.type in Pieges.LIGNES:
 				# Une même équipe enchaîne toute la ligne : inutile d'appeler tout le monde
 				if murs_vus:
 					continue
 				murs_vus = true
-				if unites[j].any(func(u): return (u.etat == Entite.VERS_CHANTIER or u.etat == Entite.CONSTRUIT) and ents.has(u.cible) and ents[u.cible].type in MURS):
+				if unites[j].any(func(u): return (u.etat == Entite.VERS_CHANTIER or u.etat == Entite.CONSTRUIT) and ents.has(u.cible) and ents[u.cible].type in Pieges.LIGNES):
 					continue
 			var occupe := false
 			for u in unites[j]:
@@ -2048,7 +2062,7 @@ func _villageois(u: Entite) -> void:
 								break
 					if suite:
 						_envoyer_batir(u, suite)
-				elif b == null or b.type in MURS:
+				elif b == null or b.type in Pieges.LIGNES:
 					var suite := _mur_suivant(u)
 					if suite:
 						_envoyer_batir(u, suite)
@@ -2070,6 +2084,8 @@ func _villageois(u: Entite) -> void:
 				if b.type == "pont":
 					Ponts.achever(self, b)
 					return
+				if b.type in Pieges.TYPES:
+					Pieges.poser(self, b)
 				evenements.append({"t": "fini", "j": b.joueur, "type": b.type, "x": b.x, "y": b.y})
 
 func _pecheur(u: Entite) -> void:
@@ -2143,7 +2159,7 @@ func _mur_suivant(u: Entite) -> Entite:
 	var mieux: Entite = null
 	var md := 14 * CASE
 	for b in batiments[u.joueur]:
-		if not b.fini and b.type in MURS:
+		if not b.fini and b.type in Pieges.LIGNES:
 			var d := distance(u, b)
 			for v in unites[u.joueur]:
 				if v != u and v.cible == b.id:
@@ -2228,7 +2244,8 @@ func _guerrier(u: Entite) -> void:
 				_combattre(u)
 			elif not u.chemin.is_empty() and _avancer(u):
 				u.chemin = PackedInt32Array()
-				if u.etat == Entite.ASSAUT:
+				# Arrivé pour de bon ? Sinon un rempart ou un obstacle barre la route, et on cherche où l'ouvrir
+				if u.etat == Entite.ASSAUT and maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) <= 1500:
 					u.etat = Entite.REPOS
 
 const REARMEMENT := 80  # huit secondes sur la piste
@@ -2946,11 +2963,12 @@ func _combattre(u: Entite) -> void:
 
 func _breche(u: Entite, but: Vector2i) -> Entite:
 	## Le pan de mur ennemi le plus commode à abattre pour aller vers `but`.
+	var lourd := Ponts.lourd(u)
 	var mieux: Entite = null
 	var md := 1 << 60
 	for j in _adversaires[u.joueur]:
 		for b in batiments[j]:
-			if b.type in MURS and b.pv > 0:
+			if b.pv > 0 and (b.type in MURS or (lourd and b.type == "obstacle" and Pieges.barre(self, b))):
 				var d := distance(u, b)
 				if d < 16 * CASE:
 					d = d * 2 + maxi(absi(b.x - but.x), absi(b.y - but.y))
@@ -3160,6 +3178,11 @@ static func charger(d: Dictionary) -> Simulation:
 	for p in s.ponts:
 		Ponts.poser(s, p)
 	Ponts.relier(s)
+	for l in s.batiments:
+		for b in l:
+			if b.type in Pieges.TYPES:
+				s.pieges[Vector2i(b.cx, b.cy)] = b
+				Pieges.poser(s, b)
 	s._apres_joueurs()
 	for i in s.bots.size():
 		s.bots[i].memoire.merge(d["bots"][i], true)

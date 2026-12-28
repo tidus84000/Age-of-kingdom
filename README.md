@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.14.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.15.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -70,6 +70,8 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
 **Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et son compteur est doré. Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
+
+**Pièges :** deux lignes à tracer au doigt (`sim/pieges.gd`), modernisées d'elles-mêmes à chaque époque. Le piège caché : fosse (fer), puis mine (guerres mondiales), que seuls une tour, un ballon ou un drone proches repèrent. L'obstacle : chevaux de frise (médiéval), barbelés (industriel), hérissons antichars (guerres mondiales). Son propre camp passe partout. Images : `outils/rendu/pieges.py`.
 
 **Aviation :** faible contre les troupes au sol, elle a des munitions comptées et rentre se réarmer (`_rearmer`). Dès les guerres mondiales, fantassins, antichars et blindés tirent aussi vers le ciel.
 
