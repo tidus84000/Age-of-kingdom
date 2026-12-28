@@ -440,6 +440,13 @@ func age_max(j: int) -> int:
 func ressource_ouverte(j: int, i: int) -> bool:
 	return Donnees.ressources["age"][i] <= joueurs[j]["age"]
 
+func vedette(j: int) -> int:
+	## La ressource clé de l'époque : la dernière débloquée, dans les guerriers comme dans l'évolution.
+	return Donnees.ressources["vedette"][joueurs[j]["age"]]
+
+func viande_enclos(j: int) -> int:
+	return stats[j]["enclos"]["viande"] + joueurs[j]["age"] / 3
+
 func cout(j: int, type: String) -> Dictionary:
 	return stats[j][type]["cout"]
 
@@ -1462,7 +1469,7 @@ func _evoluer() -> void:
 				# La nouvelle ressource est exploitée d'office
 				for i in NB_RES:
 					if Donnees.ressources["age"][i] == s["age"]:
-						s["poids"][i] = maxi(s["poids"][i], 2)
+						s["poids"][i] = maxi(s["poids"][i], 4)
 				evenements.append({"t": "age", "j": j, "age": s["age"]})
 
 func _recalculer(j: int) -> void:
@@ -1487,7 +1494,7 @@ func _revenus() -> void:
 			for b in batiments[j]:
 				if b.type == "enclos" and b.fini and b.pv > 0:
 					# Le troupeau grandit avec les époques
-					var viande: int = stats[j]["enclos"]["viande"] + joueurs[j]["age"] / 2
+					var viande: int = viande_enclos(j)
 					joueurs[j]["stock"][0] += viande
 					joueurs[j]["bilan"]["recolte"] += viande
 					evenements.append({"t": "enclos", "j": j, "id": b.id, "x": b.x, "y": b.y, "n": viande})
@@ -1979,7 +1986,7 @@ func _villageois(u: Entite) -> void:
 					_chercher(u, u.metier)
 				return
 			var s: Dictionary = stats[u.joueur]
-			var pris: int = Donnees.ressources["vitesse"][g.type] * s["recolte"][u.metier] / 100
+			var pris: int = Donnees.ressources["vitesse"][g.type] * (s["recolte"][u.metier] + s["cueillette"][g.type]) / 100
 			if g.type == "champ" and meteo != Climat.BEAU:
 				pris = pris * [100, 100, 120, 120, 100, 80][meteo] / 100
 			if g.genre == Entite.GISEMENT:
@@ -2176,6 +2183,9 @@ func _inaugurer(u: Entite, b: Entite) -> void:
 func _guerrier(u: Entite) -> void:
 	if (tour + u.id) % 10 == 0 and carac(u).get("champion", false):
 		_champion(u)
+	if a_sec(u) and u.etat != Entite.MARCHE:
+		_rearmer(u)
+		return
 	if u.consigne != Entite.LIBRE and _suivre_consigne(u):
 		return
 	match u.etat:
@@ -2220,6 +2230,38 @@ func _guerrier(u: Entite) -> void:
 				u.chemin = PackedInt32Array()
 				if u.etat == Entite.ASSAUT:
 					u.etat = Entite.REPOS
+
+const REARMEMENT := 80  # huit secondes sur la piste
+
+func a_sec(u: Entite) -> bool:
+	var m: int = carac(u).get("munitions", 0)
+	return m > 0 and u.tirs >= m
+
+func _rearmer(u: Entite) -> void:
+	## Soute vide : l'appareil rentre à sa base, puis reprend son ordre. Sans base, il se réarme bien plus lentement.
+	var fin: int = carac(u)["munitions"] + REARMEMENT
+	var base: Entite = null
+	var md := 1 << 60
+	for b in batiments[u.joueur]:
+		if b.fini and b.pv > 0 and (b.type == "aerodrome" or (b.type == "serveur" and u.type == "drone")) and distance(u, b) < md:
+			md = distance(u, b)
+			base = b
+	if base == null:
+		u.chemin = PackedInt32Array()
+		u.tirs += 1 if (tour + u.id) % 5 == 0 else 0
+	elif md > 1500:
+		if u.chemin.is_empty() or (tour + u.id) % 20 == 0:
+			_tracer(u, Vector2i(base.x, base.y) / CASE)
+		if _avancer(u):
+			u.chemin = PackedInt32Array()
+		return
+	else:
+		u.chemin = PackedInt32Array()
+		u.tirs += 1
+	if u.tirs >= fin:
+		u.tirs = 0
+		u.chemin = PackedInt32Array()
+		evenements.append({"t": "rearme", "j": u.joueur, "id": u.id})
 
 func convertible(j: int, v: Entite) -> bool:
 	if v.genre != Entite.UNITE or v.joueur < 0 or not ennemis(j, v.joueur) or v.type == "heros" or carac(v).get("champion", false) or v.abri > 0:
@@ -2557,6 +2599,8 @@ func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y})
 	else:
 		v.panne = tour + PANNE
+		if j == 0 and not mission.is_empty():
+			mission["pirates"] = mission.get("pirates", 0) + 1
 		evenements.append({"t": "pirate", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "type": v.type})
 	_payer(j, carac(b)["tir"])
 	b.recharge = carac(b)["attente"]
@@ -2860,6 +2904,10 @@ func _combattre(u: Entite) -> void:
 		if u.recharge == 0:
 			u.recharge = c["cadence"]
 			_frapper(u, v, c)
+			if c.has("munitions"):
+				u.tirs += 1
+				if a_sec(u):
+					evenements.append({"t": "a_sec", "j": u.joueur, "id": u.id})
 		return
 	if milieu(u.type) != 2 and not _meme_milieu(u, v) and u.genre == Entite.UNITE and (v.genre == Entite.UNITE or u.type in MARINE):
 		# De la rive à l'eau : on s'approche si c'est un ordre, sinon on laisse filer

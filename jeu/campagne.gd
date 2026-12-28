@@ -7,11 +7,17 @@ const FICHIER := "user://campagne.cfg"
 static var etoiles: Array = []
 static var civ := "europe"
 static var forme := false  # didacticiel terminé ou écarté
+# Les vingt missions d'avant la 0.14 : qui les a toutes gagnées garde l'espace ouvert
+const AVANT_14 := ["premier_feu", "grande_chasse", "nuit_cendre", "gens_du_lac", "caravane", "route_or", "siege", "convertis", "carte_perdue", "archipel",
+	"vapeur", "lumieres", "ailes", "ligne", "zone", "atome", "silence", "champion", "rebours", "etoiles"]
+
+static var univers := false
 static var difficulte := 1  # 0 : tranquille, 1 : normale, 2 : ardue
 
 static func charger() -> void:
 	var c := ConfigFile.new()
 	etoiles = []
+	univers = false
 	for i in Donnees.campagne["missions"].size():
 		etoiles.append(0)
 	if c.load(FICHIER) == OK:
@@ -22,6 +28,7 @@ static func charger() -> void:
 		var d: Dictionary = c.get_value("campagne", "gagnees", {})
 		for k in d:
 			etoiles[Mission.rang(k)] = d[k]
+		univers = c.get_value("campagne", "univers", AVANT_14.all(func(k): return d.has(k)))
 		forme = c.get_value("campagne", "didacticiel", etoiles.any(func(x): return x > 0))
 		civ = c.get_value("campagne", "civ", civ)
 		difficulte = c.get_value("campagne", "difficulte", difficulte)
@@ -34,7 +41,9 @@ static func enregistrer() -> void:
 	for i in etoiles.size():
 		if etoiles[i] > 0:
 			d[Donnees.campagne["missions"][i]["cle"]] = etoiles[i]
+	univers = univers or etoiles.all(func(x): return x > 0)
 	c.set_value("campagne", "gagnees", d)
+	c.set_value("campagne", "univers", univers)
 	c.set_value("campagne", "didacticiel", forme)
 	c.set_value("campagne", "civ", civ)
 	c.set_value("campagne", "difficulte", difficulte)
@@ -54,7 +63,7 @@ static func terminee() -> bool:
 	## Toutes les missions gagnées : le système solaire et la galaxie s'ouvrent.
 	if etoiles.is_empty():
 		charger()
-	return etoiles.all(func(x): return x > 0)
+	return univers or etoiles.all(func(x): return x > 0)
 
 static func didacticiel_fini() -> void:
 	forme = true

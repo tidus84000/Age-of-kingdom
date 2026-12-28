@@ -163,16 +163,16 @@
   ],
   "role": "Les moutons donnent de la viande toutes les 20 secondes, sans villageois",
   "cout": {
-   "bois": 110,
-   "nourriture": 80
+   "bois": 90,
+   "nourriture": 50
   },
   "temps": 210,
   "pv": 260,
   "taille": 3,
   "vision": 4,
   "armure": 0,
-  "limite": 4,
-  "viande": 10
+  "limite": 3,
+  "viande": 4
  },
  "camp": {
   "noms": [
@@ -281,7 +281,16 @@
   "cadence": 13,
   "armure": 0,
   "abri": 5,
-  "age": 1
+  "age": 1,
+  "bonus": {
+   "ballon": 140,
+   "cargo": 140,
+   "chasseur": 140,
+   "bombardier": 140,
+   "helico": 140,
+   "drone": 140,
+   "aigle": 140
+  }
  },
  "mur": {
   "noms": [

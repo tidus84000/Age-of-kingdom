@@ -47,17 +47,17 @@
   "minerai": {
    "nom": "Minerai",
    "donne": "metal",
-   "quantite": 500
+   "quantite": 700
   },
   "filon": {
    "nom": "Mine d'or",
    "donne": "or",
-   "quantite": 450
+   "quantite": 750
   },
   "petrole": {
    "nom": "Nappe de pétrole",
    "donne": "energie",
-   "quantite": 900
+   "quantite": 1100
   },
   "poisson": {
    "nom": "Banc de poissons",
@@ -70,10 +70,22 @@
   "gibier": 110,
   "arbre": 68,
   "rocher": 64,
-  "minerai": 62,
-  "filon": 58,
-  "petrole": 64,
+  "minerai": 92,
+  "filon": 92,
+  "petrole": 96,
   "champ": 60,
   "poisson": 105
- }
+ },
+ "vedette": [
+  0,
+  3,
+  3,
+  4,
+  4,
+  5,
+  5,
+  5,
+  5,
+  5
+ ]
 }

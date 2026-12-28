@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.12.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de vingt missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.14.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -57,7 +57,7 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Église :** les prêtres soignent les tiens et convertissent les unités adverses.
 
-**Système solaire et course galactique :** ils s'ouvrent quand les vingt missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
+**Système solaire et course galactique :** ils s'ouvrent quand les trente missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
 
 **Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. Cinq âges se suivent : colonies orbitales, terraformation, fusion, vaisseaux-mondes, voyage interstellaire. Chacun apporte un vaisseau et un pouvoir (ravitailler, terraformer, bouclier, frappe orbitale, saut). On gagne en tenant 75 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
 
@@ -69,13 +69,17 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
+**Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et son compteur est doré. Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
+
+**Aviation :** faible contre les troupes au sol, elle a des munitions comptées et rentre se réarmer (`_rearmer`). Dès les guerres mondiales, fantassins, antichars et blindés tirent aussi vers le ciel.
+
 **Ponts :** une ligne de travées d'une rive à l'autre, entre deux îles où l'on a posé le pied (`sim/ponts.gd`). Troncs (3 cases, à pied), bois (6), pierre (10), acier (16), suspendu (24), lumière (35). Les deux premiers arrêtent les navires, comme le pont-levis baissé (médiéval) que seul son constructeur manœuvre. Tout le monde traverse ; une travée abattue emporte ceux qui sont dessus. Images : `outils/rendu/ponts.py`. Les bots reconnaissent l'autre rive en bateau, bâtissent, et coupent les ponts adverses quand ils sont les plus faibles.
 
 **Faune :** 25 espèces, choisies selon l'époque et les civilisations présentes (`sim/faune.gd`). Quand les âges passent, les anciennes s'en vont hors de vue et d'autres arrivent. Loups, ours et tigres chassent le gibier et, si « Faune : sauvage », les villageois isolés. L'enclos (bronze) donne de la viande sans villageois.
 
 **Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
 
-**Campagne :** vingt missions en cinq actes, trois étoiles par mission (gagner, objectif bonus, temps).
+**Campagne :** trente missions en cinq actes, chacune avec une mécanique à apprendre (`apprend`), trois étoiles par mission (gagner, objectif bonus, temps).
 
 ## Contribuer
 

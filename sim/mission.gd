@@ -230,10 +230,14 @@ static func _eliminer(s: Simulation) -> void:
 static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
 	var j: int = v["de"]
 	var ou: Vector2i = Vector2i(v["ou"][0], v["ou"][1]) * s.n / 100 if v.has("ou") else s.departs[j] + Vector2i(1, 1)
+	if v.has("pres"):  # ils débarquent tout près de ce camp, et c'est lui qu'ils visent
+		ou = s.departs[v["pres"]] + Vector2i(1, 1) + Vector2i(7 if s.departs[v["pres"]].x < s.n / 2 else -7, 0)
 	if s.unites[j].size() > 90:
 		return
 	var ids := _garnison(s, j, ou, v["unites"], true)
 	var but: Vector2i = s.departs[0] + Vector2i(1, 1)
+	if v.has("pres"):
+		but = s.departs[v["pres"]] + Vector2i(1, 1)
 	if s.batiments[0].is_empty() and not s.unites[0].is_empty():
 		but = s.case_de(s.unites[0][0])  # pas de base : on poursuit la troupe
 	s._deplacer_groupe(j, ids, but * 1000 + Vector2i(500, 500), Entite.ASSAUT)
@@ -244,8 +248,16 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 	var n: int = o.get("n", 1)
 	match o["type"]:
 		"stock": return [mini(n, s.joueurs[0]["stock"][Donnees.ressources["ordre"].find(o["quoi"])]), n]
-		"nombre": return [mini(n, s.nombre(0, s.champion_de(0) if o["quoi"] == "champion" else o["quoi"], true)), n]
+		"nombre": return [mini(n, s.nombre(0, s.champion_de(0) if o["quoi"] == "champion" else (s.unique_de(0) if o["quoi"] == "unique" else o["quoi"]), true)), n]
 		"convertir": return [mini(n, s.mission.get("convertis", 0)), n]
+		"abri": return [mini(n, s.unites[0].filter(func(u): return u.type == "villageois" and u.abri > 0).size()), n]
+		"consigne":
+			var c: int = Entite.PATROUILLE if o["quoi"] == "patrouille" else Entite.PROTEGE
+			return [mini(n, s.unites[0].filter(func(u): return u.consigne == c).size()), n]
+		"levis", "leve":  # un pont-levis complet ; puis levé par le joueur
+			var bons: Array = s.batiments[0].filter(func(b): return b.type == "pont" and b.fini and (b.levis == Ponts.LEVE or (o["type"] == "levis" and b.levis == Ponts.MOBILE)) and Ponts.tablier(s, b).all(func(x): return x.fini))
+			return [mini(n, bons.size()), n]
+		"pirater": return [mini(n, s.mission.get("pirates", 0)), n]
 		"tech": return [mini(n, s.joueurs[0]["techs"].size()), n]
 		"tenir": return [mini(n, s.mission["tenus"].get(str(o["ou"]), 0) / 10), n]
 		"guerriers": return [mini(n, s.unites[0].filter(func(u): return s.est_militaire(u)).size()), n]

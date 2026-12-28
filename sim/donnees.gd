@@ -52,6 +52,10 @@ static func calculer(civ: String, voies: Array, age: int, techs := [], extra := 
 		res["special"][x] = effets.get(x, 0)
 	for r in ressources["ordre"]:
 		res["recolte"].append(100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0) + age * 5)
+	# Un bonus propre à la baie ou à la viande, en plus de celui de la nourriture
+	res["cueillette"] = {}
+	for g in ressources["vitesse"]:
+		res["cueillette"][g] = effets.get("cueillette." + g, 0)
 	for t in unites:
 		var u: Dictionary = unites[t].duplicate(true)
 		var forme := {}

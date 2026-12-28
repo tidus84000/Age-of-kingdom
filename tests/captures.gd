@@ -145,11 +145,11 @@ func films() -> void:
 	## Un film par acte, avant sa première mission seulement ; rien à la victoire.
 	for i in Donnees.campagne["missions"].size():
 		p.mission(i)
-		if i % 4 == 0:
-			verifier("acte %d : le film s'ouvre" % (i / 4 + 1), p.ecran is Film and Film.existe(i / 4))
+		if i % 6 == 0:
+			verifier("acte %d : le film s'ouvre" % (i / 6 + 1), p.ecran is Film and Film.existe(i / 6))
 			var f: Film = p.ecran
 			await attendre(0.6)
-			verifier("acte %d : il se joue" % (i / 4 + 1), f._video.is_playing() and not f._repliques.is_empty())
+			verifier("acte %d : il se joue" % (i / 6 + 1), f._video.is_playing() and not f._repliques.is_empty())
 			if DisplayServer.get_name() != "headless":
 				await attendre(8.7)
 				await image("c%d" % i)
@@ -714,6 +714,7 @@ func _derouler() -> void:
 	e.quitter.emit()
 	await faune()
 	await ponts()
+	await economie()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -749,7 +750,7 @@ func _derouler() -> void:
 	vieux.set_value("campagne", "etoiles", [3, 2, 1, 0, 0, 0, 0, 0, 0, 0])
 	vieux.save("user://campagne.cfg")
 	Campagne.charger()
-	verifier("anciennes étoiles relues", Campagne.etoiles[0] == 3 and Campagne.etoiles[2] == 2 and Campagne.etoiles[5] == 1 and Campagne.ouverte(6) and not Campagne.ouverte(7) and Campagne.forme)
+	verifier("anciennes étoiles relues", Campagne.etoiles[0] == 3 and Campagne.etoiles[3] == 2 and Campagne.etoiles[8] == 1 and Campagne.ouverte(9) and not Campagne.ouverte(10) and Campagne.forme)
 	var fg := FileAccess.open("user://campagne.cfg", FileAccess.WRITE)
 	fg.store_string(garde)
 	fg.close()
@@ -773,7 +774,7 @@ func _derouler() -> void:
 		e.monde.tout_reveler() if siege else null
 		avancer(700 if siege else 60)
 		await attendre(0.5)
-		await image("4%s_mission" % char(97 + i))
+		await image("4%02d_mission" % i)
 	Campagne.gagner(11, 2)
 	p.menu()
 	p.ecran.campagne(9)
@@ -1352,3 +1353,43 @@ func ponts() -> void:
 	await image("p6_levis_leve")
 	verifier("pont levé au bouton", s.ponts[milieu].levis == Ponts.LEVE)
 	e.quitter.emit()
+
+func economie() -> void:
+	## Ressource clé, améliorations du dépôt, fiche d'un avion, et la campagne à six missions par acte.
+	p._partie(Simulation.nouvelle(21, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "russie", "niveau": 0, "equipe": 1}], {"taille": 64, "age": 2}), {})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	var s := e.sim
+	riche(e)
+	var f: Entite = s.batiments[0][0]
+	var d := s._creer_batiment("depot", 0, f.cx + 6, f.cy, true)
+	avancer(2)
+	e.selectionner([d.id])
+	await attendre(0.3)
+	await image("q0_depot")
+	await bouton(Donnees.technologies["fumoir"]["nom"])
+	avancer(3)
+	verifier("fumoir en recherche", s.en_recherche(0, "fumoir"))
+	e.selectionner([])
+	e.hud.onglet = "evoluer"
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await image("q1_evoluer")
+	s.joueurs[0]["age"] = 7
+	s._recalculer(0)
+	var a := s._creer_unite("chasseur", 0, Vector2i(f.cx + 3, f.cy + 5))
+	a.tirs = 5
+	avancer(2)
+	e.hud.onglet = ""
+	e.selectionner([a.id])
+	await attendre(0.3)
+	await image("q2_avion")
+	var progres := Campagne.etoiles.duplicate()
+	for i in Campagne.etoiles.size():
+		Campagne.etoiles[i] = 1
+	p.menu()
+	for x in [1, 11, 23]:
+		p.ecran.campagne(x)
+		await attendre(0.3)
+		await image("q3_campagne_%02d" % x)
+	Campagne.etoiles = progres

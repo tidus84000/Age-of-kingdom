@@ -40,6 +40,8 @@ func _init() -> void:
 		ok = _faune()
 	elif a[0] == "ponts":
 		ok = _ponts()
+	elif a[0] == "ciel":
+		ok = _ciel()
 	elif a[0] == "champions":
 		ok = _champions()
 	elif a[0] == "campagne":
@@ -75,6 +77,7 @@ func _verifier() -> bool:
 		ok = _dire("déterminisme et sauvegarde à %d joueurs" % x[0].size(), a.empreinte() == b.empreinte()) and ok
 	ok = _climat() and ok
 	ok = _ponts() and ok
+	ok = _ciel() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
 	ok = _epoques() and ok
@@ -362,8 +365,8 @@ func _verifier() -> bool:
 	ok = _dire("pas d'engin converti sans Rédemption", not r.convertible(0, char_)) and ok
 	char_.pv = 0
 	var avion := r._creer_unite("bombardier", 1, loin)
-	var lancier := r._creer_unite("melee", 0, loin)
-	ok = _dire("les fantassins n'atteignent pas le ciel, les tireurs si", not r._peut_viser(lancier, avion) and r._peut_viser(r._creer_unite("tir", 0, loin), avion)) and ok
+	var canon := r._creer_unite("siege", 0, loin)
+	ok = _dire("les canons n'atteignent pas le ciel, les tireurs si", not r._peut_viser(canon, avion) and r._peut_viser(r._creer_unite("tir", 0, loin), avion)) and ok
 	r = Simulation.nouvelle(6, camps(["japon", "russie"], [0, 0]), {"age": 7, "taille": 64})
 	var bombes := []
 	for i in 6:
@@ -718,10 +721,10 @@ func _campagne(niveau: int, difficulte: int, seule := "") -> void:
 	## Un bot tient la base ; _guider poursuit les objectifs à la place du joueur.
 	for i in Donnees.campagne["missions"].size():
 		var m: Dictionary = Donnees.campagne["missions"][i]
-		if seule != "" and m["cle"] != seule:
+		if seule != "" and not m["cle"] in seule.split(","):
 			continue
 		var o := Mission.options(i, "europe", difficulte)
-		o[0][0]["niveau"] = niveau if o[0][0].get("base", "normale") != "aucune" else 0
+		o[0][0]["niveau"] = niveau if o[0][0].get("base", "normale") != "aucune" and m["cle"] != "pont_levis" else 0
 		o[1]["climat"] = 1
 		var s := Simulation.nouvelle(int(m["graine"]), o[0], o[1])
 		var t0 := Time.get_ticks_msec()
@@ -756,7 +759,37 @@ func _guider(s: Simulation) -> void:
 			continue
 		var o: Dictionary = m["objectifs"][i]
 		match o["type"]:
+			"consigne":
+				var q := armee.filter(func(u): return u.type != "soin").slice(0, o["n"])
+				var colon: Array = s.unites[0].filter(func(u): return u.type == "villageois")
+				s.commander({"j": 0, "t": "consigne", "ids": q.map(func(u): return u.id), "m": "patrouille" if o["quoi"] == "patrouille" else "proteger", "cible": colon[0].id, "x": foyer.x * 1000 + 8000, "y": foyer.y * 1000 + 3000})
+				if o["quoi"] == "protege":
+					return
+			"abri":
+				if s.tour > 1700:
+					s.commander({"j": 0, "t": "alerte"})
+				return
+			"levis", "leve":
+				var ponts: Array = s.batiments[0].filter(func(b): return b.type == "pont" and b.levis != Ponts.FIXE)
+				if o["type"] == "leve":
+					s.commander({"j": 0, "t": "lever", "cible": ponts[0].id})
+				elif ponts.is_empty():
+					for x in Ponts.possibles(s, 0, s.ile(s.departs[0] - Vector2i.ONE)):
+						if Ponts.travee(s, 0, x[0], x[1])["motif"] == "" and s.peut_payer(0, Ponts.prix(s, 0, x[2], true)):
+							s.commander({"j": 0, "t": "ponter", "x": x[0].x, "y": x[0].y, "axe": x[1], "levis": true})
+							break
+				return
+			"pirater":
+				for b in s.batiments[0]:
+					if b.type == "serveur" and b.fini:
+						var t: Array = s.batiments[1].filter(func(x): return s.piratable(0, x))
+						if not t.is_empty():
+							s.commander({"j": 0, "t": "tirer", "batiment": b.id, "x": t[0].x, "y": t[0].y, "cible": t[0].id})
+				return
 			"atteindre", "tenir":
+				if m["cle"] in ["pont_levis", "ballons", "parachutes"]:
+					_transporter(s, armee, s.mission["lieu"], {"pont_levis": "transport", "ballons": "ballon", "parachutes": "cargo"}[m["cle"]])
+					return
 				if s.relief == "iles":
 					_debarquer(s, armee)
 					return
@@ -780,7 +813,7 @@ func _guider(s: Simulation) -> void:
 									s.commander({"j": 0, "t": "construire", "type": o["quoi"], "x": p.x, "y": p.y})
 									return
 				else:
-					var q: String = s.champion_de(0) if o["quoi"] == "champion" else o["quoi"]
+					var q: String = s.champion_de(0) if o["quoi"] == "champion" else (s.unique_de(0) if o["quoi"] == "unique" else o["quoi"])
 					if s.nombre(0, q) + s.joueurs[0]["attente"].size() < o["n"] and s.en_file(0) < 6:
 						s.commander({"j": 0, "t": "former", "type": q, "batiments": [], "nombre": 1, "attendre": true})
 				if o["quoi"] in ["chateau", "champion"]:
@@ -798,6 +831,19 @@ func _guider(s: Simulation) -> void:
 					s.commander({"j": 0, "t": "attaquer", "ids": armee.map(func(u): return u.id), "cible": v.id})
 					return
 			"detruire":
+				if m["cle"] == "missile":
+					for b in s.batiments[0]:
+						if b.type == "silo" and b.fini:
+							for v in s.batiments[1].filter(func(x): return x.type == "silo"):
+								s.commander({"j": 0, "t": "tirer", "batiment": b.id, "x": v.x, "y": v.y, "cible": v.id})
+					return
+				if m["cle"] == "parachutes":
+					var la := armee.filter(func(u): return Mission._pres(u, s.departs[1], 11))
+					for v in s.batiments[1].filter(func(x): return x.type == o["quoi"]).slice(0, 1):
+						s.commander({"j": 0, "t": "attaquer", "ids": la.map(func(u): return u.id), "cible": v.id})
+					if la.size() < 4:
+						_transporter(s, armee, s.departs[1] + Vector2i(1, 1), "cargo")
+					return
 				if s.relief == "iles":
 					_debarquer(s, armee)
 				var v: Entite = plus_pres.call(s.batiments[o["joueur"]].filter(func(b): return b.type == o["quoi"]))
@@ -810,6 +856,20 @@ func _guider(s: Simulation) -> void:
 					if b.fini and not l.is_empty() and b.file.size() < 2:
 						s.commander({"j": 0, "t": "rechercher", "tech": l[0], "batiment": b.id})
 						break
+
+func _transporter(s: Simulation, armee: Array, but: Vector2i, type: String) -> void:
+	## Embarque ce qui reste, puis dépose tout le monde au but.
+	var places: int = Donnees.unites[type]["formes"][0].get("places", Donnees.unites[type].get("places", 0))
+	var reste := armee.filter(func(u): return not Mission._pres(u, but, 9) and u.type in ["melee", "lance", "tir"])
+	for t in s.unites[0]:
+		if t.type != type or t.etat == Entite.DEBARQUE:
+			continue
+		if s.abrites(t) >= mini(places, 8):
+			s.commander({"j": 0, "t": "debarquer", "ids": [t.id], "x": but.x * 1000 + 500, "y": but.y * 1000 + 500})
+		elif s.tour % 200 == 0:
+			var l := reste.slice(0, places)
+			reste = reste.slice(places)
+			s.commander({"j": 0, "t": "embarquer", "ids": l.map(func(u): return u.id), "cibles": [t.id]})
 
 func _debarquer(s: Simulation, armee: Array) -> void:
 	var ile: int = s.ile(s.departs[1] + Vector2i(-1, -1))
@@ -855,6 +915,18 @@ func _paliers() -> bool:
 		detail.append(n - total)
 		ok = ok and n - total <= 8
 		total = n
+	# Les guerriers : trois ressources au plus, et la ressource clé de l'époque dans au moins la moitié
+	for age in range(1, 10):
+		var st := Donnees.calculer("europe", [], age)
+		var cle: String = Donnees.ressources["ordre"][Donnees.ressources["vedette"][age]]
+		var avec := 0
+		var tous := 0
+		for x in Donnees.unites:
+			if x != "heros" and Donnees.unites[x].get("militaire", false) and st[x].get("age", 0) <= age:
+				tous += 1
+				avec += 1 if st[x]["cout"].has(cle) else 0
+				ok = ok and st[x]["cout"].size() <= 3
+		ok = _dire("âge %d : %s dans %d guerriers sur %d, trois ressources au plus" % [age, cle, avec, tous], avec * 5 >= tous * 2) and ok
 	for x in Donnees.technologies:
 		var d: Dictionary = Donnees.technologies[x]
 		if Donnees.batiments[d["batiment"]].get("age", 0) > d["age"]:
@@ -1225,7 +1297,7 @@ func _epoques() -> bool:
 			if ev["t"] == "enclos":
 				gagne += ev["n"]
 		s.evenements.clear()
-	ok = _dire("l'enclos rapporte %d de viande en 2 minutes" % gagne, gagne == 60) and ok
+	ok = _dire("l'enclos rapporte %d de viande en 2 minutes" % gagne, gagne == 24) and ok
 	return ok
 
 func _detroit(age: int, longueur: int, graine := 5) -> Array:
@@ -1380,4 +1452,37 @@ func _ponts() -> bool:
 		bilan[2] += 1 if s.gagnant != -2 else 0
 		print("     îles %d : ponts %s, reliées %s, vainqueur %d à %d s" % [700 + g, batis, relie, s.gagnant, s.tour / 10])
 	ok = _dire("bots : ponts dans %d parties sur 6, îles de départ reliées dans %d, %d finies" % bilan, bilan[0] >= 2) and ok
+	return ok
+
+func _ciel() -> bool:
+	## À prix égal, l'aviation harcèle une armée variée mais ne l'efface plus ; elle rentre se réarmer.
+	var ok := true
+	for avion in ["chasseur", "bombardier", "helico"]:
+		var s := Simulation.nouvelle(5, camps(["europe", "europe"], [0, 0]), {"taille": 64, "age": 7, "faune": 0, "climat": 1})
+		s._creer_batiment("aerodrome", 0, s.departs[0].x + 5, s.departs[0].y + 5, true)
+		var c := Vector2i(32, 32)
+		var prix := func(t: String) -> int: return s.cout(0, t).values().reduce(func(a, b): return a + b, 0)
+		var sol := []
+		var total := 0
+		while total < 1800:
+			var t: String = ["melee", "lance", "tir", "monte"][sol.size() % 4]
+			total += prix.call(t)
+			sol.append(s._creer_unite(t, 1, s._places(c, 30)[mini(29, sol.size())]))
+		var air := []
+		for i in total / prix.call(avion):
+			air.append(s._creer_unite(avion, 0, c + Vector2i(-9, i % 5 - 2)))
+		var vie := func() -> int: return sol.reduce(func(a, u): return a + maxi(0, u.pv), 0)
+		var debut: int = vie.call()
+		s._deplacer_groupe(0, air.map(func(u): return u.id), c * 1000, Entite.ASSAUT)
+		_tourner(s, 300)
+		var reste: int = vie.call() * 100 / debut
+		ok = _dire("%s : l'armée garde %d %% de sa vie après 30 s" % [avion, reste], reste >= 40 and reste < 95) and ok
+	var s := Simulation.nouvelle(5, camps(["europe", "europe"], [0, 0]), {"taille": 48, "age": 7, "faune": 0, "climat": 1})
+	s._creer_batiment("aerodrome", 0, s.departs[0].x + 5, s.departs[0].y + 5, true)
+	var a := s._creer_unite("chasseur", 0, s.departs[0] + Vector2i(12, 8))
+	a.tirs = s.carac(a)["munitions"]
+	_tourner(s, 40)
+	var vide := s.a_sec(a)
+	_tourner(s, 200)
+	ok = _dire("soute vide, l'avion rentre se réarmer", vide and a.tirs == 0) and ok
 	return ok

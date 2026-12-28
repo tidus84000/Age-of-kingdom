@@ -60,6 +60,65 @@
    "hutte.population": 2
   }
  },
+ "paniers": {
+  "batiment": "depot",
+  "age": 0,
+  "nom": "Paniers tressés",
+  "texte": "Cueillette des baies : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 80
+  },
+  "temps": 450,
+  "effets": {
+   "cueillette.baies": 25
+  }
+ },
+ "silex": {
+  "batiment": "depot",
+  "age": 0,
+  "nom": "Couteaux de silex",
+  "texte": "Viande des animaux chassés : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 50,
+   "pierre": 50
+  },
+  "temps": 450,
+  "effets": {
+   "cueillette.gibier": 25
+  }
+ },
+ "serpettes": {
+  "batiment": "depot",
+  "age": 1,
+  "nom": "Serpettes",
+  "texte": "Cueillette des baies : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 60,
+   "metal": 50
+  },
+  "temps": 600,
+  "effets": {
+   "cueillette.baies": 25
+  }
+ },
+ "fumoir": {
+  "batiment": "depot",
+  "age": 2,
+  "nom": "Fumoir",
+  "texte": "Viande des animaux chassés : +30 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 100,
+   "metal": 60
+  },
+  "temps": 750,
+  "effets": {
+   "cueillette.gibier": 30
+  }
+ },
  "haches": {
   "batiment": "depot",
   "age": 1,

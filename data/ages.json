@@ -49,9 +49,8 @@
    "nom": "Âge du fer",
    "cout": {
     "nourriture": 600,
-    "bois": 250,
-    "pierre": 150,
-    "metal": 200
+    "metal": 350,
+    "bois": 200
    },
    "temps": 420,
    "voies": {
@@ -76,9 +75,8 @@
    "nom": "Âge médiéval",
    "cout": {
     "nourriture": 750,
-    "bois": 350,
-    "pierre": 350,
-    "metal": 350
+    "metal": 600,
+    "pierre": 350
    },
    "temps": 440,
    "voies": {
@@ -104,11 +102,9 @@
    "id": "renaissance",
    "nom": "Renaissance",
    "cout": {
-    "nourriture": 900,
-    "bois": 350,
-    "pierre": 250,
-    "metal": 300,
-    "or": 250
+    "nourriture": 850,
+    "or": 500,
+    "bois": 400
    },
    "temps": 460,
    "voies": {
@@ -134,11 +130,9 @@
    "id": "industriel",
    "nom": "Âge industriel",
    "cout": {
-    "nourriture": 1050,
-    "bois": 400,
-    "pierre": 300,
-    "metal": 450,
-    "or": 250
+    "nourriture": 950,
+    "or": 650,
+    "metal": 500
    },
    "temps": 480,
    "voies": {
@@ -163,12 +157,9 @@
    "id": "guerres",
    "nom": "Guerres mondiales",
    "cout": {
-    "nourriture": 1200,
-    "bois": 300,
-    "pierre": 300,
-    "metal": 600,
-    "or": 300,
-    "energie": 200
+    "nourriture": 1050,
+    "energie": 600,
+    "metal": 700
    },
    "temps": 500,
    "voies": {
@@ -192,12 +183,9 @@
    "id": "atomique",
    "nom": "Âge atomique",
    "cout": {
-    "nourriture": 1350,
-    "bois": 300,
-    "pierre": 350,
-    "metal": 700,
-    "or": 400,
-    "energie": 350
+    "nourriture": 1200,
+    "energie": 850,
+    "metal": 800
    },
    "temps": 520,
    "voies": {
@@ -222,12 +210,9 @@
    "id": "numerique",
    "nom": "Âge numérique",
    "cout": {
-    "nourriture": 1500,
-    "bois": 300,
-    "pierre": 350,
-    "metal": 850,
-    "or": 550,
-    "energie": 450
+    "nourriture": 1350,
+    "energie": 1100,
+    "or": 800
    },
    "temps": 540,
    "voies": {
@@ -253,12 +238,9 @@
    "id": "spatial",
    "nom": "Âge spatial",
    "cout": {
-    "nourriture": 1800,
-    "bois": 300,
-    "pierre": 400,
-    "metal": 1100,
-    "or": 750,
-    "energie": 650
+    "nourriture": 1600,
+    "energie": 1500,
+    "metal": 1300
    },
    "temps": 600,
    "voies": {

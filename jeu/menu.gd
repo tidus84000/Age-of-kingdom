@@ -121,7 +121,7 @@ func accueil() -> void:
 	elif not Campagne.forme:
 		h.add_child(_carte("Apprendre à jouer", "Ama te montre tout, pas à pas", Style.portrait("villageois", 150, civ, 0), func(): didacticiel_choisi.emit(0), Vector2(380, 332), true))
 	else:
-		h.add_child(_carte("Campagne", "Vingt missions en cinq actes", Style.portrait("chateau", 150, civ, 3), func(): campagne(Campagne.prochaine()), Vector2(380, 332), true))
+		h.add_child(_carte("Campagne", "Trente missions en cinq actes", Style.portrait("chateau", 150, civ, 3), func(): campagne(Campagne.prochaine()), Vector2(380, 332), true))
 	var g := VBoxContainer.new()
 	g.size_flags_horizontal = SIZE_EXPAND_FILL
 	g.add_theme_constant_override("separation", 12)
@@ -302,7 +302,7 @@ func espace(choisi := "") -> void:
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
 	if not Conquete.ouverte:
-		f.add_child(_texte("Termine les vingt missions de la campagne pour ouvrir le système solaire.", 19, Style.ROUGE))
+		f.add_child(_texte("Termine les trente missions de la campagne pour ouvrir le système solaire.", 19, Style.ROUGE))
 	elif not Conquete.accessible(i):
 		f.add_child(_texte("Trop loin pour l'instant : conquiers d'abord des mondes plus proches.", 19, Style.ROUGE))
 	var civs: Array = Donnees.civilisations.keys()
@@ -571,7 +571,7 @@ func campagne(choisie: int) -> void:
 	h.add_theme_constant_override("separation", 12)
 	h.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(h)
-	# Cinq actes, quatre missions chacun
+	# Cinq actes, six missions chacun
 	var gauche := VBoxContainer.new()
 	gauche.add_theme_constant_override("separation", 8)
 	h.add_child(gauche)
@@ -635,6 +635,8 @@ func campagne(choisie: int) -> void:
 	p.add_child(f)
 	f.add_child(_texte(d["nom"], 32, Style.OCRE))
 	f.get_child(0).add_theme_font_override("font", Style.titre)
+	if d.has("apprend"):
+		f.add_child(_texte("À apprendre : " + d["apprend"], 18, Style.VERT))
 	f.add_child(_texte("Objectifs", 17, Style.GRIS))
 	for o in d["objectifs"]:
 		f.add_child(_texte("•  " + o["texte"], 19, Style.CREME))

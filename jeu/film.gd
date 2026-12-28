@@ -4,7 +4,7 @@ extends Control
 
 signal fini
 
-const PAR_ACTE := 4  # missions
+const PAR_ACTE := 6  # missions
 
 var acte_ := 0
 var _video := VideoStreamPlayer.new()

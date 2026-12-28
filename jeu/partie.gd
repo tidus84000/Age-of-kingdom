@@ -221,6 +221,8 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					Son.jouer("age")
 					hud.message("Ton peuple entre dans une nouvelle ère : %s !" % a, Style.OCRE)
+					if Donnees.ressources["vedette"][ev["age"]] != Donnees.ressources["vedette"][ev["age"] - 1]:
+						hud.message("Nouvelle ressource clé : " + Donnees.ressources["noms"][sim.vedette(moi)].to_lower(), Style.OCRE)
 					monde.celebrer()
 				else:
 					hud.message("%s : %s" % [nom(ev["j"]), a], Style.GRIS)

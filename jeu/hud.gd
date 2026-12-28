@@ -376,6 +376,8 @@ func _process(dt: float) -> void:
 		_pastilles[i][2].visible = s.ressource_ouverte(j, i)
 		_pastilles[i][0].text = str(s.joueurs[j]["stock"][i])
 		_pastilles[i][1].text = "%d ouvr." % m[i]
+		# La ressource clé de l'époque se repère d'un coup d'œil
+		_pastilles[i][0].add_theme_color_override("font_color", Style.OCRE if i == s.vedette(j) else Style.CREME)
 	var peche := s.nombre(j, "peche")
 	_bateaux[0].visible = peche > 0
 	_bateaux[1].text = str(peche)
@@ -926,6 +928,10 @@ func _panneau_evoluer() -> void:
 				var l := Style.etiquette("%d/%d  " % [e["stock"][i], a["cout"][r]], 20)
 				h.add_child(l)
 				_suivre_cout(l, i, a["cout"][r])
+		var cle: int = Donnees.ressources["vedette"][e["age"] + 1]
+		h.add_child(Style.etiquette("   Ressource clé de cet âge :", 18, Style.GRIS))
+		h.add_child(Style.icone("i_" + Donnees.ressources["ordre"][cle], 30))
+		h.add_child(Style.etiquette(Donnees.ressources["noms"][cle], 20, Style.OCRE))
 		v.add_child(Style.etiquette("Choisis ta voie, c'est définitif :", 18, Style.GRIS))
 		var hv := HBoxContainer.new()
 		hv.add_theme_constant_override("separation", 10)
@@ -1315,7 +1321,9 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Vitesse", "%.1f cases/s" % (c["vitesse"] / 100.0)])
 	l.append(["Vision", "%d cases" % s.vision(e)])
 	if e.type == "enclos":
-		l.append(["Viande", "%d toutes les 20 s" % (c["viande"] + s.joueurs[e.joueur]["age"] / 2)])
+		l.append(["Viande", "%d toutes les 20 s" % s.viande_enclos(e.joueur)])
+	if c.has("munitions"):
+		l.append(["Munitions", "se réarme" if e.tirs >= c["munitions"] else "%d / %d" % [c["munitions"] - e.tirs, c["munitions"]]])
 	if c.has("produit"):
 		l.append(["Produit", "%.1f énergie/s" % (c["produit"] * (100 + s.stats[e.joueur]["special"]["centrale"]) / 200.0)])
 	if e.type == "dome":

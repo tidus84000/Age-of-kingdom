@@ -13,7 +13,7 @@ signal fermee(raison: String)
 
 const PORT := 24680
 const PORT_ANNONCE := 24681
-const PROTOCOLE := 11
+const PROTOCOLE := 12
 const PLACES := 6
 const RETARD_MAX := 40  # tours d'avance tolérés sur le joueur le plus lent
 const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus

@@ -223,7 +223,7 @@ func _economie(s: Simulation) -> void:
 			if b.type in ["camp", "atelier"] and b.fini and (b.file.is_empty() or (b.file.size() < 2 and (danger or not r["groupe"]))):
 				_ordre(s, {"t": "former", "type": _choisir(s, b.type), "batiments": [b.id]})
 
-const TECHS := ["jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
+const TECHS := ["paniers", "silex", "jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
 	"medecine", "garde", "entrainement", "imprimerie", "balistique", "engrais", "filets", "calfatage", "routes", "ferveur", "chimie", "moteurs", "munitions", "blindages",
 	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante"]
 
@@ -268,7 +268,8 @@ func _choisir(s: Simulation, atelier: String) -> String:
 func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
 	## Répartit les villageois selon ce qui va manquer pour la suite.
 	var ordre: Array = Donnees.ressources["ordre"]
-	var besoin := [260, 340, 60, 0, 0, 0]
+	# La pierre ne sert plus à évoluer après la Renaissance, mais centrales, silos et tours en demandent
+	var besoin := [260, 340, 60 + 50 * age, 0, 0, 0]
 	if age < 9:
 		for i in 6:
 			besoin[i] += Donnees.ages[age + 1]["cout"].get(ordre[i], 0)
