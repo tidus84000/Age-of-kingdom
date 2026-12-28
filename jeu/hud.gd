@@ -18,6 +18,8 @@ var cat_batir := 0
 var cat_former := 0
 var _onglets := HBoxContainer.new()
 var _patience: Label
+var _chrono: Label
+var _arret := ""  # la situation du réseau affichée en ce moment
 var cadre := false  # le prochain glissement dessine un cadre de sélection
 var groupes := [[], [], []]
 var _pastilles: Array = []
@@ -317,8 +319,94 @@ func _basculer(o: String) -> void:
 	onglet = "" if onglet == o else o
 	rafraichir()
 
-func patienter(qui: String) -> void:
-	_patience.text = "" if qui == "" else "En attente de %s…" % qui
+func suivre_reseau() -> void:
+	## Montre à tous pourquoi la partie s'est arrêtée, et ce qu'on peut y faire.
+	var r := partie.reseau
+	var t: String = r.situation["type"] if not partie.finie else ""
+	var qui: String = r.situation["qui"]
+	_patience.text = ""
+	if t == "attente" or (t == "" and not r.hote and r._muet > 2.0):
+		_patience.text = "En attente de %s…" % (qui if t != "" else r.joueurs[0]["nom"])
+	elif t == "reprise":
+		_patience.text = "La partie reprend dans %d…" % ceili(r.reste_decompte)
+	var k := "" if t in ["", "attente", "reprise"] else "%s/%s/%d" % [t, qui, r.a_decider]
+	if is_instance_valid(_chrono) and _modale:
+		_chrono.text = "%d:%02d" % [int(r.depuis) / 60, int(r.depuis) % 60]
+	if k == _arret:
+		return
+	_arret = k
+	if k == "":
+		if not partie.finie:
+			fermer_fenetre()
+		return
+	var moi_meme: bool = qui == r.nom
+	if r.hote and r.a_decider >= 0:
+		var absent: int = r.a_decider
+		var v := _fenetre("%s ne revient pas" % r.joueurs[absent]["nom"])
+		v.add_child(_phrase("On l'attend depuis un moment. Un bot peut jouer à sa place : s'il revient, il reprendra son peuple."))
+		v.add_child(Style.bouton("Attendre encore", r.patienter_encore, Vector2(0, 76), true))
+		v.add_child(Style.bouton("Mettre un bot", func(): r.mettre_un_bot(absent)))
+		v.add_child(Style.bouton("Sauvegarder et quitter", _garder_et_quitter))
+		return
+	match t:
+		"pause":
+			var v := _fenetre("Pause")
+			v.add_child(_phrase("Demandée par toi" if moi_meme else "Demandée par %s" % qui))
+			v.add_child(Style.bouton("Reprendre", func(): r.demander_pause(false), Vector2(0, 76), true))
+			v.add_child(Style.bouton("Réglages", reglages))
+			_boutons_depart(v)
+		"absent":
+			var v := _fenetre("On attend %s" % qui)
+			_chrono = Style.etiquette("0:00", 34, Style.CREME)
+			_chrono.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(_chrono)
+			v.add_child(_phrase("Un appel, une autre appli ou le Wi-Fi perdu. La partie reprendra toute seule à son retour."))
+			_boutons_depart(v)
+		"coupee", "salon":
+			var v := _fenetre("Connexion perdue" if t == "coupee" else "%s rouvre la partie" % qui)
+			_chrono = Style.etiquette("0:00", 34, Style.CREME)
+			_chrono.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			v.add_child(_chrono)
+			v.add_child(_phrase("On essaie de rejoindre %s. Garde le jeu ouvert." % qui if t == "coupee" else "Tu as retrouvé ta place. La partie va reprendre."))
+			_boutons_seul(v)
+
+func _phrase(t: String) -> Label:
+	var l := Style.etiquette(t, 20, Style.CREME)
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return l
+
+func _garder_et_quitter() -> void:
+	partie.sauvegarder()
+	partie.quitter.emit()
+
+func _boutons_depart(v: VBoxContainer) -> void:
+	if partie.reseau.hote:
+		v.add_child(Style.bouton("Sauvegarder et quitter", _garder_et_quitter))
+		v.add_child(Style.bouton("Arrêter sans sauvegarder", func(): _confirmer("Effacer cette partie pour tout le monde ?", "Effacer", func():
+			partie.reseau.effacer()
+			partie.quitter.emit())))
+	else:
+		v.add_child(Style.bouton("Quitter la partie", func(): _confirmer("Un bot jouera à ta place. Tu pourras revenir tant que l'hôte garde la partie.", "Quitter", func():
+			partie.sauvegarder()
+			partie.quitter.emit())))
+
+func _boutons_seul(v: VBoxContainer) -> void:
+	v.add_child(Style.bouton("Continuer seul contre des bots", func():
+		fermer_fenetre()
+		partie.continuer_seul()))
+	if FileAccess.file_exists("user://partie.sav"):
+		v.add_child(Style.etiquette("Continuer seul remplacera ta partie solo sauvegardée.", 16, Style.GRIS))
+	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit()))
+
+func sans_hote(raison: String) -> void:
+	## L'hôte est parti pour de bon : la partie s'arrête là, ou continue ici sans les autres.
+	partie.pause = true
+	_arret = ""
+	_patience.text = ""
+	var v := _fenetre(raison)
+	v.add_child(_phrase("S'il l'a sauvegardée, vous la retrouverez ensemble : il la rouvre, et tu la rejoins depuis « Entre amis »."))
+	_boutons_seul(v)
 
 func dialogue(qui: String, texte: String) -> void:
 	## Réplique d'un personnage de la campagne, affichée le temps de la lire.
@@ -1467,20 +1555,24 @@ func fermer_fenetre() -> void:
 		_modale = null
 
 func menu_pause(oui: bool) -> void:
+	if partie.reseau:
+		if partie.finie:
+			return
+		# En réseau, la pause vaut pour tous : la fenêtre s'ouvre quand l'hôte la confirme
+		if oui and partie.reseau.on_joue():
+			partie.reseau.demander_pause(true)
+		else:
+			_arret = "?"  # on revient d'une autre fenêtre : celle de la pause se redessine
+			fermer_fenetre()
+		return
 	partie.pause = oui
 	fermer_fenetre()
 	if not oui:
 		return
-	var amis := partie.reseau != null
-	var v := _fenetre("La partie continue" if amis else "Pause")
+	var v := _fenetre("Pause")
 	v.add_child(Style.bouton("Reprendre", func(): menu_pause(false), Vector2(0, 76), true))
 	v.add_child(Style.bouton("Réglages", reglages))
-	if amis:
-		v.add_child(Style.bouton("Quitter la partie", func(): _confirmer("Laisser un bot jouer à ta place ?", "Quitter", func(): partie.quitter.emit())))
-		return
-	v.add_child(Style.bouton("Sauvegarder et quitter", func():
-		partie.sauvegarder()
-		partie.quitter.emit()))
+	v.add_child(Style.bouton("Sauvegarder et quitter", _garder_et_quitter))
 	v.add_child(Style.bouton("Abandonner la partie", func(): _confirmer("Abandonner la partie ?", "Abandonner", func():
 		partie.pause = false
 		partie.ordre({"t": "abandonner"}))))
@@ -1496,6 +1588,11 @@ func reglages() -> void:
 func _confirmer(question: String, oui: String, action: Callable) -> void:
 	partie.pause = true
 	var v := _fenetre(question)
+	if question.length() > 50:  # une vraie phrase : elle passe à la ligne
+		var l: Label = v.get_child(0)
+		l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		l.add_theme_font_size_override("font_size", 28)
+		v.custom_minimum_size.x = 560
 	v.add_child(Style.bouton(oui, func():
 		menu_pause(false)
 		action.call()))

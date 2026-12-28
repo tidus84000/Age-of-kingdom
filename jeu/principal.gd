@@ -10,10 +10,14 @@ func _ready() -> void:
 	Son.installer(self)
 	Son.charger_reglages()
 	add_child(reseau)
-	reseau.debut.connect(func(s, j): _partie(s, {}, j))
+	reseau.debut.connect(func(s, j):
+		# Revenu dans la même partie : on garde ce qu'on avait exploré
+		if ecran is Partie and ecran.reseau and ecran.identifiant == reseau.identifiant:
+			reseau.vue = ecran.vue()
+		_partie(s, reseau.vue, j))
 	reseau.fermee.connect(func(raison):
 		if ecran is Partie and ecran.reseau:
-			ecran.continuer_seul(raison)
+			ecran.hote_parti(raison)
 		elif ecran is Menu:
 			ecran.amis(raison))
 	var a := OS.get_cmdline_user_args()
@@ -114,6 +118,7 @@ func _partie(s: Simulation, vue: Dictionary, moi := -1, depuis_galaxie := false)
 	if moi >= 0:
 		p.moi = moi
 		p.reseau = reseau
+		p.identifiant = reseau.identifiant
 	p.vers_espace.connect(func():
 		menu()
 		ecran.espace())

@@ -420,6 +420,15 @@ func amis(raison := "") -> void:
 			salon()
 		else:
 			amis("Impossible d'héberger : une autre partie tourne peut-être déjà"), Vector2(0, 80), true))
+	var garde := Reseau.resume_garde()
+	if not garde.is_empty():
+		g.add_child(Style.bouton("Reprendre avec " + ", ".join(garde["noms"]).left(40), func():
+			if reseau.reprendre_garde(nom_.call()):
+				_raison = ""
+				salon()
+			else:
+				amis("Impossible de rouvrir cette partie"), Vector2(0, 80)))
+		g.add_child(_texte("Sauvegardée le %s, après %d min de jeu." % [garde["jour"], garde["minutes"]], 17, Style.GRIS))
 	if _raison != "":
 		g.add_child(_texte(_raison, 19, Style.ROUGE))
 	var vide := Control.new()
@@ -437,9 +446,13 @@ func amis(raison := "") -> void:
 		_raison = ""
 		if reseau.rejoindre(ip, nom_.call(), choix["civ"]):
 			salon()
+	var place: int = Reseau.lire(Reseau.FICHIER_VUE).get("id", 0)
 	for ip in reseau.trouves:
 		var x: Dictionary = reseau.trouves[ip]
-		d.add_child(Style.bouton("%s   (%d joueur%s)" % [x["nom"], x["nb"], "s" if x["nb"] > 1 else ""], aller.bind(ip), Vector2(0, 74)))
+		var detail := "%d joueur%s" % [x["nb"], "s" if x["nb"] > 1 else ""]
+		if x["etat"] > 0:
+			detail = "ta place t'attend" if x["id"] == place and place != 0 else ("déjà commencée" if x["etat"] == 1 else "partie reprise")
+		d.add_child(Style.bouton("%s   (%s)" % [x["nom"], detail], aller.bind(ip), Vector2(0, 74), x["id"] == place and place != 0))
 	if reseau.trouves.is_empty():
 		d.add_child(_texte("Recherche en cours… La partie de ton ami apparaîtra ici.", 20, Style.GRIS))
 	var v2 := Control.new()
@@ -482,7 +495,9 @@ func salon() -> void:
 		var t := Style.etiquette(x["nom"] + ("  (hôte)" if k == 0 else "") + ("  (toi)" if k == reseau.moi else ""), 23)
 		t.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.add_child(t)
-		if k == reseau.moi:
+		if reseau.reprise:
+			l.add_child(Style.etiquette("Prêt" if x["id"] > 0 else "En attente…", 21, Style.VERT if x["id"] > 0 else Style.GRIS))
+		elif k == reseau.moi:
 			l.add_child(Style.bouton(c["nom"] + "  >", func():
 				choix["civ"] = civs[(civs.find(x["civ"]) + 1) % civs.size()]
 				reseau.changer_civ(choix["civ"]), Vector2(220, 62)))
@@ -511,7 +526,7 @@ func salon() -> void:
 		t.size_flags_horizontal = SIZE_EXPAND_FILL
 		l.add_child(t)
 		var val: int = reseau.reglages[x[1]]
-		if reseau.hote:
+		if reseau.hote and not reseau.reprise:
 			l.add_child(Style.pas(x[4].call(val), func(d: int): reseau.changer_reglage(x[1], wrapi(val + d, x[2], x[3] + 1)), 310))
 		else:
 			var s := Style.etiquette(x[4].call(val), 20)
@@ -528,6 +543,10 @@ func salon() -> void:
 	go.disabled = not reseau.hote or reseau.joueurs.size() < 2
 	if reseau.hote and reseau.joueurs.size() < 2:
 		go.text = "En attente d'un ami…"
+	if reseau.hote and reseau.reprise:
+		var manque: int = reseau.joueurs.filter(func(x): return x["id"] == 0).size()
+		go.disabled = false
+		go.text = "Reprendre la partie" if manque == 0 else "Reprendre, un bot pour chaque absent (%d)" % manque
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	a.add_child(go)
 

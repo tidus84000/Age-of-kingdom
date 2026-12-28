@@ -21,7 +21,7 @@ var moi := 0
 var monde := Monde.new()
 var hud := Hud.new()
 var reseau: Reseau  # nul hors d'une partie entre amis
-var _blocage := 0.0
+var identifiant := 0  # de la partie en réseau
 var depuis_galaxie := false  # bataille d'une course galactique
 var pause := false
 var vitesse := 1
@@ -127,15 +127,16 @@ func _jouer_reseau(dt: float) -> void:
 		reseau.nouvel_etat = null
 		monde.remplacer(sim)
 		selectionner([])
-	var qui := reseau.attend(sim.tour) if sim.gagnant == -2 else ""
-	hud.patienter(qui)
-	if reseau.hote and qui != "":
-		_blocage += dt
-		if _blocage > 20:
-			_blocage = 0.0
-			reseau.exclure_lents(sim.tour)
+	if reseau.hote and not reseau.a_accueillir.is_empty():
+		reseau.accueillir(sim)
+	hud.suivre_reseau()
+	_temps_sauve += dt
+	if _temps_sauve > 45:
+		sauvegarder()
+	# En pause, un invité finit de jouer les tours déjà reçus : tout le monde s'arrête au même
+	if not reseau.on_joue() and (reseau.hote or reseau.tours.is_empty()):
+		monde.melange = 1.0
 		return
-	_blocage = 0.0
 	var retard := reseau.tours.size()
 	_reste = minf(_reste + dt * (1.0 if reseau.hote or retard < 4 else 1.0 + 0.15 * retard), DT * 8)
 	while _reste >= DT and sim.gagnant == -2:
@@ -159,11 +160,18 @@ func _jouer_reseau(dt: float) -> void:
 			reseau.renvoyer_etat(reseau.a_resynchroniser.pop_front(), sim)
 	monde.melange = clampf(_reste / DT, 0, 1)
 
-func continuer_seul(raison: String) -> void:
-	## L'hôte est parti : la partie continue ici, des bots remplacent les absents.
+func hote_parti(raison: String) -> void:
 	reseau = null
-	hud.patienter("")
-	hud.message(raison + ". Des bots prennent la relève.", Style.OCRE)
+	if not finie:
+		hud.sans_hote(raison)
+
+func continuer_seul() -> void:
+	## La partie continue ici, des bots remplacent les absents.
+	if reseau:
+		reseau.fermer()
+	reseau = null
+	pause = false
+	hud.message("Des bots prennent la relève", Style.OCRE)
 	for k in sim.joueurs.size():
 		if k != moi and sim.joueurs[k]["niveau"] == 0:
 			sim.commander({"j": k, "t": "relais", "niveau": 3})
@@ -325,7 +333,9 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					hud.message("Impossible de débarquer ici : aucune terre libre à côté", Style.ROUGE)
 			"relais":
-				hud.message("%s est parti : un bot le remplace" % nom(ev["j"]), Style.GRIS)
+				hud.message("Un bot joue pour %s" % nom(ev["j"]), Style.GRIS)
+			"retour":
+				hud.message("Tu as repris ta place" if ev["j"] == moi else "%s est de retour" % nom(ev["j"]), Style.VERT)
 	sim.evenements.clear()
 	if sim.joueurs[moi]["elimine"] and sim.gagnant == -2:
 		if reseau == null:
@@ -345,7 +355,10 @@ func victoire() -> bool:
 func _terminer() -> void:
 	finie = true
 	monde.tout_reveler()
-	DirAccess.remove_absolute("user://partie.sav")
+	if reseau:
+		reseau.terminer()
+	else:
+		DirAccess.remove_absolute("user://partie.sav")
 	Son.jouer("victoire" if victoire() else "defaite")
 	Son.doser(0.0, -1)
 	if victoire() and not sim.mission.is_empty():
@@ -354,23 +367,35 @@ func _terminer() -> void:
 		Conquete.gagner(sim.planete)
 	hud.fin(victoire())
 
+func vue() -> Dictionary:
+	return {"explore": monde.explore, "vus": monde.vus, "centre": centre, "zoom": zoom, "galaxie": depuis_galaxie}
+
 func sauvegarder() -> void:
 	_temps_sauve = 0.0
-	if finie or reseau:
+	if finie:
+		return
+	if reseau:
+		if reseau.en_partie:
+			reseau.enregistrer(sim, vue())
 		return
 	# On écrit à côté puis on remplace : une coupure ne détruit pas la partie
 	var f := FileAccess.open("user://partie.tmp", FileAccess.WRITE)
 	if f == null:
 		return
-	f.store_var({"sim": sim.sauver(), "vue": {"explore": monde.explore, "vus": monde.vus, "centre": centre, "zoom": zoom, "galaxie": depuis_galaxie}})
+	f.store_var({"sim": sim.sauver(), "vue": vue()})
 	f.close()
 	DirAccess.rename_absolute("user://partie.tmp", "user://partie.sav")
 
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_APPLICATION_PAUSED:
 		sauvegarder()
-		if is_inside_tree() and not finie:
+		if reseau:
+			reseau.quitter_ecran()
+		elif is_inside_tree() and not finie:
 			hud.menu_pause(true)
+	elif quoi == NOTIFICATION_APPLICATION_RESUMED:
+		if reseau:
+			reseau.revenir()
 	elif quoi == NOTIFICATION_WM_GO_BACK_REQUEST and not finie:
 		if tracer_mur:
 			finir_mur()
@@ -379,7 +404,7 @@ func _notification(quoi: int) -> void:
 		elif not monde.selection.is_empty():
 			selectionner([])
 		else:
-			hud.menu_pause(not pause)
+			hud.menu_pause(not pause if reseau == null else reseau.on_joue())
 	elif quoi == NOTIFICATION_WM_CLOSE_REQUEST:
 		sauvegarder()
 

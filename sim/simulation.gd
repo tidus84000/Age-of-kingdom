@@ -764,6 +764,10 @@ func _executer(c: Dictionary) -> void:
 			bots.append(Bot.new(j, c["niveau"]))
 			bots.sort_custom(func(a, b): return a.j < b.j)
 			evenements.append({"t": "relais", "j": j})
+		"retour":  # il est revenu : le bot lui rend son peuple
+			joueurs[j]["niveau"] = 0
+			bots = bots.filter(func(b): return b.j != j)
+			evenements.append({"t": "retour", "j": j})
 		"annuler_attente":
 			if c["i"] >= 0 and c["i"] < joueurs[j]["attente"].size():
 				joueurs[j]["attente"].remove_at(c["i"])

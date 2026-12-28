@@ -716,6 +716,7 @@ func _derouler() -> void:
 	await ponts()
 	await economie()
 	await pieges()
+	await arrets()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1450,3 +1451,67 @@ func pieges() -> void:
 	await attendre(0.3)
 	await image("r3_fiche")
 	e.quitter.emit()
+
+func arrets() -> void:
+	## Les fenêtres de pause d'une partie entre amis, vues par l'hôte puis par un invité.
+	var r: Reseau = p.reseau
+	p.menu()
+	p.ecran.amis()
+	verifier("salon à rouvrir", r.heberger("Alice", "europe"))
+	r.joueurs.append({"id": 77, "nom": "Bob", "civ": "inde"})
+	r._cles.append("bob-0123456789")
+	r.lancer()
+	r._prets[77] = true
+	await attendre(1.0)
+	var e: Partie = p.ecran
+	verifier("partie en réseau", e.reseau == r)
+	var present := func(): r._vu[77] = Time.get_ticks_msec() + 600000; r._acquis[77] = 1 << 30
+	present.call()
+	await attendre(0.4)
+	e.hud.menu_pause(true)
+	await attendre(0.3)
+	await image("s0_pause")
+	await bouton("Réglages")
+	await image("s1_reglages")
+	await bouton("Terminé")
+	await attendre(0.2)
+	await bouton("Reprendre")
+	await attendre(0.5)
+	await image("s2_decompte")
+	verifier("décompte", r.situation["type"] == "reprise")
+	await attendre(3.2)
+	verifier("on rejoue", r.on_joue() and e.hud._modale == null)
+	r._loin[1] = true
+	await attendre(1.3)
+	await image("s3_absent")
+	r.delai_absence = 0.5
+	await attendre(0.5)
+	await image("s4_decision")
+	await bouton("Mettre un bot")
+	r._loin.clear()
+	await attendre(3.6)
+	verifier("bot à sa place", e.sim.joueurs[1]["niveau"] == 3)
+	e.sauvegarder()
+	r._ip = "127.0.0.1"
+	r.hote = false
+	r._couper()
+	await attendre(0.4)
+	await image("s5_coupee")
+	verifier("coupure affichée", e.hud._modale != null)
+	await bouton("Continuer seul contre des bots")
+	await attendre(0.3)
+	verifier("suite en solo", e.reseau == null and not e.pause and e.hud._modale == null)
+	r.delai_absence = 120.0
+	p.menu()
+	p.ecran.amis()
+	await attendre(0.2)
+	await image("s6_amis")
+	var b: Array = p.ecran.find_children("*", "Button", true, false).filter(func(x): return x.text.begins_with("Reprendre avec Bob"))
+	verifier("partie à reprendre proposée", b.size() == 1)
+	b[0].pressed.emit()
+	await attendre(0.3)
+	await image("s7_salon")
+	verifier("salon de reprise", r.reprise and r.joueurs.size() == 2)
+	p.menu()
+	DirAccess.remove_absolute(Reseau.FICHIER)
+	DirAccess.remove_absolute("user://partie.sav")
