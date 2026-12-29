@@ -254,7 +254,10 @@
   "pv": 500,
   "taille": 3,
   "vision": 5,
-  "armure": 0
+  "armure": 0,
+  "forme": [
+   "charrette"
+  ]
  },
  "tour": {
   "noms": [
@@ -502,7 +505,8 @@
    "peche",
    "transport",
    "navire",
-   "bombarde"
+   "bombarde",
+   "marchand"
   ],
   "age": 1
  },
@@ -1016,5 +1020,123 @@
   "ligne": true,
   "limite": 40,
   "age": 3
+ },
+ "mine": {
+  "noms": [
+   [
+    1,
+    "Mine"
+   ],
+   [
+    5,
+    "Puits de mine"
+   ],
+   [
+    8,
+    "Mine automatisée"
+   ]
+  ],
+  "role": "Se pose sur un gisement de pierre, de métal ou d'or. Jusqu'à 5 villageois y travaillent à l'abri, sans aller-retour.",
+  "age": 1,
+  "cout": {
+   "bois": 100
+  },
+  "cout_ages": [
+   [
+    5,
+    {
+     "bois": 80,
+     "metal": 40
+    }
+   ]
+  ],
+  "temps": 220,
+  "pv": 420,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "limite": 4
+ },
+ "derrick": {
+  "noms": [
+   [
+    5,
+    "Derrick"
+   ],
+   [
+    8,
+    "Forage automatique"
+   ]
+  ],
+  "role": "Se pose sur une nappe de pétrole et pompe tout seul. Fragile : protège-le.",
+  "age": 5,
+  "cout": {
+   "bois": 60,
+   "metal": 80
+  },
+  "temps": 220,
+  "pv": 200,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "debit": 60,
+  "limite": 3
+ },
+ "plateforme": {
+  "noms": [
+   [
+    6,
+    "Plateforme en mer"
+   ],
+   [
+    8,
+    "Plateforme de forage"
+   ]
+  ],
+  "role": "Exploite une nappe sous-marine, au large. Demande un port, et une flotte pour la défendre.",
+  "age": 6,
+  "cout": {
+   "metal": 220,
+   "or": 60
+  },
+  "temps": 420,
+  "pv": 450,
+  "taille": 2,
+  "vision": 7,
+  "armure": 0,
+  "debit": 130,
+  "limite": 2
+ },
+ "fonderie": {
+  "noms": [
+   [
+    2,
+    "Fonderie"
+   ],
+   [
+    5,
+    "Haut-fourneau"
+   ],
+   [
+    8,
+    "Aciérie électrique"
+   ]
+  ],
+  "role": "Change le bois et la pierre en métal, sans jamais descendre sous 100 de chaque. S'arrête d'un toucher.",
+  "age": 2,
+  "cout": {
+   "bois": 120,
+   "pierre": 80
+  },
+  "temps": 240,
+  "pv": 480,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "cycle": 40,
+  "bois": 6,
+  "pierre": 4,
+  "metal": 5,
+  "limite": 2
  }
 }

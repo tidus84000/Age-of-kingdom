@@ -16,7 +16,7 @@ signal fermee(raison: String)
 
 const PORT := 24680
 const PORT_ANNONCE := 24681
-const PROTOCOLE := 14
+const PROTOCOLE := 15
 const PLACES := 6
 const RETARD_MAX := 40  # tours d'avance tolérés sur le joueur le plus lent
 const MUET_MAX := 4.0  # secondes sans nouvelles avant de croire un joueur absent
@@ -30,7 +30,7 @@ const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus
 	"attaquer": {"ids": TYPE_ARRAY, "cible": TYPE_INT}, "recolter": {"ids": TYPE_ARRAY, "cible": TYPE_INT},
 	"renfort": {"cible": TYPE_INT}, "renfort_ressource": {"r": TYPE_INT}, "abriter": {"ids": TYPE_ARRAY, "cible": TYPE_INT},
 	"consigne": {"ids": TYPE_ARRAY, "m": TYPE_STRING}, "alerte": {}, "sortir": {"cible": TYPE_INT}, "batir": {"cible": TYPE_INT}, "construire": {"type": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT},
-	"murer": {"cases": TYPE_ARRAY}, "pieger": {"type": TYPE_STRING, "cases": TYPE_ARRAY}, "ponter": {"x": TYPE_INT, "y": TYPE_INT, "axe": TYPE_INT, "levis": TYPE_BOOL}, "moderniser": {"cible": TYPE_INT}, "lever": {"cible": TYPE_INT}, "former": {"type": TYPE_STRING}, "annuler_attente": {"i": TYPE_INT}, "tout_reparer": {},
+	"murer": {"cases": TYPE_ARRAY}, "pieger": {"type": TYPE_STRING, "cases": TYPE_ARRAY}, "ponter": {"x": TYPE_INT, "y": TYPE_INT, "axe": TYPE_INT, "levis": TYPE_BOOL}, "moderniser": {"cible": TYPE_INT}, "lever": {"cible": TYPE_INT}, "arreter": {"cible": TYPE_INT}, "former": {"type": TYPE_STRING}, "annuler_attente": {"i": TYPE_INT}, "tout_reparer": {},
 	"annuler": {"batiment": TYPE_INT}, "ralliement": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT}, "repartition": {"poids": TYPE_ARRAY},
 	"echanger": {"de": TYPE_INT, "vers": TYPE_INT}, "evoluer": {"voie": TYPE_STRING}, "detruire": {"cible": TYPE_INT}, "abandonner": {},
 	"annuler_etude": {"tech": TYPE_STRING, "batiment": TYPE_INT}, "rechercher": {"tech": TYPE_STRING, "batiment": TYPE_INT}, "embarquer": {"ids": TYPE_ARRAY, "cibles": TYPE_ARRAY},

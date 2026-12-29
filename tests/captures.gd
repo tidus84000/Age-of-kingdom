@@ -717,6 +717,7 @@ func _derouler() -> void:
 	await economie()
 	await pieges()
 	await arrets()
+	await recoltes()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1279,7 +1280,7 @@ func ponts() -> void:
 	e.centre = Monde.vers_ecran(milieu.x * 1000 + 500, milieu.y * 1000 + 500) + Vector2(0, 60)
 	e._cadrer()
 	e.hud.onglet = "batir"
-	e.hud.cat_batir = 2
+	e.hud.cat_batir = 3
 	e.hud.rafraichir()
 	await attendre(0.2)
 	await bouton("Pont de pierre")
@@ -1420,7 +1421,7 @@ func pieges() -> void:
 	var ecran := func(q: Vector2i) -> Vector2: return Monde.vers_ecran(q.x * 1000 + 500, q.y * 1000 + 500) * e.zoom + e.monde.position
 	for x in [["Fosse cachée", "piege", 1], ["Chevaux de frise", "obstacle", 4]]:
 		e.hud.onglet = "batir"
-		e.hud.cat_batir = 2
+		e.hud.cat_batir = 3
 		e.hud.rafraichir()
 		await attendre(0.2)
 		if x[1] == "piege":
@@ -1515,3 +1516,114 @@ func arrets() -> void:
 	p.menu()
 	DirAccess.remove_absolute(Reseau.FICHIER)
 	DirAccess.remove_absolute("user://partie.sav")
+
+func recoltes() -> void:
+	## Mine, fonderie, derrick, plateforme, commerce, trésors, épaves : au doigt, puis à l'image.
+	p._partie(Simulation.nouvelle(44, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "russie", "niveau": 0, "equipe": 1}], {"taille": 64, "age": 6, "relief": "lac"}), {})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	var s := e.sim
+	riche(e)
+	e.monde.tout_reveler()
+	var f: Entite = s.batiments[0][0]
+	var c := Vector2i(f.cx, f.cy)
+	for x in [["Puits de mine", "mine"], ["Derrick", "derrick"], ["Haut-fourneau", "fonderie"]]:
+		e.hud.onglet = "batir"
+		e.hud.cat_batir = 1
+		e.hud.rafraichir()
+		await attendre(0.2)
+		if x[1] == "mine":
+			await image("e0_menu")
+		await bouton(x[0])
+		await attendre(0.3)
+		verifier("%s : un endroit est proposé" % x[0], e.monde.fantome.get("ok", false))
+		await image("e1_" + x[1])
+		e.valider_placement()
+		avancer(2)
+		verifier(x[0] + " en chantier", s.nombre(0, x[1]) == 1)
+	var port: Entite = null
+	for d in range(3, 40):
+		for x in range(-d, d + 1):
+			for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+				if port == null and s.peut_placer("port", c.x + x, c.y + y):
+					port = s._creer_batiment("port", 0, c.x + x, c.y + y, true)
+	riche(e)
+	e.hud.onglet = "batir"
+	e.hud.rafraichir()
+	await attendre(0.2)
+	await bouton("Plateforme en mer")
+	await attendre(0.3)
+	verifier("la plateforme trouve sa nappe", e.monde.fantome.get("ok", false))
+	await image("e1_plateforme")
+	e.valider_placement()
+	avancer(900)
+	var tous := {}
+	for b in s.batiments[0]:
+		tous[b.type] = b
+	for t in ["mine", "derrick", "fonderie", "plateforme"]:
+		verifier("%s terminé" % t, tous.has(t) and tous[t].fini)
+		if tous.has(t):
+			e.zoom = 1.25
+			e.centre = Monde.vers_ecran(tous[t].x, tous[t].y)
+			e._cadrer()
+			e.selectionner([tous[t].id])
+			await attendre(0.4)
+			await image("e2_" + t)
+	e.selectionner([tous["mine"].id])
+	await attendre(0.2)
+	await bouton("Fermer")
+	avancer(3)
+	verifier("mine fermée : tout le monde est sorti", tous["mine"].arret and s.abrites(tous["mine"]) == 0)
+	await attendre(0.5)
+	await bouton("Rouvrir")
+	avancer(3)
+	verifier("mine rouverte", not tous["mine"].arret)
+	await attendre(0.5)
+	await bouton("+1 villageois")
+	avancer(120)
+	verifier("un villageois redescend", s.abrites(tous["mine"]) > 0)
+	# Commerce entre deux marchés
+	var m := []
+	for but in [c + Vector2i(5, 5), c + Vector2i(5, -14)]:
+		for r in range(0, 9):
+			for x in range(-r, r + 1):
+				for y in ([-r, r] if absi(x) != r else range(-r, r + 1)):
+					if (m.is_empty() or (but.y < c.y and m.size() == 1)) and s.peut_placer("marche", but.x + x, but.y + y):
+						m.append(s._creer_batiment("marche", 0, but.x + x, but.y + y, true))
+	riche(e)
+	s.unites[0].resize(mini(s.unites[0].size(), 8))
+	e.selectionner([m[0].id])
+	await attendre(0.3)
+	await bouton("Camion de commerce")
+	avancer(260)
+	var ch: Array = s.unites[0].filter(func(u): return u.type == "charrette")
+	verifier("un camion sur la route", ch.size() == 1 and ch[0].etat == Entite.COMMERCE)
+	if not ch.is_empty():
+		e.centre = Monde.vers_ecran(ch[0].x, ch[0].y)
+		e._cadrer()
+		e.selectionner([ch[0].id])
+		await attendre(0.4)
+		await image("e3_camion")
+	# Trésors, épaves, gisement riche
+	var q: Vector2i = s.case_libre_autour(m[0], c)
+	for x in [["coffre", "coffre"], ["coffre", "ruines"], ["epave", "monte"], ["epave", "chasseur"], ["filon", "riche"], ["minerai", "riche"]]:
+		Economie._poser(s, x[0], s.case_libre_autour(m[0], q + Vector2i(2, 2)), 150, x[1]).avance = s.tour
+	avancer(1)
+	e.centre = Monde.vers_ecran(m[0].x, m[0].y)
+	e._cadrer()
+	e.selectionner([])
+	await attendre(0.5)
+	await image("e4_sol")
+	for age_ in [1, 3, 8]:
+		s.joueurs[0]["age"] = age_
+		s.joueurs[0]["voies"] = range(age_).map(func(_i): return "a")
+		s._recalculer(0)
+		avancer(2)
+		e.centre = Monde.vers_ecran(tous["mine"].x, tous["mine"].y)
+		e._cadrer()
+		await attendre(0.4)
+		await image("e5_mine%d" % age_)
+	e.selectionner([m[0].id])
+	await attendre(0.3)
+	await image("e6_marche")
+	e.quitter.emit()

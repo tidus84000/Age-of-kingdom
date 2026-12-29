@@ -3,11 +3,11 @@ extends RefCounted
 ## Unité, bâtiment ou gisement. Positions en millièmes de case (entiers).
 
 enum { UNITE, BATIMENT, GISEMENT }
-enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE, EMBARQUE, DEBARQUE, RODE }
+enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE, EMBARQUE, DEBARQUE, RODE, COMMERCE }
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -57,6 +57,7 @@ var ronde := 0
 var etudes: Array = []  # améliorations en cours et à suivre, à part des unités
 var etude_t := 0
 var palier := 0  # travée de pont : son époque
+var arret := false  # mine fermée ou fonderie éteinte
 var sens := 0  # 0 : pont le long de x, 1 : le long de y
 var fige := 0  # pris au piège jusqu'à ce tour
 var tirs := 0  # coups tirés par un avion depuis qu'il s'est réarmé

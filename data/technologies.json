@@ -305,7 +305,7 @@
  "caravanes": {
   "batiment": "marche",
   "age": 3,
-  "nom": "Caravanes",
+  "nom": "Grandes foires",
   "texte": "Chaque marché rapporte deux fois plus d'or",
   "icone": "i_or",
   "cout": {
@@ -795,5 +795,68 @@
    "batiment.cout": -15,
    "construction": 25
   }
+ },
+ "butin": {
+  "batiment": "marche",
+  "age": 3,
+  "nom": "Droit de butin",
+  "texte": "Détruire un bâtiment ennemi rapporte 30 % de son prix",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 160,
+   "or": 80
+  },
+  "temps": 1100,
+  "effets": {
+   "butin": 30
+  }
+ },
+ "brouettes": {
+  "batiment": "depot",
+  "age": 3,
+  "nom": "Brouettes",
+  "texte": "Pierre, métal et or : +6 de charge",
+  "icone": "i_pierre",
+  "cout": {
+   "bois": 130,
+   "metal": 50
+  },
+  "temps": 800,
+  "effets": {
+   "charge.pierre": 6,
+   "charge.metal": 6,
+   "charge.or": 6
+  }
+ },
+ "wagonnets": {
+  "batiment": "depot",
+  "age": 5,
+  "nom": "Wagonnets",
+  "texte": "Pierre, métal et or : +10 de charge ; mines : +15 %",
+  "icone": "i_metal",
+  "cout": {
+   "bois": 150,
+   "metal": 140
+  },
+  "temps": 1100,
+  "effets": {
+   "charge.pierre": 10,
+   "charge.metal": 10,
+   "charge.or": 10,
+   "mine": 15
+  }
+ },
+ "prospection": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Prospection",
+  "texte": "Révèle les gisements de la carte et en découvre de nouveaux près du foyer",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 200,
+   "or": 120
+  },
+  "temps": 1200,
+  "effets": {}
  }
 }

@@ -24,7 +24,7 @@ const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lan
 
 var j := 0
 var r: Dictionary
-var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "piege_t": 0, "cap": Vector2i(-1, -1)}
+var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "mine_t": 0, "piege_t": 0, "cap": Vector2i(-1, -1)}
 var style: Dictionary
 
 func _init(joueur: int, niveau: int, caractere := "equilibre") -> void:
@@ -109,7 +109,7 @@ func _economie(s: Simulation) -> void:
 	if foyer == null:
 		return
 	var stock: Array = s.joueurs[j]["stock"]
-	var marins := s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde") + s.nombre(j, "transport")
+	var marins := s.nombre(j, "charrette") + s.nombre(j, "marchand") + s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde") + s.nombre(j, "transport")
 	var guerriers := s.population(j) - vill - marins
 	var age: int = s.joueurs[j]["age"]
 
@@ -187,6 +187,8 @@ func _economie(s: Simulation) -> void:
 			return
 		if r["cadence"] < 40 and guerriers >= 12 and s.nombre(j, "silo") == 0 and _batir(s, "silo", foyer, 7):
 			return
+	if _exploiter(s, foyer, vill, chantiers):
+		return
 	_pieger(s, foyer, guerriers)
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
@@ -226,7 +228,7 @@ func _economie(s: Simulation) -> void:
 
 const TECHS := ["paniers", "silex", "jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
 	"medecine", "garde", "entrainement", "imprimerie", "balistique", "engrais", "filets", "calfatage", "routes", "ferveur", "chimie", "moteurs", "munitions", "blindages",
-	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante"]
+	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante", "brouettes", "wagonnets", "butin", "prospection"]
 
 func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 	## Une amélioration à la fois, quand l'économie tourne ; les meilleurs bots en font bien plus.
@@ -332,6 +334,51 @@ func _batir(s: Simulation, type: String, pres: Entite, rmin: int) -> bool:
 			if s.peut_placer(type, p.x, p.y, 1):
 				_ordre(s, {"t": "construire", "type": type, "x": p.x, "y": p.y})
 				return true
+	return false
+
+func _exploiter(s: Simulation, foyer: Entite, vill: int, chantiers: Dictionary) -> bool:
+	## Mines, derricks, plateformes, fonderie et caravanes : un seul projet à la fois.
+	if r["cadence"] >= 60 or vill < 11 or s.tour < memoire["mine_t"]:
+		return false
+	memoire["mine_t"] = s.tour + 150
+	var age: int = s.joueurs[j]["age"]
+	var stock: Array = s.joueurs[j]["stock"]
+	for x in [["derrick", 2, 5], ["plateforme", 1, 6], ["mine", 1 + mini(2, age / 2), 1]]:
+		if age < x[2] or s.nombre(j, x[0]) >= mini(x[1], s.limite(j, x[0])) or chantiers.has(x[0]) or not s.peut_payer(j, s.cout(j, x[0])):
+			continue
+		if x[0] == "plateforme" and s.nombre(j, "port", true) == 0:
+			continue
+		var mieux := Vector2i(-1, -1)
+		var md: int = (17 if x[0] != "plateforme" else 40) * 1000
+		for g in s.gisements:
+			if g.type in Economie.EXPLOITATIONS[x[0]] and s.ressource_ouverte(j, Simulation._metier_de(g)):
+				# D'abord ce qui manque : le métal et l'or avant la pierre
+				var d: int = s.distance(g, foyer) + (stock[Simulation._metier_de(g)] * 10 if x[0] == "mine" else 0)
+				if d < md:
+					for c in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+						if s.peut_placer(x[0], g.cx - c.x, g.cy - c.y, 0, j):
+							md = d
+							mieux = Vector2i(g.cx - c.x, g.cy - c.y)
+							break
+		if mieux.x >= 0:
+			_ordre(s, {"t": "construire", "type": x[0], "x": mieux.x, "y": mieux.y})
+			return true
+	if age >= 2 and vill >= 14 and s.nombre(j, "fonderie") == 0 and stock[3] < 150 and stock[1] > 350 and stock[2] > 250:
+		return _batir(s, "fonderie", foyer, 6)
+	for b in s.batiments[j]:
+		# Le four s'éteint dès que le métal ne manque plus
+		if b.type == "fonderie" and b.fini and b.arret != (stock[3] > 500 or stock[1] < 200):
+			_ordre(s, {"t": "arreter", "cible": b.id})
+			return true
+	if age >= 3 and s.joueurs[j]["evolution"] == 0:
+		for t in Economie.RELAIS:
+			if s.debloque(j, t) and s.nombre(j, t) + s.commandes_de(j, t) < 2 and s.peut_payer(j, s.cout(j, t)):
+				var l := Economie.comptoirs(s, j, t)
+				for a in l:
+					for b in l:
+						if a.joueur == j and Economie.trajet(s, a, b) >= Economie.ROUTE_MIN:
+							_ordre(s, {"t": "former", "type": t, "batiments": [a.id]})
+							return true
 	return false
 
 func _pieger(s: Simulation, foyer: Entite, guerriers: int) -> void:

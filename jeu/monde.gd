@@ -234,7 +234,7 @@ func _maj_terrain() -> void:
 					foyer = b
 					break
 			for b in sim.batiments[j]:
-				if b.type in Simulation.PASSIFS or b.type == "port" or not b.fini or not est_visible(b):
+				if b.type in Simulation.PASSIFS or b.type in ["port", "plateforme"] or not b.fini or not est_visible(b):
 					continue
 				if b.type != "champ":
 					var g := 1 if b.taille > 1 else 0
@@ -414,6 +414,8 @@ func _creer_vue(e: Entite) -> Dictionary:
 		"poisson":
 			return v  # dessiné à fleur d'eau, voir _dessiner_dessous
 		"rocher", "minerai", "filon": nom = "%s_%d" % [e.type, (e.cx + e.cy) % 2]
+		"epave": nom = "epave_1" if e.espece in Simulation.AVIATION else "epave_0"
+		"coffre": nom = e.espece
 		"gibier": nom = "carcasse_" + e.espece if e.espece != "" else "gibier"
 	if e.genre == Entite.BATIMENT:
 		nom = ""
@@ -421,7 +423,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 		if e.type == "pont":
 			n.position.y += AVANT
 	else:
-		(_couche_air if e.type in Simulation.AVIATION else _couche).add_child(n)
+		(_couche_air if e.type in Simulation.AVIATION else (_couche_sol if e.type == "nappe" else _couche)).add_child(n)
 		if e.genre == Entite.GISEMENT or e.joueur < 0:
 			_habiller(v, nom, e.joueur)
 		if e.genre == Entite.GISEMENT:
@@ -432,6 +434,8 @@ func _creer_vue(e: Entite) -> Dictionary:
 				_maj_carcasse(e, v)
 			elif e.type == "gibier":  # partie commencée avant la 0.11
 				n.scale = Vector2.ONE * clampf(0.35 + e.pv_max / 1000000.0, 0.4, 1.0)  # une petite proie, un petit tas
+			if e.espece == "riche":
+				n.scale = Vector2.ONE * 1.5
 			if e.type in ["arbre", "baies"]:
 				n.scale = Vector2.ONE * (0.88 + ((e.cx * 11 + e.cy * 5) % 7) * 0.04)
 	if e.type == "villageois":
@@ -522,6 +526,11 @@ static func apparence(type: String, age: int, id := 0) -> String:
 	match type:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"fusee": return "fusee_9"
+		"mine": return "mine_%d" % [1, 1, 1, 3, 3, 5, 5, 5, 8, 8][age]
+		"derrick": return "derrick_%d" % (5 if age < 8 else 8)
+		"plateforme": return "plateforme_%d" % (6 if age < 8 else 8)
+		"fonderie", "charrette": return "%s_%d" % [type, 2 if age < 5 else (5 if age < 8 else 8)]
+		"marchand": return "marchand_%d" % (3 if age < 5 else (5 if age < 8 else 8))
 		"villageois": return "villageois_%s_%d" % ["h" if id % 2 == 0 else "f", [0, 1, 1, 1, 1, 2, 2, 2, 3, 4][age]]
 		"enclos": return "enclos_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"heros": return "heros_0"
@@ -744,6 +753,8 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 		_habiller(v, nom, e.joueur)
 	if not e.fini or v.has("chantier"):
 		_maj_chantier(e, v, part, age)
+	elif e.type in ["mine", "fonderie"]:
+		v["base"].modulate = Color(0.62, 0.62, 0.68) if e.arret else Color.WHITE
 	elif e.type == "enclos" and v["n"].visible:
 		_troupeau(v)
 
@@ -815,8 +826,8 @@ func _maj_chantier(e: Entite, v: Dictionary, part: float, age: int) -> void:
 	var d: Dictionary = v["chantier"]
 	var f: Array = fiches()[v["nom"]]
 	var acier := 1 if age >= 5 else 0
-	var haute: bool = not e.type in Simulation.PASSIFS and e.type != "champ"
-	var sol := "pilotis_3" if e.type == "port" else ("chantier_%d" % e.taille if part < SOL_CHANTIER else "fondations_%d" % e.taille)
+	var haute: bool = not e.type in Simulation.PASSIFS and not e.type in ["champ", "plateforme"]
+	var sol := "pilotis_3" if e.type == "port" else "nappe" if e.type == "plateforme" else ("chantier_%d" % e.taille if part < SOL_CHANTIER else "fondations_%d" % e.taille)
 	_piece(n, d, "sol", sol, 0)
 	d["sol"].visible = e.type != "champ" or part < 0.3
 	if haute:
@@ -928,6 +939,8 @@ func _animer(e: Entite, v: Dictionary) -> void:
 		n.position += hauteur(e) + Vector2(0, 4.0 * sin(temps * 1.6 + v["phase"]))
 	var col: int = fiches()[v["nom"]][4]
 	var cadre: int = (img if col == 7 else maxi(0, img - 5)) + v.get("ligne", 1) * col
+	if e.type == "charrette" and absi(dir.x) + absi(dir.y) > 60:
+		cadre = int(temps * 5.0 + v["phase"]) % 2 + v.get("ligne", 1) * col
 	if col == 6:
 		cadre = _pecher(e, v) + v.get("ligne", 1) * col
 	v["base"].frame = cadre
@@ -1028,9 +1041,35 @@ func evenement(ev: Dictionary) -> void:
 			retirer(ev["id"])
 		"enclos":
 			if ev["j"] == moi and vues.has(ev["id"]) and ecran.has_point(vers_ecran(ev["x"], ev["y"])):
-				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -40), "+%d" % ev["n"], temps])
+				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -40), "+%d" % ev["n"], temps, "i_nourriture"])
 				if randf() < 0.35:
 					Son.frapper("cri_mouton", -14.0, _cote(vers_ecran(ev["x"], ev["y"])), 9000)
+		"commerce":
+			if ev["j"] == moi and ecran.has_point(vers_ecran(ev["x"], ev["y"])):
+				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -60), "+%d" % ev["n"], temps, "i_or"])
+				Son.varier("piece", -12, 400)
+		"butin":
+			if ev["j"] == moi:
+				var k := 0
+				for i in ev["pris"]:
+					_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(-60 + 76 * k, -40), "+%d" % ev["pris"][i], temps, "i_" + Donnees.ressources["ordre"][i]])
+					k += 1
+				Son.varier("piece", -8, 300)
+		"tresor":
+			if ev["j"] == moi:
+				var p := vers_ecran(ev["x"], ev["y"])
+				_gains.append([p + Vector2(0, -40), "+%d" % ev["n"], temps, "i_" + Donnees.ressources["ordre"][ev["r"]]])
+				eclats(p + Vector2(0, -20), 18, Color("ffd24a"))
+		"prospection":
+			if ev["j"] == moi:
+				for c in ev["cases"]:
+					for x in range(-1, 2):
+						for y in range(-1, 2):
+							var q: Vector2i = c + Vector2i(x, y)
+							if sim.dedans(q) and explore[q.y * N + q.x] == 0:
+								explore[q.y * N + q.x] = 130
+				for c in ev["neufs"]:
+					marquer(vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500), Style.OCRE)
 		"mort":
 			if _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
 				eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -14), 8, Color("9c8a6c"))
@@ -1423,6 +1462,10 @@ func _dessiner_dessous() -> void:
 			_ellipse(_sous, c, 60.0 + 200.0 * t, Color(Style.OCRE, (1.0 - t) * 0.8), 5)
 	if not fantome.is_empty():
 		var ok: bool = fantome["ok"]
+		if Economie.EXPLOITATIONS.has(fantome["type"]):  # où l'on peut le poser
+			for g in sim.gisements:
+				if g.type in Economie.EXPLOITATIONS[fantome["type"]] and a_explore(Vector2i(g.cx, g.cy)) and ecran.has_point(vers_ecran(g.x, g.y)):
+					losange(_sous, g.cx, g.cy, 1, Color(Style.OCRE, 0.35 + 0.2 * sin(temps * 4.0)), true)
 		losange(_sous, fantome["x"], fantome["y"], fantome["taille"], Color(Style.VERT if ok else Style.ROUGE, 0.45), true)
 
 func _dessiner_cibles() -> void:
@@ -1543,7 +1586,7 @@ func _dessiner_dessus() -> void:
 		if t > 1.8:
 			_gains.erase(x)
 			continue
-		_sur.draw_texture_rect(Style.image("i_nourriture"), Rect2(x[0] + Vector2(-24, -16 - 26 * t), Vector2(20, 20)), false, Color(1, 1, 1, clampf(1.8 - t, 0, 1)))
+		_sur.draw_texture_rect(Style.image(x[3]), Rect2(x[0] + Vector2(-24, -16 - 26 * t), Vector2(20, 20)), false, Color(1, 1, 1, clampf(1.8 - t, 0, 1)))
 		_sur.draw_string(Style.texte, x[0] + Vector2(0, -26 * t), x[1], HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Style.CREME, clampf(1.8 - t, 0, 1)))
 	for u in sim.unites[moi]:
 		if _nb_abrites.has(u.id) and est_visible(u):
@@ -1553,7 +1596,7 @@ func _dessiner_dessus() -> void:
 			_parachute(pos(sim.ents[id]) + hauteur(sim.ents[id]), sim.ents[id])
 	for l in sim.batiments:
 		for b in l:
-			if b.joueur == moi and sim.carac(b).has("abri") and _nb_abrites.get(b.id, 0) > 0:
+			if b.joueur == moi and (sim.carac(b).has("abri") or b.type == "mine") and _nb_abrites.get(b.id, 0) > 0:
 				var p := vers_ecran(b.x, b.y) + Vector2(-14, -52 - b.taille * 26)
 				_passagers(p, _nb_abrites[b.id])
 			if est_visible(b) and (b.pv < b.pv_max or not b.fini):
@@ -1604,8 +1647,8 @@ func _dessiner_dessus() -> void:
 		if u and u.type == "villageois" and u.joueur == moi and u.charge > 0:
 			var q := pos(u) + Vector2(-22, -62)
 			_sur.draw_texture_rect(Style.image("i_" + Donnees.ressources["ordre"][u.charge_type]), Rect2(q + Vector2(0, -13), Vector2(17, 17)), false)
-			_sur.draw_string_outline(Style.texte, q + Vector2(19, 1), "%d/%d" % [u.charge / 1000, sim.carac(u)["charge"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Style.FOND)
-			_sur.draw_string(Style.texte, q + Vector2(19, 1), "%d/%d" % [u.charge / 1000, sim.carac(u)["charge"]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Style.CREME)
+			_sur.draw_string_outline(Style.texte, q + Vector2(19, 1), "%d/%d" % [u.charge / 1000, sim.carac(u)["charge"] + sim.stats[moi]["portage"][u.charge_type]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, 5, Style.FOND)
+			_sur.draw_string(Style.texte, q + Vector2(19, 1), "%d/%d" % [u.charge / 1000, sim.carac(u)["charge"] + sim.stats[moi]["portage"][u.charge_type]], HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Style.CREME)
 	for s in _soins:
 		var q: Vector2 = s["p"] + Vector2(0, -26 * s["t"])
 		var c := Color(0.55, 0.95, 0.5, 1.0 - s["t"])
@@ -1619,6 +1662,15 @@ func _dessiner_dessus() -> void:
 			for i in 5:
 				var h: float = temps * (2.1 + 0.5 * i) + m[2] + i * 1.7
 				_sur.draw_circle(m[0] + Vector2(cos(h) * 26 + sin(h * 2.7) * 9, sin(h * 1.6) * 10 - 20) * m[1], 1.5, Color(0.08, 0.07, 0.06, 0.85))
+	for g in sim.gisements:  # un éclat court sur les gisements riches et les trésors
+		if (g.espece == "riche" or g.type == "coffre") and g.quantite > 0 and vues.has(g.id) and vues[g.id]["n"].visible and ecran.has_point(vers_ecran(g.x, g.y)):
+			for i in 2:
+				var t := fposmod(temps * 0.55 + g.id * 0.31 + i * 0.5, 1.0)
+				var h := floorf(temps * 0.55 + g.id * 0.31 + i * 0.5) * 2.4 + i
+				var q := vers_ecran(g.x, g.y) + Vector2(cos(h) * 20, sin(h * 1.7) * 9 - 24)
+				var l := 9.0 * sin(t * PI)
+				_sur.draw_line(q - Vector2(l, 0), q + Vector2(l, 0), Color(1, 0.96, 0.75, 0.9), 1.8)
+				_sur.draw_line(q - Vector2(0, l), q + Vector2(0, l), Color(1, 0.96, 0.75, 0.9), 1.8)
 	for p in _particules:
 		_sur.draw_circle(p["p"], p["r"], Color(p["c"], minf(1, p["t"] * 3)))
 	if not fantome.is_empty():

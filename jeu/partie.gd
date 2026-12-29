@@ -279,6 +279,18 @@ func _evenements() -> void:
 					Son.jouer("fini", -3)
 					var d: Dictionary = Donnees.technologies[ev["tech"]]
 					hud.message("%s : %s" % [d["nom"], d["texte"]], Style.OCRE)
+			"tresor":
+				if ev["j"] == moi:
+					Son.jouer("tresor", -4)
+					hud.message("%s : +%d %s" % ["Ruines fouillées" if ev["ruines"] else "Trésor découvert", ev["n"], Donnees.ressources["noms"][ev["r"]].to_lower()], Style.OCRE)
+			"epuise":
+				if ev["j"] == moi:
+					hud.message({"mine": "Mine épuisée : les mineurs cherchent un autre gisement", "derrick": "Nappe épuisée : derrick démonté", "plateforme": "Nappe épuisée : plateforme démontée"}[ev["type"]], Style.OCRE)
+			"prospection":
+				if ev["j"] == moi and not ev["neufs"].is_empty():
+					hud.message("De nouveaux gisements découverts près de ton foyer !", Style.VERT)
+					hud.alerte = Vector2(ev["neufs"][0].x * 1000 + 500, ev["neufs"][0].y * 1000 + 500)
+					hud.alerte_t = 8.0
 			"converti":
 				if ev["j"] == moi:
 					hud.message("%s : il est des nôtres !" % sim.stats[moi][ev["type"]]["nom"], Style.VERT)
@@ -544,7 +556,10 @@ func _tap(p: Vector2) -> void:
 		elif e and e.type == "poisson" and miennes.any(func(i): return sim.ents[i].type == "peche"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
-		elif e and e.genre == Entite.GISEMENT and e.type != "poisson" and miennes.any(func(i): return sim.ents[i].type == "villageois"):
+		elif e and e.type == "coffre":
+			ordre({"t": "aller", "ids": miennes, "x": e.x, "y": e.y})
+			monde.marquer(monde.pos(e), Style.OCRE)
+		elif e and e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and miennes.any(func(i): return sim.ents[i].type == "villageois"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
 			var res: String = Donnees.ressources["gisements"][e.type]["donne"]
@@ -702,12 +717,19 @@ func _aider(ids: Array, b: Entite) -> bool:
 		hud.message("À l'abri !")
 		monde.marquer(monde.pos(b), Style.OCRE)
 		return true
+	elif b.type == "mine" and sim.ressource_ouverte(moi, Economie.metier(b)):
+		if b.arret:
+			ordre({"t": "arreter", "cible": b.id})
+		elif Economie.mineurs(sim, b) >= Economie.MINEURS:
+			hud.message("Cette mine a déjà ses %d mineurs" % Economie.MINEURS, Style.ROUGE)
+			return true
+		ordre({"t": "recolter", "ids": v, "cible": b.id})
 	elif b.type == "champ":
 		ordre({"t": "recolter", "ids": v, "cible": b.id})
 	else:
 		return false
 	monde.marquer(monde.pos(b), Style.OCRE)
-	Son.villageois(v[0], "batir" if b.type != "champ" else "nourriture")
+	Son.villageois(v[0], "nourriture" if b.type == "champ" else Donnees.ressources["ordre"][Economie.metier(b)] if b.type == "mine" and b.fini else "batir")
 	return true
 
 # ---------------------------------------------------------------- construction
@@ -749,7 +771,11 @@ func commencer_placement(type: String) -> void:
 		mieux = c
 		if type == "port":
 			hud.message("Explore jusqu'à une grande étendue d'eau pour y poser un port", Style.OCRE)
-	elif type == "port":
+		elif type == "plateforme" and sim.nombre(moi, "port", true) == 0:
+			hud.message("Il faut d'abord un port pour servir la plateforme", Style.OCRE)
+		elif Economie.EXPLOITATIONS.has(type):
+			hud.message({"mine": "Explore jusqu'à un gisement de pierre, de métal ou d'or", "derrick": "Explore jusqu'à une nappe de pétrole", "plateforme": "Explore la mer jusqu'à une nappe sous-marine"}[type], Style.OCRE)
+	elif type == "port" or Economie.EXPLOITATIONS.has(type):
 		centre = Monde.vers_ecran(mieux.x * 1000 + 1500, mieux.y * 1000 + 1500)
 	monde.fantome["x"] = mieux.x
 	monde.fantome["y"] = mieux.y
@@ -758,6 +784,18 @@ func commencer_placement(type: String) -> void:
 	hud.rafraichir()
 
 func _chercher_place(type: String, c: Vector2i, marge: int) -> Vector2i:
+	if Economie.EXPLOITATIONS.has(type):
+		# On part des gisements connus : le plus proche du centre de l'écran
+		var mieux := Vector2i(-1, -1)
+		var md := 1 << 40
+		for g in sim.gisements:
+			if g.type in Economie.EXPLOITATIONS[type]:
+				for d in [Vector2i(0, 0), Vector2i(1, 0), Vector2i(0, 1), Vector2i(1, 1)]:
+					var p: Vector2i = Vector2i(g.cx, g.cy) - d
+					if (p - c).length_squared() < md and sim.ressource_ouverte(moi, Simulation._metier_de(g)) and _libre(type, p.x, p.y):
+						md = (p - c).length_squared()
+						mieux = p
+		return mieux
 	for r in range(0, 18 if type != "port" else sim.n):
 		for x in range(-r, r + 1):
 			for y in ([-r, r] if absi(x) != r else range(-r, r + 1)):
@@ -882,6 +920,13 @@ func _placer_fantome(m: Vector2) -> void:
 		f["x"] = c.x
 		f["y"] = c.y
 		f["ok"] = _libre(f["type"], c.x, c.y)
+		if not f["ok"] and Economie.EXPLOITATIONS.has(f["type"]):
+			for d in [Vector2i(-1, 0), Vector2i(0, -1), Vector2i(1, 0), Vector2i(0, 1), Vector2i(-1, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1)]:
+				if _libre(f["type"], c.x + d.x, c.y + d.y):  # le doigt n'a pas à être précis
+					f["x"] = c.x + d.x
+					f["y"] = c.y + d.y
+					f["ok"] = true
+					break
 		_orienter_porte()
 		hud.rafraichir()
 

@@ -50,7 +50,7 @@
    "quantite": 700
   },
   "filon": {
-   "nom": "Mine d'or",
+   "nom": "Filon d'or",
    "donne": "or",
    "quantite": 750
   },
@@ -63,6 +63,21 @@
    "nom": "Banc de poissons",
    "donne": "nourriture",
    "quantite": 650
+  },
+  "nappe": {
+   "nom": "Nappe sous-marine",
+   "donne": "energie",
+   "quantite": 2500
+  },
+  "epave": {
+   "nom": "Épave",
+   "donne": "metal",
+   "quantite": 60
+  },
+  "coffre": {
+   "nom": "Trésor",
+   "donne": "or",
+   "quantite": 150
   }
  },
  "vitesse": {
@@ -74,7 +89,8 @@
   "filon": 92,
   "petrole": 96,
   "champ": 60,
-  "poisson": 105
+  "poisson": 105,
+  "epave": 110
  },
  "vedette": [
   0,

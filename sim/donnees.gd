@@ -12,7 +12,7 @@ static var campagne: Dictionary = _lire("campagne")
 static var technologies: Dictionary = _lire("technologies")
 static var planetes: Array = _lire("planetes")["planetes"]
 
-const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu"]
+const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu", "butin", "mine"]
 
 static func _lire(nom: String) -> Dictionary:
 	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)
@@ -52,6 +52,9 @@ static func calculer(civ: String, voies: Array, age: int, techs := [], extra := 
 		res["special"][x] = effets.get(x, 0)
 	for r in ressources["ordre"]:
 		res["recolte"].append(100 + effets.get("recolte", 0) + effets.get("recolte." + r, 0) + age * 5)
+	res["portage"] = []  # ce que brouettes et wagonnets ajoutent à la charge
+	for r in ressources["ordre"]:
+		res["portage"].append(effets.get("charge." + r, 0))
 	# Un bonus propre à la baie ou à la viande, en plus de celui de la nourriture
 	res["cueillette"] = {}
 	for g in ressources["vitesse"]:

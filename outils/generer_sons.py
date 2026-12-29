@@ -91,3 +91,8 @@ if __name__ == "__main__":
     ecrire("pont_baisse", salle(suite(*[(i * .08, cran(rng.uniform(420, 560))) for i in range(11)], (0, grince(.9)), (.95, tambour(62, .7, 7) * 2.2), (.95, filtre(bruit(.3), haut=900) * env(t(.3), .002, 16) * 1.6)), 1.0, .3), .7)
     # mine : claquement sec, puis la terre qui retombe
     ecrire("mine", salle(suite((0, bruit(.05) * env(t(.05), .001, 60) * 2), (0, tambour(48, 1.0, 5) * 2.4), (.01, filtre(bruit(.8), haut=1200) * env(t(.8), .002, 6) * 1.6), (.25, filtre(bruit(.9), 900, 5000) * env(t(.9), .1, 5) * .35)), 1.2, .3), .8)
+    # commerce : quelques pièces ; trésor : une poignée d'or qui ruisselle et un tintement clair
+    ecrire("piece_0", suite((0, metal(3100, .22, 22) * .6), (.07, metal(3700, .25, 20) * .5)), .22)
+    ecrire("piece_1", suite((0, metal(2800, .22, 22) * .6), (.09, metal(3400, .25, 20) * .5)), .22)
+    ecrire("piece_2", suite((0, metal(3300, .2, 24) * .5), (.06, metal(2900, .22, 22) * .5), (.13, metal(3900, .25, 20) * .4)), .22)
+    ecrire("tresor", salle(suite(*[(i * .045 + rng.uniform(0, .03), metal(rng.uniform(2500, 4200), .25, 20) * rng.uniform(.3, .6)) for i in range(16)], *[(.35 + i * .11, np.sin(2 * np.pi * f * t(.7)) * env(t(.7), .004, 6) * .5) for i, f in enumerate((784, 988, 1175, 1568))]), 1.2, .3), .5)

@@ -57,8 +57,8 @@ const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant",
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee"]]]
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Siège et soins", ["siege", "belier", "soin", "pretre", "robot"]], ["En mer", ["peche", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Ressources", ["mine", "fonderie", "derrick", "plateforme"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -555,7 +555,7 @@ func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
 	var j := partie.moi
-	var r := [tir, _etat_tir(), visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement]
+	var r := [tir, _etat_tir(), visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement, partie.monde.selection.map(func(i): return s.ents[i].arret if s.ents.has(i) else false)]
 	var types := {}
 	for i in partie.monde.selection:
 		var e: Entite = s.ents[i]
@@ -563,7 +563,7 @@ func _signer() -> String:
 		if e.genre != Entite.UNITE:
 			if e.genre == Entite.BATIMENT and e.joueur == j:
 				r.append(s.abrites(e))
-			r.append([e.file.duplicate(), e.fini, s.techs_de(j, e.type) if e.joueur == j else [], s.batiments[j].filter(func(b): return b.type == e.type).map(func(b): return b.etudes.duplicate()) if e.joueur == j else [], e.file_t / 5, e.pv < e.pv_max, e.quantite / 1000])
+			r.append([e.file.duplicate(), e.fini, s.techs_de(j, e.type) if e.joueur == j else [], s.batiments[j].filter(func(b): return b.type == e.type).map(func(b): return b.etudes.duplicate()) if e.joueur == j else [], e.file_t / 5, e.pv < e.pv_max, e.quantite / (1000 if e.genre == Entite.GISEMENT else 25000)])
 		elif partie.monde.selection.size() == 1:
 			r.append([e.pv / 100, e.charge / 1000])
 	r.append(types)
@@ -851,7 +851,7 @@ func _suivre_etudes() -> void:
 func _panneau_batir() -> void:
 	_retour()
 	# Tout sur une ligne aux premiers âges, puis par catégories quand la liste s'allonge
-	var groupes := A_BATIR.map(func(x): return x[1].filter(func(t): return partie.sim.debloque(partie.moi, t) and (t != "pont" or partie.sim.port_possible())))
+	var groupes := A_BATIR.map(func(x): return x[1].filter(func(t): return partie.sim.debloque(partie.moi, t) and (not t in ["pont", "plateforme"] or partie.sim.port_possible())))
 	var tout := []
 	for g in groupes:
 		tout.append_array(g)
@@ -874,6 +874,10 @@ func _panneau_batir() -> void:
 				partie.ordre({"t": "tout_reparer"})
 				Son.villageois(randi(), "batir"), 116)
 
+func _reste_a_former(t: String) -> bool:
+	var s := partie.sim
+	return not t in Economie.RELAIS or s.nombre(partie.moi, t) + s.commandes_de(partie.moi, t) < s.limite(partie.moi, t)
+
 func _panneau_former() -> void:
 	_retour()
 	var s := partie.sim
@@ -894,7 +898,7 @@ func _panneau_former() -> void:
 		_categories(A_FORMER.map(func(x): return x[0]), cat_former, func(i): cat_former = i, groupes.map(func(g): return not g.is_empty()))
 		tout = groupes[cat_former]
 	for t in tout:
-		_tuile_payante(t, func(): _commander(t), func(): return forme.call(t) and not s.champion_pris(partie.moi, t), true)
+		_tuile_payante(t, func(): _commander(t), func(): return forme.call(t) and not s.champion_pris(partie.moi, t) and _reste_a_former(t), true)
 	var v := VBoxContainer.new()
 	v.alignment = BoxContainer.ALIGNMENT_CENTER
 	v.custom_minimum_size.x = 190
@@ -1282,11 +1286,17 @@ func _panneau_selection(sel: Array) -> void:
 			_contenu.add_child(h)
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
-		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), (s.joueurs[e.joueur]["age"] if e.type != "pont" else int(Ponts.paliers()[e.palier]["age"])) if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + fiche["donne"], 80))
-		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else ("%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.genre == Entite.GISEMENT and e.espece != "" else ("Mammouth cloné" if e.type == "mammouth" and s.joueurs.any(func(x): return x["age"] == 9) else (fiche["nom"] if e.type != "pont" else ("Pont-levis" if Ponts.mobile(s, e) else Ponts.paliers()[e.palier]["nom"])))), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
+		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), (s.joueurs[e.joueur]["age"] if e.type != "pont" else int(Ponts.paliers()[e.palier]["age"])) if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + ("pierre" if e.espece == "ruines" else fiche["donne"]), 80))
+		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else (_nom_gisement(e) if e.genre == Entite.GISEMENT else ("Mammouth cloné" if e.type == "mammouth" and s.joueurs.any(func(x): return x["age"] == 9) else (fiche["nom"] if e.type != "pont" else ("Pont-levis" if Ponts.mobile(s, e) else Ponts.paliers()[e.palier]["nom"])))), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
-			if e.espece != "":
+			if e.type == "nappe":
+				v.add_child(Style.etiquette("Demande une plateforme en mer", 16, Style.GRIS))
+			elif e.type == "coffre":
+				v.add_child(Style.etiquette("Envoie quelqu'un le ramasser", 16, Style.GRIS))
+			elif e.type == "epave":
+				v.add_child(Style.etiquette("La rouille la gagne !" if s.tour - e.avance > Simulation.FRAICHEUR else "À démonter par tes villageois", 16, Style.GRIS))
+			elif e.type == "gibier" and e.espece != "":
 				var gatee: bool = s.tour - e.avance > Simulation.FRAICHEUR
 				v.add_child(Style.etiquette("La viande se gâte !" if gatee else "Viande fraîche", 16, Style.ROUGE if gatee else Style.VERT))
 		else:
@@ -1300,7 +1310,7 @@ func _panneau_selection(sel: Array) -> void:
 				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				v.add_child(r)
 		_contenu.add_child(v)
-	if (e.genre == Entite.GISEMENT and e.type != "poisson" and s.ressource_ouverte(partie.moi, Simulation._metier_de(e))) or (e.type == "champ" and e.joueur == partie.moi and e.fini):
+	if (e.type == "mine" and Economie.accueille(s, partie.moi, e) and Economie.mineurs(s, e) < Economie.MINEURS) or (e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and s.ressource_ouverte(partie.moi, Simulation._metier_de(e))) or (e.type == "champ" and e.joueur == partie.moi and e.fini):
 		_tuile("+1 villageois", Style.icone("i_ouvrier", 56), func(): partie.renforcer(e))
 	if e.joueur != partie.moi:
 		return
@@ -1326,7 +1336,7 @@ func _panneau_selection(sel: Array) -> void:
 				rafraichir(), 104)
 		for t in s.stats[partie.moi][e.type].get("forme", []):
 			if s.debloque(partie.moi, t):
-				_tuile_payante(t, func(): _commander(t, bats, par), func(): return not s.champion_pris(partie.moi, t), true)
+				_tuile_payante(t, func(): _commander(t, bats, par), func(): return not s.champion_pris(partie.moi, t) and _reste_a_former(t), true)
 		if bats.size() > 1:
 			var total := 0
 			var pleine: Entite = e
@@ -1354,6 +1364,8 @@ func _panneau_selection(sel: Array) -> void:
 				tp.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
 		if e.type == "pont":
 			_actions_pont(e)
+		if e.type in ["mine", "fonderie"]:
+			_tuile(("Rouvrir" if e.arret else "Fermer") if e.type == "mine" else ("Allumer" if e.arret else "Éteindre"), Style.icone("i_ouvrier" if e.type == "mine" else "i_metal", 52), func(): partie.ordre({"t": "arreter", "cible": e.id}), 116)
 		if e.type == "marche":
 			_tuile("Échanger", Style.icone("i_echange", 52), func(): _basculer("echange"))
 		if e.type in ["camp", "atelier", "chateau", "port", "eglise", "aerodrome", "serveur"]:
@@ -1388,6 +1400,15 @@ func _actions_pont(e: Entite) -> void:
 	if abimee and s.peut_reparer(partie.moi):
 		_tuile("Réparer", Style.icone("i_batir", 52), func(): partie.ordre({"t": "batir", "cible": abimee.id}))
 
+func _nom_gisement(e: Entite) -> String:
+	var s := partie.sim
+	var nom: String = Donnees.ressources["gisements"][e.type]["nom"]
+	match e.type:
+		"gibier": return "%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.espece != "" else nom
+		"epave": return "Épave (%s)" % s.stats[partie.moi][e.espece]["nom"].to_lower()
+		"coffre": return "Ruines anciennes" if e.espece == "ruines" else nom
+	return nom + (" (gisement riche)" if e.espece == "riche" else "")
+
 func _fiche(e: Entite) -> Control:
 	## Toutes les caractéristiques, bonus d'âge et de civilisation compris.
 	var s := partie.sim
@@ -1410,6 +1431,28 @@ func _fiche(e: Entite) -> Control:
 	l.append(["Vision", "%d cases" % s.vision(e)])
 	if e.type == "enclos":
 		l.append(["Viande", "%d toutes les 20 s" % s.viande_enclos(e.joueur)])
+	if Economie.EXPLOITATIONS.has(e.type) and e.espece != "":
+		l.append([Donnees.ressources["noms"][Economie.metier(e)], "reste %d" % (e.quantite / 1000)])
+		if e.type == "mine":
+			var nm := s.abrites(e)
+			l.append(["Mineurs", "%d / %d%s" % [nm, Economie.MINEURS, ", fermée" if e.arret else ""]])
+			l.append(["Produit", "%.1f/s" % (Economie.debit(s, e) * nm / 100.0)])
+		else:
+			l.append(["Produit", "%.1f/s" % (c["debit"] * s.stats[e.joueur]["recolte"][5] / 10000.0)])
+	if e.type == "fonderie":
+		var sec: float = c["cycle"] / 10.0
+		l.append(["Produit", "%.1f métal/s" % (c["metal"] / sec)])
+		l.append(["Consomme", "%.1f bois et %.1f pierre/s" % [c["bois"] / sec, c["pierre"] / sec]])
+		var manque: bool = s.joueurs[e.joueur]["stock"][1] < Economie.RESERVE + c["bois"] or s.joueurs[e.joueur]["stock"][2] < Economie.RESERVE + c["pierre"]
+		l.append(["Four", "éteint" if e.arret else ("attend du bois ou de la pierre" if manque else "allumé")])
+	if Economie.RELAIS.has(e.type) and e.joueur == partie.moi:
+		var route := Economie.route(s, e)
+		if route.is_empty():
+			l.append(["Route", "il faut deux %s à 8 cases" % ("marchés" if e.type == "charrette" else "ports")])
+		else:
+			var d := Economie.trajet(s, route[0], route[1])
+			l.append(["Route", "%d cases" % (d / 1000)])
+			l.append(["Rapporte", "%d or par trajet" % Economie.rapport(d)])
 	if c.has("munitions"):
 		l.append(["Munitions", "se réarme" if e.tirs >= c["munitions"] else "%d / %d" % [c["munitions"] - e.tirs, c["munitions"]]])
 	if c.has("produit"):
@@ -1421,7 +1464,7 @@ func _fiche(e: Entite) -> Control:
 	if s.soute(e) > 0 and e.genre == Entite.UNITE:
 		l.append(["À bord", "%d / %d" % [s.abrites(e), s.soute(e)]])
 	if e.type in ["villageois", "peche"]:
-		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"], "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
+		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"] + (s.stats[e.joueur]["portage"][e.charge_type] if e.type == "villageois" and e.charge_type >= 0 else 0), "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
 	for x in l:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 6)
@@ -1431,7 +1474,7 @@ func _fiche(e: Entite) -> Control:
 	return g
 
 static func bonus(c: Dictionary) -> String:
-	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "cargo": "avions de transport", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois"}
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "cargo": "avions de transport", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois", "charrette": "charrettes", "marchand": "navires marchands"}
 	var r := []
 	for k in c.get("bonus", {}):
 		if c["bonus"][k] > 100:

@@ -42,6 +42,8 @@ func _init() -> void:
 		ok = _ponts()
 	elif a[0] == "pieges":
 		ok = _pieges()
+	elif a[0] == "recoltes":
+		ok = _recoltes()
 	elif a[0] == "ciel":
 		ok = _ciel()
 	elif a[0] == "champions":
@@ -81,6 +83,7 @@ func _verifier() -> bool:
 	ok = _ponts() and ok
 	ok = _ciel() and ok
 	ok = _pieges() and ok
+	ok = _recoltes() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
 	ok = _epoques() and ok
@@ -908,7 +911,7 @@ func _paliers() -> bool:
 		var st := Donnees.calculer("inde", [], age)
 		var n := 0
 		for x in Donnees.batiments.keys() + Donnees.unites.keys():
-			if x in ["heros", "pont"] or Simulation.est_animal(x) or st[x].get("age", 0) > age:
+			if x in ["heros", "pont", "porte"] or Simulation.est_animal(x) or st[x].get("age", 0) > age:
 				continue
 			n += 1
 			for k in st[x]["cout"]:
@@ -1587,4 +1590,192 @@ func _pieges() -> bool:
 	s.commander({"t": "pieger", "j": 0, "type": "piege", "cases": [Vector2i(13, 26), Vector2i(13, 27), Vector2i(13, 28)]})
 	_tourner(s, 700)
 	ok = _dire("les villageois creusent toute la ligne", s.nombre(0, "piege", true) == 3) and ok
+	return ok
+
+func _recoltes() -> bool:
+	## Mines, derricks, plateformes, fonderies, commerce, butin, épaves, trésors, prospection : règles et rendements.
+	var ok := true
+	var partie := func(age: int, relief := "terres", mission := false) -> Simulation:
+		var s := Simulation.nouvelle(44, camps(["europe", "russie"], [0, 0]), {"taille": 64, "age": age, "relief": relief, "tresors": not mission})
+		for u in s.unites[-1] + s.unites[0]:
+			u.pv = 0
+		s._morts = true
+		for i in 5:
+			s._creer_unite("villageois", 0, s.case_libre_autour(s.batiments[0][0], Vector2i(32, 32)))
+		s.avancer()
+		return s
+	var tours := func(s: Simulation, k: int) -> void:
+		for i in k:
+			s.avancer()
+	var place := func(s: Simulation, type: String, c: Vector2i) -> Vector2i:
+		for d in s.n:
+			for x in range(-d, d + 1):
+				for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+					if s.peut_placer(type, c.x + x, c.y + y, 0, 0):
+						return c + Vector2i(x, y)
+		return Vector2i(-1, -1)
+	var batir := func(s: Simulation, type: String) -> Entite:
+		s.joueurs[0]["stock"] = [5000, 5000, 5000, 5000, 5000, 5000]
+		var p: Vector2i = place.call(s, type, s.departs[0])
+		s.commander({"t": "construire", "j": 0, "type": type, "x": p.x, "y": p.y})
+		s.avancer()
+		for b in s.batiments[0]:
+			if b.type == type:
+				return b
+		return null
+	# Mine
+	var s: Simulation = partie.call(1)
+	ok = _dire("pas de mine en plein champ", not s.peut_placer("mine", s.departs[0].x + 4, s.departs[0].y - 4, 0, 0) or Economie.couverts(s, "mine", s.departs[0].x + 4, s.departs[0].y - 4).size() > 0) and ok
+	var total := func() -> int:
+		var t := 0
+		for g in s.gisements:
+			t += g.quantite if g.type == "rocher" else 0
+		return t
+	var avant: int = total.call()
+	var mine: Entite = batir.call(s, "mine")
+	ok = _dire("la mine avale le gisement sans rien perdre (%s)" % mine.espece, avant == total.call() + mine.quantite and mine.quantite > 0) and ok
+	s.joueurs[0]["poids"] = [0, 0, 1, 0, 0, 0]
+	tours.call(s, 600)
+	ok = _dire("cinq mineurs au fond", mine.fini and s.abrites(mine) == 5 and Economie.mineurs(s, mine) == 5) and ok
+	var a: int = s.joueurs[0]["stock"][2]
+	tours.call(s, 300)
+	var gain: int = (s.joueurs[0]["stock"][2] - a) * 2
+	ok = _dire("la mine rend %d pierres par minute à cinq" % gain, gain > 200 and gain < 300) and ok
+	var e := s.empreinte()
+	var s2 := Simulation.charger(str_to_var(var_to_str(s.sauver())))
+	tours.call(s, 50)
+	tours.call(s2, 50)
+	ok = _dire("une partie rechargée continue à l'identique", e != s.empreinte() and s.empreinte() == s2.empreinte()) and ok
+	s.commander({"t": "arreter", "j": 0, "cible": mine.id})
+	tours.call(s, 3)
+	ok = _dire("mine fermée, mineurs dehors", s.abrites(mine) == 0 and s.unites[0].all(func(u): return u.abri == 0 and not s.grille.is_point_solid(s.case_de(u)))) and ok
+	s.commander({"t": "arreter", "j": 0, "cible": mine.id})
+	tours.call(s, 3)
+	s.commander({"t": "recolter", "j": 0, "ids": s.unites[0].map(func(u): return u.id), "cible": mine.id})
+	tours.call(s, 200)
+	ok = _dire("ils redescendent sur ordre (%d)" % s.abrites(mine), s.abrites(mine) >= 4) and ok
+	var ids: Array = s.unites[0].map(func(u): return u.id)
+	s.commander({"t": "aller", "j": 0, "ids": ids.slice(0, 1), "x": s.departs[0].x * 1000 + 6500, "y": s.departs[0].y * 1000 + 6500})
+	s.avancer()
+	ok = _dire("un ordre fait remonter le mineur", s.ents[ids[0]].abri == 0) and ok
+	var reste: int = mine.quantite
+	mine.pv = 0
+	s._morts = true
+	s.avancer()
+	var g := Economie.gisement_en(s, Vector2i(mine.cx, mine.cy))
+	ok = _dire("mine détruite : le gisement reste, les mineurs aussi", g != null and absi(g.quantite - reste) < 2000 and s.unites[0].size() == 5 and s.unites[0].all(func(u): return u.abri == 0)) and ok
+	# Épuisement
+	s = partie.call(1)
+	s.joueurs[0]["poids"] = [0, 0, 1, 0, 0, 0]
+	mine = batir.call(s, "mine")
+	tours.call(s, 400)
+	for x in s.gisements:
+		if x.type == mine.espece and s.distance(x, mine) <= Economie.GALERIE:
+			x.quantite = 1000
+	mine.quantite = 1000
+	tours.call(s, 60)
+	ok = _dire("mine épuisée : démontée, plus personne dedans", not s.ents.has(mine.id) and s.unites[0].all(func(u): return u.abri == 0)) and ok
+	# Pétrole et métal sans bras
+	s = partie.call(6, "lac")
+	ok = _dire("pas de plateforme sans port", (place.call(s, "plateforme", s.departs[0]) as Vector2i).x < 0) and ok
+	var pp: Vector2i = place.call(s, "port", s.departs[0])
+	s._creer_batiment("port", 0, pp.x, pp.y, true)
+	s.joueurs[0]["poids"] = [0, 1, 0, 0, 0, 0]
+	for x in [["derrick", 5, 35, 60], ["plateforme", 5, 80, 125], ["fonderie", 3, 65, 85]]:
+		var b: Entite = batir.call(s, x[0])
+		tours.call(s, 900)
+		var stock: Array = s.joueurs[0]["stock"].duplicate()
+		for autre in s.batiments[0]:
+			if autre != b and autre.type in ["derrick", "plateforme"]:
+				autre.pv = 0
+				s._morts = true
+		s.avancer()
+		stock = s.joueurs[0]["stock"].duplicate()
+		tours.call(s, 600)
+		var r: int = s.joueurs[0]["stock"][x[1]] - stock[x[1]]
+		ok = _dire("%s : %d par minute" % [x[0], r], b.fini and r >= x[2] and r <= x[3]) and ok
+	var four: Entite = s.batiments[0].filter(func(b): return b.type == "fonderie")[0]
+	s.joueurs[0]["poids"] = [1, 0, 0, 0, 0, 0]
+	for u in s.unites[0]:
+		u.pv = 0
+	s._morts = true
+	s.joueurs[0]["stock"] = [0, 130, 130, 0, 0, 0]
+	tours.call(s, 600)
+	ok = _dire("la fonderie garde sa réserve", four.fini and s.joueurs[0]["stock"][1] >= Economie.RESERVE and s.joueurs[0]["stock"][3] > 0) and ok
+	# Commerce
+	var or_ := []
+	for d in [5, 14, 30]:
+		s = partie.call(2)
+		var m1: Vector2i = place.call(s, "marche", s.departs[0] + Vector2i(4, 4))
+		s._creer_batiment("marche", 0, m1.x, m1.y, true)
+		var m2: Vector2i = place.call(s, "marche", m1 + (Vector2i(40, -10) if m1.x < 32 else Vector2i(-40, -10)) * d / 40)
+		s._creer_batiment("marche", 0, m2.x, m2.y, true)
+		var u := s._creer_unite("charrette", 0, s.case_libre_autour(s.batiments[0][-1], m1))
+		tours.call(s, 300)
+		s.evenements.clear()
+		tours.call(s, 1800)
+		var n := 0
+		for ev in s.evenements:
+			if ev["t"] == "commerce":
+				n += ev["n"]
+		or_.append(n / 3)
+		if d == 30:
+			s._recalculer(0)
+	ok = _dire("charrette : %d, %d puis %d or par minute selon la distance" % or_, or_[0] == 0 and or_[1] > 20 and or_[2] > or_[1] and or_[2] < 95) and ok
+	s = partie.call(4)
+	s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+	var mm: Vector2i = place.call(s, "marche", s.departs[0] + Vector2i(4, 4))
+	s._creer_batiment("marche", 0, mm.x, mm.y, true)
+	for i in 12:
+		s.commander({"t": "former", "j": 0, "type": "charrette"})
+	s.avancer()
+	ok = _dire("pas plus de six charrettes", s.commandes_de(0, "charrette") == s.limite(0, "charrette")) and ok
+	# Butin
+	for tech in [[], ["butin"]]:
+		s = partie.call(3)
+		s.joueurs[0]["techs"] = tech
+		s._recalculer(0)
+		var h: Vector2i = place.call(s, "camp", s.departs[1] + Vector2i(5, 5))
+		var b := s._creer_batiment("camp", 1, h.x, h.y, true)
+		var soldat := s._creer_unite("melee", 0, s.case_libre_autour(b, h))
+		b.pv = 1
+		var bois: int = s.joueurs[0]["stock"][1]
+		s._frapper(soldat, b, s.carac(soldat))
+		ok = _dire("butin %s : +%d bois" % ["avec l'amélioration" if tech else "sans amélioration", s.joueurs[0]["stock"][1] - bois], s.joueurs[0]["stock"][1] - bois == (s.cout(1, "camp")["bois"] * 30 / 100 if tech else 0)) and ok
+	# Épaves
+	s = partie.call(6)
+	var lieu: Vector2i = place.call(s, "camp", Vector2i(32, 32))
+	var char_ := s._creer_unite("monte", 1, lieu)
+	var fantassin := s._creer_unite("melee", 1, lieu + Vector2i(2, 2))
+	char_.pv = 0
+	fantassin.pv = 0
+	s._morts = true
+	s.avancer()
+	var ep: Array = s.gisements.filter(func(x): return x.type == "epave")
+	ok = _dire("un char laisse une épave, pas un fantassin", ep.size() == 1 and ep[0].quantite >= 10000) and ok
+	if ep.size() == 1:
+		tours.call(s, Simulation.FRAICHEUR + Simulation.POURRITURE + 100)
+		ok = _dire("l'épave rouille et disparaît", not s.ents.has(ep[0].id) and not s.grille.is_point_solid(Vector2i(ep[0].cx, ep[0].cy))) and ok
+	# Carte : trésors, gisements riches, nappes
+	for relief in ["terres", "lac", "iles"]:
+		s = Simulation.nouvelle(7, camps(["europe", "russie"], [0, 0]), {"taille": 64, "relief": relief, "age": 3})
+		var nb := {}
+		for x in s.gisements:
+			for k in [x.type, x.espece]:
+				nb[k] = nb.get(k, 0) + 1
+		ok = _dire("%s : %d gisements riches, %d trésors, %d nappes au large" % [relief, nb.get("riche", 0), nb.get("coffre", 0), nb.get("nappe", 0)], nb.get("riche", 0) == 4 and nb.get("coffre", 0) >= 3 and (nb.get("nappe", 0) > 0) == s.port_possible()) and ok
+	var tr: Entite = s.gisements.filter(func(x): return x.type == "coffre")[0]
+	var stock_: Array = s.joueurs[0]["stock"].duplicate()
+	s._creer_unite("melee", 0, Vector2i(tr.cx + 1, tr.cy))
+	tours.call(s, 11)
+	var res := 2 if tr.espece == "ruines" else 4
+	ok = _dire("un guerrier ramasse le trésor", not s.ents.has(tr.id) and s.joueurs[0]["stock"][res] - stock_[res] >= Economie.TRESOR) and ok
+	# Portage et prospection
+	s = partie.call(5)
+	s.joueurs[0]["techs"] = ["brouettes", "wagonnets"]
+	s._recalculer(0)
+	ok = _dire("brouettes et wagonnets : +16 de pierre, rien de plus en bois", s.stats[0]["portage"][2] == 16 and s.stats[0]["portage"][1] == 0) and ok
+	avant = s.gisements.size()
+	Economie.prospecter(s, 0)
+	ok = _dire("la prospection découvre %d gisements" % (s.gisements.size() - avant), s.gisements.size() - avant >= 5) and ok
 	return ok

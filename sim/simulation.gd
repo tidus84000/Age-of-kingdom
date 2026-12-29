@@ -20,7 +20,8 @@ const MURS := ["mur", "porte"]
 const PASSIFS := ["mur", "porte", "pont", "piege", "obstacle"]  # on ne les attaque que sur ordre
 const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
-const MARINE := ["peche", "navire", "bombarde", "transport"]
+const MARINE := ["peche", "navire", "bombarde", "transport", "marchand"]
+const CIVILS := ["villageois", "peche", "charrette", "marchand"]
 const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo"]
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
 const PAISIBLES := ["transport", "ballon", "cargo"]  # n'attaquent jamais
@@ -136,6 +137,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	s._apres_joueurs()
 	if options.has("mission"):
 		Mission.preparer(s, options["mission"], options.get("difficulte", 1))
+	elif options.get("tresors", true):
+		Economie.enrichir(s)
 	return s
 
 func _maj_climat() -> void:
@@ -374,7 +377,7 @@ func case_de(e: Entite) -> Vector2i:
 	return Vector2i(e.x / CASE, e.y / CASE)
 
 func est_militaire(u: Entite) -> bool:
-	return not u.type in ["villageois", "peche"] and not est_animal(u.type)
+	return not u.type in CIVILS and not est_animal(u.type)
 
 static func est_animal(type: String) -> bool:
 	return Donnees.unites.get(type, {}).get("animal", false)
@@ -406,6 +409,12 @@ func en_file(j: int) -> int:
 	for b in batiments[j]:
 		for x in b.file:
 			n += 0 if x.begins_with("@") else 1
+	return n
+
+func commandes_de(j: int, type: String) -> int:
+	var n := 0
+	for b in batiments[j]:
+		n += b.file.count(type)
 	return n
 
 func nombre(j: int, type: String, finis_seulement := false) -> int:
@@ -484,7 +493,7 @@ func duree(j: int, x: String) -> int:
 	if x.begins_with("@"):
 		return Donnees.technologies[x.substr(1)]["temps"]
 	# Un guerrier se forme lentement : une armée se prépare, elle ne surgit pas
-	var civil: bool = x in ["villageois", "peche", "transport", "cargo"] or Donnees.unites[x].get("champion", false) or mission.get("id", 0) < 0  # et pas d'attente dans le didacticiel
+	var civil: bool = x in CIVILS or x in ["transport", "cargo"] or Donnees.unites[x].get("champion", false) or mission.get("id", 0) < 0  # et pas d'attente dans le didacticiel
 	return stats[j][x]["temps"] * (100 if civil else (INSTRUCTION if mission.is_empty() else INSTRUCTION_MISSION)) / 100
 
 func en_recherche(j: int, tech: String) -> bool:
@@ -548,9 +557,24 @@ func peut_placer(type: String, cx: int, cy: int, marge := 0, j := -1) -> bool:
 					terre += 0 if grille.is_point_solid(p) or ponts.has(p) else 1
 					large += 0 if _mer.is_point_solid(p) else 1
 		return terre >= 2 and large >= 3 and _rive_ouverte(cx, cy, t)
+	if Economie.EXPLOITATIONS.has(type):
+		if Economie.couverts(self, type, cx, cy).is_empty() or (type == "plateforme" and j >= 0 and nombre(j, "port", true) == 0):
+			return false
+		if type == "plateforme":
+			return true
+		var acces := 0  # il faut pouvoir y venir à pied
+		for i in range(-1, t + 1):
+			for p in [Vector2i(cx + i, cy - 1), Vector2i(cx + i, cy + t), Vector2i(cx - 1, cy + i), Vector2i(cx + t, cy + i)]:
+				acces += 1 if dedans(p) and not grille.is_point_solid(p) else 0
+		if acces < 2:
+			return false
 	for x in range(cx - marge, cx + t + marge):
 		for y in range(cy - marge, cy + t + marge):
 			var p := Vector2i(x, y)
+			if Economie.EXPLOITATIONS.has(type):
+				if ponts.has(p) or pieges.has(p):
+					return false
+				continue
 			if not dedans(p) or grille.is_point_solid(p) or ponts.has(p) or pieges.has(p):
 				return false
 	# Les champs ne bloquent pas le passage : on les vérifie à part
@@ -630,8 +654,9 @@ func _executer(c: Dictionary) -> void:
 			if v == null or not ennemis(j, v.joueur) or v.genre == Entite.GISEMENT:
 				return
 			for u in _mes_unites(j, c["ids"]):
-				if a_bord(u) or u.type in PAISIBLES or not (_peut_viser(u, v) or u.type in ["soin", "robot", "pretre"]):
+				if a_bord(u) or u.type in PAISIBLES or u.type in Economie.RELAIS or not (_peut_viser(u, v) or u.type in ["soin", "robot", "pretre"]):
 					continue
+				Economie.quitter(self, u)
 				u.etat = Entite.ATTAQUE
 				u.cible = v.id
 				u.metier = -1
@@ -643,14 +668,14 @@ func _executer(c: Dictionary) -> void:
 			var g: Entite = ents.get(c["cible"])
 			if g == null:
 				return
-			for u in _mes_unites(j, c["ids"]):
+			for u in _mes_unites(j, c["ids"]).slice(0, Economie.MINEURS if g.type == "mine" else 99):
 				if u.type == "villageois" or u.type == "peche":
 					if _envoyer_recolter(u, g):
 						evenements.append({"t": "recolte_ok", "j": j, "u": u.id, "g": g.id})
 		"renfort":  # un villageois de plus sur ce gisement
 			var g: Entite = ents.get(c["cible"])
-			if g and g.type != "poisson":
-				_renforcer(j, _metier_de(g) if g.genre == Entite.GISEMENT else 0, g)
+			if g and not g.type in Economie.SANS_BRAS:
+				_renforcer(j, Economie.metier(g), g)
 		"renfort_ressource":  # un villageois de plus sur cette ressource, au meilleur endroit
 			_renforcer(j, c["r"], null)
 		"abriter":
@@ -669,7 +694,7 @@ func _executer(c: Dictionary) -> void:
 							break
 		"sortir":  # cible 0 : fin de l'alerte, tout le monde retourne au travail
 			for u in unites[j]:
-				if u.type == "villageois" and not a_bord(u) and (u.abri > 0 or u.etat == Entite.VERS_ABRI) and (c["cible"] == 0 or c["cible"] == u.abri):
+				if u.type == "villageois" and not a_bord(u) and u.etat in [Entite.ABRITE, Entite.VERS_ABRI] and (c["cible"] == 0 or c["cible"] == u.abri):
 					_sortir(u)
 		"batir":  # aider un chantier ou réparer
 			var b: Entite = ents.get(c["cible"])
@@ -691,9 +716,19 @@ func _executer(c: Dictionary) -> void:
 				var m := mur_en(j, c["x"], c["y"])
 				if m:
 					_oter(m)
+			var sous := Economie.couverts(self, type, c["x"], c["y"]) if Economie.EXPLOITATIONS.has(type) else []
 			var b := _creer_batiment(type, j, c["x"], c["y"], false)
-			_appeler_batisseurs(b, 6 if type == "fusee" else (4 if type in ["foyer", "chateau"] else (3 if type == "port" else 2)))
+			for g in sous:
+				Economie.absorber(self, b, g)
+			if not sous.is_empty():
+				_bloquer(b, true)  # l'absorption a libéré ces cases
+			if type != "plateforme":
+				_appeler_batisseurs(b, 6 if type == "fusee" else (4 if type in ["foyer", "chateau"] else (3 if type in ["port", "mine"] else 2)))
 			evenements.append({"t": "chantier", "j": j})
+		"arreter":  # ouvre ou ferme une mine, allume ou éteint une fonderie
+			var b: Entite = ents.get(c["cible"])
+			if b and b.joueur == j and b.type in ["mine", "fonderie"] and b.fini:
+				b.arret = not b.arret
 		"murer":  # une ligne de murs, tracée d'un geste
 			var poses := []
 			for p in c["cases"]:
@@ -921,7 +956,7 @@ func _mes_unites(j: int, ids: Array) -> Array:
 
 func _former(j: int, type: String, ou: Array) -> bool:
 	## La file la plus courte parmi les bâtiments permis reçoit l'unité.
-	if not debloque(j, type) or not peut_payer(j, cout(j, type)):
+	if not debloque(j, type) or not peut_payer(j, cout(j, type)) or (type in Economie.RELAIS and nombre(j, type) + commandes_de(j, type) >= limite(j, type)):
 		return false
 	var choix: Entite = null
 	for b in batiments[j]:
@@ -942,7 +977,7 @@ func _servir_attente(j: int) -> void:
 		file.pop_front()
 
 func _donner_consigne(j: int, c: Dictionary) -> void:
-	var gens := _mes_unites(j, c["ids"]).filter(func(u): return not a_bord(u) and u.type != "villageois" and u.type != "peche")
+	var gens := _mes_unites(j, c["ids"]).filter(func(u): return not a_bord(u) and not u.type in CIVILS)
 	var but := Vector2i(c.get("x", 0), c.get("y", 0))
 	match c["m"]:
 		"libre", "tenir":
@@ -1067,6 +1102,7 @@ func _conduire(groupe: Array, p: Vector2i, etat: int) -> void:
 	for i in groupe.size():
 		var u: Entite = groupe[i]
 		var q: Vector2i = places[i] * CASE + Vector2i(CASE / 2, CASE / 2)
+		Economie.quitter(self, u)
 		if u.abri > 0:
 			_sortir(u)
 		_retenir(u)
@@ -1412,6 +1448,8 @@ func avancer() -> void:
 				_voyager(u)
 			elif u.type == "peche":
 				_pecheur(u)
+			elif u.type in Economie.RELAIS:
+				Economie.commercer(self, u)
 			elif u.type in ["soin", "robot"]:
 				_soigneur(u)
 			elif u.joueur < 0:
@@ -1440,6 +1478,7 @@ func avancer() -> void:
 		Ponts.explorer(self)
 	if tour % 10 == 0:
 		_decomposer()
+		Economie.ramasser(self)
 	if _morts:
 		_enterrer()
 	if tour % 10 == 0:
@@ -1576,6 +1615,7 @@ func _enterrer() -> void:
 						if u.abri == e.id:
 							u.pv = 0  # tout le monde coule, ou tombe
 							_morts = true
+				Economie.laisser_epave(self, e)
 				if not mission.is_empty():
 					Mission.compter(self, e)
 				if e.joueur < 0 and est_animal(e.type):
@@ -1609,6 +1649,7 @@ func _enterrer() -> void:
 				elif e.type in Pieges.TYPES:
 					Pieges.retirer(self, e)
 				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
+				Economie.rendre(self, e)
 				if e.type == "centrale" and e.fini and e.avance >= 0 and not joueurs[e.joueur]["elimine"]:
 					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
 			Entite.GISEMENT:
@@ -1619,7 +1660,7 @@ func _enterrer() -> void:
 func _decomposer() -> void:
 	## Personne n'y touche : la viande se gâte peu à peu, puis il ne reste rien.
 	for g in gisements:
-		if g.type == "gibier" and g.espece != "" and tour - g.avance > FRAICHEUR:
+		if (g.type == "gibier" or g.type == "epave") and g.espece != "" and tour - g.avance > FRAICHEUR:
 			var perdu := mini(g.quantite, g.pv_max * 10 / POURRITURE + 1)
 			g.quantite -= perdu
 			g.pourri += perdu
@@ -1654,7 +1695,7 @@ func _repartir(j: int) -> void:
 	var murs_vus := false
 	var ponts_vus := false
 	for b in batiments[j]:
-		if not b.fini and tour % 20 == 0:
+		if not b.fini and tour % 20 == 0 and b.type != "plateforme":
 			if b.type == "pont":
 				if not ponts_vus and not Ponts.en_chantier(self, j):
 					Ponts.appeler(self, j, 2)
@@ -1694,7 +1735,7 @@ func _repartir(j: int) -> void:
 		var m := _plus_grand_manque(buts, nb)
 		if buts[m] > nb[m]:
 			for u in actifs:
-				if u.metier >= 0 and nb[u.metier] > buts[u.metier] and u.charge == 0:
+				if u.metier >= 0 and nb[u.metier] > buts[u.metier] and (u.charge == 0 or u.abri > 0):
 					var ancien: int = u.metier
 					if not _chercher(u, m):
 						_chercher(u, ancien)
@@ -1758,7 +1799,7 @@ func _lister_proches(j: int) -> void:
 	for i in NB_RES:
 		listes.append([])
 	for g in gisements:
-		if g.quantite <= 0 or g.type == "poisson":
+		if g.quantite <= 0 or g.type in Economie.SANS_BRAS:
 			continue
 		var dd := 1 << 40
 		for b in depots:
@@ -1793,12 +1834,19 @@ func _chercher(u: Entite, metier: int) -> bool:
 		if g == null or g.quantite <= 0:
 			continue
 		var pris: int = occupes.get(g.id, 0)
-		if pris >= (6 if g.type == "gibier" else 3) or inaccessibles.get(g.id, 0) > tour:
+		if pris >= (6 if g.type == "gibier" or g.espece == "riche" else 3) or inaccessibles.get(g.id, 0) > tour:
 			continue
 		var d: int = distance(u, g) + x[0] * 3 + pris * 700
 		if d < md:
 			md = d
 			mieux = g
+	for b in batiments[u.joueur]:
+		# Une mine évite tous les trajets : on y descend tant qu'il y a de la place
+		if b.type == "mine" and Economie.accueille(self, u.joueur, b) and Economie.metier(b) == metier and occupes.get(b.id, 0) < Economie.MINEURS and inaccessibles.get(b.id, 0) <= tour:
+			var d := distance(u, b)
+			if d < md:
+				md = d
+				mieux = b
 	if metier == 0:
 		for b in batiments[u.joueur]:
 			if b.type == "champ" and b.fini and occupes.get(b.id, 0) < 2:
@@ -1828,6 +1876,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 						md = d
 						proie = v
 			if proie:
+				Economie.quitter(self, u)
 				u.metier = 0
 				u.gisement = 0
 				u.etat = Entite.ATTAQUE
@@ -1855,14 +1904,23 @@ func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 		u.etat = Entite.VERS_GISEMENT
 		return true
 	var metier := 0
-	if g.type == "poisson":
+	if g.type in Economie.SANS_BRAS:
 		return false
 	if g.genre == Entite.GISEMENT:
 		metier = _metier_de(g)
 		if not ressource_ouverte(u.joueur, metier):
 			return false
+	elif g.type == "mine":
+		if not Economie.accueille(self, u.joueur, g):
+			return false
+		if u.gisement == g.id and u.metier >= 0 and u.etat != Entite.RAPPORTE and u.etat != Entite.RODE:
+			return true  # déjà au fond, ou en chemin
+		if Economie.mineurs(self, g) - (1 if u.gisement == g.id and u.metier >= 0 else 0) >= Economie.MINEURS:
+			return false
+		metier = Economie.metier(g)
 	elif g.type != "champ" or g.joueur != u.joueur or not g.fini:
 		return false
+	Economie.quitter(self, u)
 	u.cible = 0
 	if u.charge > 0 and u.charge_type != metier:
 		# On rapporte d'abord ce qu'on porte
@@ -1946,6 +2004,7 @@ func _appeler_batisseurs(b: Entite, n: int) -> void:
 		_envoyer_batir(ents[dispo[i][1]], b)
 
 func _envoyer_batir(u: Entite, b: Entite) -> void:
+	Economie.quitter(self, u)
 	if _aller_vers(u, b):
 		u.etat = Entite.VERS_CHANTIER
 		u.cible = b.id
@@ -1990,7 +2049,11 @@ func _villageois(u: Entite) -> void:
 			if g == null:
 				_chercher(u, u.metier)
 			elif _avancer(u):
-				if distance(u, g) <= MELEE:
+				if g.type == "mine" and distance(u, g) <= 1500:
+					if u.charge > 0:  # ce qu'il portait est versé à la mine même
+						joueurs[u.joueur]["stock"][u.charge_type] += u.charge / CASE
+					Economie.descendre(u, g)
+				elif distance(u, g) <= MELEE:
 					u.etat = Entite.RECOLTE
 				else:
 					inaccessibles[g.id] = tour + 300
@@ -2002,6 +2065,9 @@ func _villageois(u: Entite) -> void:
 					_rapporter(u)
 				else:
 					_chercher(u, u.metier)
+				return
+			if g.type == "mine":
+				Economie.miner(self, u, g)
 				return
 			var s: Dictionary = stats[u.joueur]
 			var pris: int = Donnees.ressources["vitesse"][g.type] * (s["recolte"][u.metier] + s["cueillette"][g.type]) / 100
@@ -2015,7 +2081,7 @@ func _villageois(u: Entite) -> void:
 					_morts = true
 			u.charge_type = u.metier
 			u.charge += pris
-			if u.charge >= s["villageois"]["charge"] * CASE:
+			if u.charge >= (s["villageois"]["charge"] + s["portage"][u.metier]) * CASE:
 				_rapporter(u)
 		Entite.RAPPORTE:
 			var d: Entite = ents.get(u.cible)
@@ -2057,6 +2123,9 @@ func _villageois(u: Entite) -> void:
 					_envoyer_recolter(u, b)
 				elif b and carac(b).get("depot", false):
 					_inaugurer(u, b)
+				elif b and b.type == "mine":
+					if _envoyer_recolter(u, b) and joueurs[u.joueur]["niveau"] == 0:
+						joueurs[u.joueur]["poids"] = par_metier(u.joueur).slice(0, NB_RES)
 				elif b and b.type == "pont":
 					var suite := Ponts.suivante(self, u)
 					if suite == null and peut_reparer(u.joueur):
@@ -2090,6 +2159,8 @@ func _villageois(u: Entite) -> void:
 					return
 				if b.type in Pieges.TYPES:
 					Pieges.poser(self, b)
+				if b.type == "mine":
+					Economie.ouvrir(self, b)
 				evenements.append({"t": "fini", "j": b.joueur, "type": b.type, "x": b.x, "y": b.y})
 
 func _pecheur(u: Entite) -> void:
@@ -2186,7 +2257,7 @@ func _inaugurer(u: Entite, b: Entite) -> void:
 			occupes[v.gisement] = occupes.get(v.gisement, 0) + 1
 	var liste := []
 	for g in gisements:
-		if g.quantite > 0 and g.type != "poisson" and occupes.get(g.id, 0) < 3 and inaccessibles.get(g.id, 0) <= tour and ressource_ouverte(u.joueur, _metier_de(g)):
+		if g.quantite > 0 and not g.type in Economie.SANS_BRAS and occupes.get(g.id, 0) < 3 and inaccessibles.get(g.id, 0) <= tour and ressource_ouverte(u.joueur, _metier_de(g)):
 			var d := distance(g, b)
 			if d < 9 * CASE:
 				liste.append([d, g.id])
@@ -2663,6 +2734,7 @@ func _souffler(j: int, p: Vector2i, rayon: int, part: int) -> void:
 			e.vu_t = tour
 			if e.pv <= 0:
 				_morts = true
+				Economie.piller(self, j, e)
 				if j >= 0 and e.joueur >= 0 and ennemis(j, e.joueur):
 					joueurs[j]["bilan"]["tues"] += 1
 
@@ -3006,6 +3078,7 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	if c.get("rage", false):
 		force += force * (a.pv_max - a.pv) / a.pv_max  # jusqu'au double, au bord de la mort
 	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100)
+	var deja := v.pv <= 0
 	v.pv -= degats
 	if c.get("champion", false):
 		_prouesse(a, v, c, degats)
@@ -3014,6 +3087,8 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
 		_secourir(v, a)
 	if v.pv <= 0:
+		if not deja:
+			Economie.piller(self, a.joueur, v)
 		_morts = true
 		if a.joueur >= 0 and v.joueur >= 0:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
@@ -3073,6 +3148,8 @@ func _champion(u: Entite) -> void:
 # ---------------------------------------------------------------- bâtiments
 
 func _batiment(b: Entite) -> void:
+	if b.pv > 0 and not b.fini and b.type == "plateforme":
+		Economie.assembler(self, b)
 	if not b.fini or b.pv <= 0:
 		return
 	var pret := b.recharge == 0
@@ -3080,6 +3157,9 @@ func _batiment(b: Entite) -> void:
 		b.recharge -= 1
 	if b.panne > tour:
 		return  # piraté : ni tir, ni formation, ni recherche
+	if b.type in ["derrick", "plateforme", "fonderie"]:
+		Economie.produire(self, b)
+		return
 	var c := carac(b)
 	if c.get("antiaerien", false):
 		if (tour + b.id) % c["cadence"] == 0:  # la recharge ne concerne que l'antimissile
@@ -3105,6 +3185,8 @@ func _batiment(b: Entite) -> void:
 			b.etude_t = 0
 			joueurs[j]["techs"].append(x)
 			_recalculer(j)
+			if x == "prospection":
+				Economie.prospecter(self, j)
 			evenements.append({"t": "tech", "j": j, "tech": x})
 	if b.file.is_empty():
 		return
@@ -3124,7 +3206,7 @@ func _batiment(b: Entite) -> void:
 		var u := _creer_unite(type, j, case_libre_autour(b, vers, [grille, _mer, _ciel][milieu(type)]))
 		joueurs[j]["bilan"]["formes"] += 1
 		evenements.append({"t": "champion" if Donnees.unites[type].get("champion", false) else "forme", "j": j, "type": type, "x": u.x, "y": u.y})
-		if b.ralliement.x >= 0 and not type in ["villageois", "peche"] and (milieu(type) != 0 or ile(case_de(u)) == ile(b.ralliement / CASE)):
+		if b.ralliement.x >= 0 and not type in CIVILS and (milieu(type) != 0 or ile(case_de(u)) == ile(b.ralliement / CASE)):
 			_deplacer_groupe(j, [u.id], b.ralliement, Entite.ASSAUT)
 	else:
 		b.file_t += 1
