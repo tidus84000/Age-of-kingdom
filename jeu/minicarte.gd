@@ -52,7 +52,7 @@ func _draw() -> void:
 		if partie.monde.a_explore(Vector2i(g.cx, g.cy)):
 			var c := Color("3d6b35")
 			if g.type != "arbre":
-				c = {"rocher": Color("d0d3d6"), "minerai": Color("c47a45"), "filon": Color("ffd24a"), "petrole": Color("101014"), "nappe": Color("101014"), "coffre": Color("fff2a0"), "epave": Color("8a5a3a")}.get(g.type, Color("d8485a"))
+				c = {"rocher": Color("d0d3d6"), "minerai": Color("c47a45"), "filon": Color("ffd24a"), "petrole": Color("101014"), "nappe": Color("101014"), "coffre": Color("fff2a0"), "epave": Color("8a5a3a"), "debris": Color("a8794a"), "flottant": Color("a8794a")}.get(g.type, Color("d8485a"))
 			draw_rect(Rect2(_pt(Monde.vers_ecran(g.x, g.y)) - Vector2(1.5, 1), Vector2(3, 2)), c)
 	for l in s.batiments + s.unites:
 		for e in l:

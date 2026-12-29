@@ -319,7 +319,8 @@ func _poser_gisement(g: Entite, p: Vector2i, quantite: int) -> void:
 	g.py = g.y
 	g.quantite = quantite * CASE
 	g.pv_max = g.quantite
-	_solidifier(p, true)
+	if g.type != "flottant":  # le bois flottant ne barre pas la route aux navires
+		_solidifier(p, true)
 
 func _creer_unite(type: String, j: int, p: Vector2i) -> Entite:
 	var u := _creer(Entite.UNITE, type, j)
@@ -1655,12 +1656,13 @@ func _enterrer() -> void:
 			Entite.GISEMENT:
 				gisements.erase(e)
 				evenements.append({"t": "vide", "id": e.id, "pourri": e.pourri * 100 / maxi(1, e.pv_max)})
-				_solidifier(Vector2i(e.cx, e.cy), false)
+				if e.type != "flottant":
+					_solidifier(Vector2i(e.cx, e.cy), false)
 
 func _decomposer() -> void:
 	## Personne n'y touche : la viande se gâte peu à peu, puis il ne reste rien.
 	for g in gisements:
-		if (g.type == "gibier" or g.type == "epave") and g.espece != "" and tour - g.avance > FRAICHEUR:
+		if g.type in ["gibier", "epave", "debris", "flottant"] and g.espece != "" and tour - g.avance > FRAICHEUR:
 			var perdu := mini(g.quantite, g.pv_max * 10 / POURRITURE + 1)
 			g.quantite -= perdu
 			g.pourri += perdu
@@ -1898,7 +1900,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 
 func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 	if u.type == "peche":
-		if g.type != "poisson" or not _aller_vers(u, g):
+		if not g.type in ["poisson", "flottant"] or not _aller_vers(u, g):
 			return false
 		u.gisement = g.id
 		u.etat = Entite.VERS_GISEMENT
@@ -2182,11 +2184,15 @@ func _pecheur(u: Entite) -> void:
 					u.etat = Entite.RECOLTE if distance(u, g) <= MELEE else Entite.REPOS
 			else:
 				var s: Dictionary = stats[u.joueur]
-				var pris: int = mini(g.quantite, Donnees.ressources["vitesse"]["poisson"] * s["recolte"][0] / 100)
+				var sorte := _metier_de(g)
+				if u.charge >= CASE and u.charge_type != sorte:
+					_rapporter_peche(u)  # on ne mélange pas le bois et le poisson
+					return
+				var pris: int = mini(g.quantite, Donnees.ressources["vitesse"][g.type] * s["recolte"][sorte] / 100)
 				g.quantite -= pris
 				if g.quantite <= 0:
 					_morts = true
-				u.charge_type = 0
+				u.charge_type = sorte
 				u.charge += pris
 				if u.charge >= s["peche"]["charge"] * CASE:
 					_rapporter_peche(u)
@@ -2195,7 +2201,7 @@ func _pecheur(u: Entite) -> void:
 				_rapporter_peche(u)
 			elif _avancer(u):
 				var gain := u.charge / CASE
-				joueurs[u.joueur]["stock"][0] += gain
+				joueurs[u.joueur]["stock"][maxi(u.charge_type, 0)] += gain
 				joueurs[u.joueur]["bilan"]["recolte"] += gain
 				u.charge = 0
 				u.cible = 0
@@ -2204,6 +2210,9 @@ func _pecheur(u: Entite) -> void:
 					u.etat = Entite.REPOS
 		_:
 			if (tour + u.id) % 10 == 0:
+				var bois := Economie.a_repecher(self, u)
+				if bois and _envoyer_recolter(u, bois):
+					return
 				var mieux: Entite = null
 				var md := 1 << 60
 				for g in gisements:
@@ -3251,7 +3260,7 @@ static func charger(d: Dictionary) -> Simulation:
 	for x in d["ents"]:
 		var e := Entite.depuis(x)
 		s.ents[e.id] = e
-		if e.genre == Entite.GISEMENT or (e.genre == Entite.BATIMENT and not Donnees.batiments[e.type].get("traversable", false)):
+		if (e.genre == Entite.GISEMENT and e.type != "flottant") or (e.genre == Entite.BATIMENT and not Donnees.batiments[e.type].get("traversable", false)):
 			s._bloquer(e, true)
 	var listes := s.unites + s.batiments + [s.gisements]
 	for i in listes.size():

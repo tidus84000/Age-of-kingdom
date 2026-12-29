@@ -78,6 +78,16 @@
    "nom": "Trésor",
    "donne": "or",
    "quantite": 150
+  },
+  "debris": {
+   "nom": "Débris de bois",
+   "donne": "bois",
+   "quantite": 40
+  },
+  "flottant": {
+   "nom": "Bois flottant",
+   "donne": "bois",
+   "quantite": 40
   }
  },
  "vitesse": {
@@ -90,7 +100,9 @@
   "petrole": 96,
   "champ": 60,
   "poisson": 105,
-  "epave": 110
+  "epave": 110,
+  "debris": 95,
+  "flottant": 95
  },
  "vedette": [
   0,

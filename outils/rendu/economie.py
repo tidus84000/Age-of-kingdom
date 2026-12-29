@@ -223,6 +223,40 @@ def epave_1():
     for k in range(5): boule(.25 - k * .02, 0, .35 + k * .11, .07 + .025 * k, mat("#57534f", 1, .1, 4, .1), n=2, bosse=.25, graine=k)
 
 
+def _planches(n, e, graine, z=0.0):
+    random.seed(graine); cs = [mat(c, .88, .3, 11, .35, motif="planche") for c in ("#8a6238", "#6f4c2b", "#a57a4a")]
+    for k in range(n): q = vide(random.uniform(-e, e), random.uniform(-e, e), z + .02 + .02 * (k % 4)); q.rotation_euler = (random.uniform(-.12, .12), random.uniform(-.2, .2), random.uniform(0, 3.1)); boite(0, 0, 0, random.uniform(.3, .55), .07, .03, cs[k % 3], .004, 0, q)
+
+
+def debris_0():
+    """Charpente brisée et roue tombée."""
+    b = mat("#7a5636", .88, .3, 12, .35); _planches(11, .28, 3)
+    for x0, y0, z0, x1, y1, z1 in ((-.45, -.2, .04, .2, -.05, .24), (-.1, .35, .04, .3, -.25, .16), (.45, .2, .05, -.15, .1, .2)): cylindre((x0, y0, z0), (x1, y1, z1), .038, b)
+    n = 14
+    segments([(.36 + .19 * math.cos(2 * math.pi * k / n), .32 + .12 * math.sin(2 * math.pi * k / n), .12 + .13 * math.sin(2 * math.pi * k / n)) for k in range(n + 1)], [.024] * (n + 1), b, vide())
+    for k in range(3): t = math.pi * k / 3; cylindre((.36 + .18 * math.cos(t), .32 + .11 * math.sin(t), .12 + .12 * math.sin(t)), (.36 - .18 * math.cos(t), .32 - .11 * math.sin(t), .12 - .12 * math.sin(t)), .013, b)
+    cylindre((-.36, .22, .05), (-.2, .4, .07), .02, cuir())
+
+
+def debris_1():
+    """Tas de poutres, toile déchirée."""
+    b = mat("#6d4c2e", .88, .3, 12, .35); _planches(9, .3, 8)
+    for k in range(4): a = .5 + k * .35; cylindre((-.35 * math.cos(a), -.35 * math.sin(a), .04 + .03 * k), (.38 * math.cos(a), .38 * math.sin(a), .1 + .06 * k), .04, b)
+    boule(-.1, .18, .1, .2, tissu("#d9cfb4"), 1.3, .8, .3, 3, .5, 5); boite(.34, -.24, 0, .17, .17, .14, bois(2), .01, .5)
+
+
+def flottant_0():
+    _planches(8, .3, 12, -.02); b = mat("#7a5636", .8, .3, 12, .3)
+    cylindre((-.45, .1, .02), (.4, -.15, .06), .045, b); tour_de([(.08, -.12), (.105, 0), (.08, .12)], mat("#8a5f35", .7, .25, 12, .2), .28, .28, .05, 16)
+    boule(-.12, -.12, .03, .2, tissu("#e2d9c2"), 1.4, .7, .22, 3, .5, 7)
+
+
+def flottant_1():
+    _planches(7, .3, 21, -.02); b = mat("#6d4c2e", .8, .3, 12, .3)
+    for k in range(4): cylindre((-.28 + k * .16, -.2, .0), (-.24 + k * .16, -.12 + .03 * k, .26 - .04 * k), .026, b)  # membrures de la coque
+    cylindre((-.38, -.2, .03), (.36, -.2, .05), .04, b); boite(.22, .28, -.03, .16, .16, .14, bois(2), .01, .4)
+
+
 def coffre():
     b = mat("#7a4a26", .75, .28, 10, .3, motif="planche"); o = mat("#d8a83a", .3, .12, 9, .1, .9); g = mat("#ffd452", .25, .1, 8, .05, .9); r = vide(); r.rotation_euler = (0, 0, .15); random.seed(3)
     boite(0, 0, 0, .56, .36, .26, b, .01, 0, r); [boite(x, 0, 0, .04, .375, .265, o, .004, 0, r) for x in (-.2, .2)]; boite(0, .185, .13, .09, .02, .1, o, .004, 0, r)
@@ -254,7 +288,7 @@ def nappe():
 
 BATS = {"mine": ((1, 3, 5, 8), (250, 250, 109, 192)), "derrick": ((5, 8), (250, 320, 109, 262)), "plateforme": ((6, 8), (270, 330, 124, 262)), "fonderie": ((2, 5, 8), (250, 260, 109, 202))}
 UNITES = {"charrette": ((2, 5, 8), (180, 130, 90, 88)), "marchand": ((3, 5, 8), (240, 196, 118, 142))}
-SOL = {"epave_0": (110, 120, 52, 84), "epave_1": (120, 116, 56, 80), "coffre": (90, 90, 43, 60), "ruines": (110, 116, 50, 80), "nappe": (130, 90, 62, 50)}
+SOL = {"epave_0": (110, 120, 52, 84), "epave_1": (120, 116, 56, 80), "debris_0": (110, 96, 52, 64), "debris_1": (110, 96, 52, 64), "flottant_0": (110, 86, 52, 54), "flottant_1": (110, 86, 52, 54), "coffre": (90, 90, 43, 60), "ruines": (110, 116, 50, 80), "nappe": (130, 90, 62, 50)}
 
 if __name__ == "__main__":
     qui = sys.argv[1].split(",") if len(sys.argv) > 1 else [*BATS, *UNITES, *SOL]
@@ -272,5 +306,5 @@ if __name__ == "__main__":
             for a in seuls or UNITES[t][0]: planche(f"{t}_{a}", lambda r, i, a=a: globals()[t](a, r, i), *UNITES[t][1], images=(5, 6), ombre=t == "charrette")
         else:
             neuf(); bpy.context.scene.cycles.samples = 26
-            if t != "nappe": ombre_sol()
+            if t != "nappe" and t[:5] != "flott": ombre_sol()
             globals()[t](); cadrer(*SOL[t]); ecrire(t, rendre()[0]); fiche(t, [*SOL[t], 1, 1])

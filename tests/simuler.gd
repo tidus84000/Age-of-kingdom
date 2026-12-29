@@ -1756,6 +1756,45 @@ func _recoltes() -> bool:
 	if ep.size() == 1:
 		tours.call(s, Simulation.FRAICHEUR + Simulation.POURRITURE + 100)
 		ok = _dire("l'épave rouille et disparaît", not s.ents.has(ep[0].id) and not s.grille.is_point_solid(Vector2i(ep[0].cx, ep[0].cy))) and ok
+	# Débris de bois
+	s = partie.call(3)
+	lieu = place.call(s, "camp", Vector2i(32, 32))
+	for x in [["siege", 0], ["tir", 3]]:
+		s._creer_unite(x[0], 1, lieu + Vector2i(x[1], 0)).pv = 0
+	s._morts = true
+	s.avancer()
+	var db: Array = s.gisements.filter(func(x): return x.type == "debris")
+	ok = _dire("un trébuchet laisse %d de bois, pas un archer" % (db[0].quantite / 1000 if db else 0), db.size() == 1 and db[0].quantite >= 40000) and ok
+	if db.size() == 1:
+		var vi: Entite = s.unites[0][0]
+		var v0 := s.case_libre_autour(db[0], lieu)
+		vi.x = v0.x * 1000 + 500
+		vi.y = v0.y * 1000 + 500
+		s.commander({"t": "recolter", "j": 0, "ids": [vi.id], "cible": db[0].id})
+		tours.call(s, 60)
+		ok = _dire("un villageois y prend du bois", vi.charge_type == 1 and vi.charge > 3000) and ok
+	s = partie.call(3, "lac")
+	pp = place.call(s, "port", s.departs[0])
+	s._creer_batiment("port", 0, pp.x, pp.y, true)
+	var large := Vector2i(-1, -1)
+	for p in s.mers:
+		if Economie._degage(s, p, s._mer) and absi(p.x - pp.x) + absi(p.y - pp.y) < 11:
+			large = p
+	s._creer_unite("navire", 1, large).pv = 0
+	s._morts = true
+	s.avancer()
+	var fl: Array = s.gisements.filter(func(x): return x.type == "flottant")
+	ok = _dire("un navire laisse du bois flottant, sans barrer la mer", fl.size() == 1 and not s._mer.is_point_solid(Vector2i(fl[0].cx, fl[0].cy))) and ok
+	s2 = Simulation.charger(str_to_var(var_to_str(s.sauver())))
+	ok = _dire("même mer après sauvegarde", not s2._mer.is_point_solid(large)) and ok
+	var pe := s._creer_unite("peche", 0, large + Vector2i(1, 0))
+	for u in s.unites[0]:
+		if u != pe:
+			u.pv = 0
+	s._morts = true
+	a = s.joueurs[0]["stock"][1]
+	tours.call(s, 900)
+	ok = _dire("le bateau de pêche rapporte %d de bois au port, puis repêche" % (s.joueurs[0]["stock"][1] - a), s.joueurs[0]["stock"][1] - a >= 25 and s.gisements.all(func(x): return x.type != "flottant") and pe.charge_type == 0) and ok
 	# Carte : trésors, gisements riches, nappes
 	for relief in ["terres", "lac", "iles"]:
 		s = Simulation.nouvelle(7, camps(["europe", "russie"], [0, 0]), {"taille": 64, "relief": relief, "age": 3})

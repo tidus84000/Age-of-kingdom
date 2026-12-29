@@ -415,6 +415,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 			return v  # dessiné à fleur d'eau, voir _dessiner_dessous
 		"rocher", "minerai", "filon": nom = "%s_%d" % [e.type, (e.cx + e.cy) % 2]
 		"epave": nom = "epave_1" if e.espece in Simulation.AVIATION else "epave_0"
+		"debris", "flottant": nom = "%s_%d" % [e.type, e.id % 2]
 		"coffre": nom = e.espece
 		"gibier": nom = "carcasse_" + e.espece if e.espece != "" else "gibier"
 	if e.genre == Entite.BATIMENT:
@@ -423,7 +424,7 @@ func _creer_vue(e: Entite) -> Dictionary:
 		if e.type == "pont":
 			n.position.y += AVANT
 	else:
-		(_couche_air if e.type in Simulation.AVIATION else (_couche_sol if e.type == "nappe" else _couche)).add_child(n)
+		(_couche_air if e.type in Simulation.AVIATION else (_couche_sol if e.type in ["nappe", "flottant"] else _couche)).add_child(n)
 		if e.genre == Entite.GISEMENT or e.joueur < 0:
 			_habiller(v, nom, e.joueur)
 		if e.genre == Entite.GISEMENT:
@@ -1385,7 +1386,7 @@ func _dessiner_mer() -> void:
 					var o := p - d * (14 + 60 * t)
 					_sous.draw_line(o + l * (8 + 15 * t), o + l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
 					_sous.draw_line(o - l * (8 + 15 * t), o - l * (8 + 15 * t) - d * 11, Color(1, 1, 1, 0.5 * (1.0 - t)), 2.5)
-				if u.type == "peche" and u.charge > 3000:
+				if u.type == "peche" and u.charge > 3000 and u.charge_type == 0:
 					for k in 3:  # les mouettes suivent la bonne pêche
 						var h: float = temps * (1.1 + 0.2 * k) + u.id + k * 2.1
 						var m := p + Vector2(cos(h) * 34 - 26 * d.x, -62 - 12 * k + sin(h * 1.7) * 9)

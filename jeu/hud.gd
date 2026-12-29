@@ -1296,6 +1296,8 @@ func _panneau_selection(sel: Array) -> void:
 				v.add_child(Style.etiquette("Envoie quelqu'un le ramasser", 16, Style.GRIS))
 			elif e.type == "epave":
 				v.add_child(Style.etiquette("La rouille la gagne !" if s.tour - e.avance > Simulation.FRAICHEUR else "À démonter par tes villageois", 16, Style.GRIS))
+			elif e.type in ["debris", "flottant"]:
+				v.add_child(Style.etiquette("Le bois pourrit !" if s.tour - e.avance > Simulation.FRAICHEUR else ("À ramasser par tes villageois" if e.type == "debris" else "À repêcher par tes bateaux de pêche"), 16, Style.GRIS))
 			elif e.type == "gibier" and e.espece != "":
 				var gatee: bool = s.tour - e.avance > Simulation.FRAICHEUR
 				v.add_child(Style.etiquette("La viande se gâte !" if gatee else "Viande fraîche", 16, Style.ROUGE if gatee else Style.VERT))
@@ -1406,6 +1408,7 @@ func _nom_gisement(e: Entite) -> String:
 	match e.type:
 		"gibier": return "%s (carcasse)" % s.stats[0][e.espece]["nom"] if e.espece != "" else nom
 		"epave": return "Épave (%s)" % s.stats[partie.moi][e.espece]["nom"].to_lower()
+		"debris", "flottant": return "%s (%s)" % ["Débris" if e.type == "debris" else "Bois flottant", s.stats[partie.moi][e.espece]["nom"].to_lower()]
 		"coffre": return "Ruines anciennes" if e.espece == "ruines" else nom
 	return nom + (" (gisement riche)" if e.espece == "riche" else "")
 

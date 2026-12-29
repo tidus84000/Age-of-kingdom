@@ -553,7 +553,7 @@ func _tap(p: Vector2) -> void:
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
 			_crier(miennes, true)
-		elif e and e.type == "poisson" and miennes.any(func(i): return sim.ents[i].type == "peche"):
+		elif e and e.type in ["poisson", "flottant"] and miennes.any(func(i): return sim.ents[i].type == "peche"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
 		elif e and e.type == "coffre":

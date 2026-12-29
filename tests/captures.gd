@@ -1606,7 +1606,7 @@ func recoltes() -> void:
 		await image("e3_camion")
 	# Trésors, épaves, gisement riche
 	var q: Vector2i = s.case_libre_autour(m[0], c)
-	for x in [["coffre", "coffre"], ["coffre", "ruines"], ["epave", "monte"], ["epave", "chasseur"], ["filon", "riche"], ["minerai", "riche"]]:
+	for x in [["coffre", "coffre"], ["coffre", "ruines"], ["epave", "monte"], ["epave", "chasseur"], ["debris", "siege"], ["debris", "belier"], ["filon", "riche"], ["minerai", "riche"]]:
 		Economie._poser(s, x[0], s.case_libre_autour(m[0], q + Vector2i(2, 2)), 150, x[1]).avance = s.tour
 	avancer(1)
 	e.centre = Monde.vers_ecran(m[0].x, m[0].y)
@@ -1614,6 +1614,21 @@ func recoltes() -> void:
 	e.selectionner([])
 	await attendre(0.5)
 	await image("e4_sol")
+	var large := Vector2i(-1, -1)
+	for q_ in s.mers:
+		if Economie._degage(s, q_, s._mer) and absi(q_.x - port.cx) + absi(q_.y - port.cy) < 11:
+			large = q_
+	var fl := []
+	for k in 2:
+		fl.append(Economie._poser(s, "flottant", large + Vector2i(k * 2, 0), 40, "navire"))
+		fl[k].avance = s.tour
+	s._creer_unite("peche", 0, large + Vector2i(1, 1))
+	avancer(8)
+	e.centre = Monde.vers_ecran(fl[0].x, fl[0].y)
+	e._cadrer()
+	e.selectionner([fl[0].id])
+	await attendre(0.5)
+	await image("e4_mer")
 	for age_ in [1, 3, 8]:
 		s.joueurs[0]["age"] = age_
 		s.joueurs[0]["voies"] = range(age_).map(func(_i): return "a")

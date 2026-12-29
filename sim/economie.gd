@@ -4,7 +4,7 @@ extends RefCounted
 
 const EXPLOITATIONS := {"mine": ["rocher", "minerai", "filon"], "derrick": ["petrole"], "plateforme": ["nappe"]}
 const RELAIS := {"charrette": "marche", "marchand": "port"}  # entre quels bâtiments l'on commerce
-const SANS_BRAS := ["poisson", "nappe", "coffre"]  # ce qu'aucun villageois ne récolte
+const SANS_BRAS := ["poisson", "nappe", "coffre", "flottant"]  # ce qu'aucun villageois ne récolte
 const MINEURS := 5  # par mine
 const BOISEE := 20  # une galerie bien tenue rend un peu mieux que la surface, en pour cent
 const GALERIE := 3000  # une fois son gisement épuisé, la mine gagne le voisin
@@ -12,6 +12,8 @@ const ROUTE_MIN := 8000
 const PORTEE_COFFRE := 1600
 const TRESOR := 150
 const RESERVE := 100  # la fonderie n'entame jamais ce fond de bois et de pierre
+const DEBRIS_BOIS := 60  # à partir de ce prix en bois, une machine ou un navire laisse des débris
+const DEBRIS_PRES := 8000  # un bateau de pêche se détourne jusque-là pour du bois flottant
 const EPAVE_AGE := 5
 const EPAVE_PART := 35  # part du prix en métal que l'on récupère
 
@@ -312,21 +314,43 @@ static func piller(s: Simulation, j: int, b: Entite) -> void:
 		s.evenements.append({"t": "butin", "j": j, "x": b.x, "y": b.y, "pris": pris})
 
 static func laisser_epave(s: Simulation, e: Entite) -> void:
-	## Une machine détruite laisse du métal à qui veut bien la démonter.
-	if e.joueur < 0 or s.joueurs[e.joueur]["age"] < EPAVE_AGE:
+	## Une machine détruite laisse du métal ou du bois à qui veut bien la démonter ; un navire, du bois flottant.
+	if e.joueur < 0 or not (s.carac(e).get("famille", "") in ["engins", "aviation", "marine"] or e.type in ["monte", "charrette"]):
 		return
-	var c := s.carac(e)
-	var metal: int = s.cout(e.joueur, e.type).get("metal", 0) * EPAVE_PART / 100
-	if metal < 5 or not (c.get("famille", "") in ["engins", "aviation"] or e.type in ["monte", "siege", "belier", "charrette"]):
-		return
+	var prix := s.cout(e.joueur, e.type)
+	var metal: int = prix.get("metal", 0) * EPAVE_PART / 100 if s.joueurs[e.joueur]["age"] >= EPAVE_AGE else 0
+	var bois: int = prix.get("bois", 0) * EPAVE_PART / 100 if prix.get("bois", 0) >= DEBRIS_BOIS else 0
 	var p := s.case_de(e)
-	if s.grille.is_point_solid(p) or s.ponts.has(p) or s.pieges.has(p):
+	if s.mers.has(p):
+		if bois > 0 and not s.ponts.has(p):
+			_abandonner(s, e, "flottant", p, bois)
 		return
-	var g := s._creer(Entite.GISEMENT, "epave", Simulation.NEUTRE)
-	s._poser_gisement(g, p, metal)
+	if maxi(metal, bois) < 5 or s.grille.is_point_solid(p) or s.ponts.has(p) or s.pieges.has(p):
+		return
+	if bois > metal:
+		_abandonner(s, e, "debris", p, bois)
+	else:
+		_abandonner(s, e, "epave", p, metal)
+
+static func _abandonner(s: Simulation, e: Entite, type: String, p: Vector2i, quantite: int) -> void:
+	var g := s._creer(Entite.GISEMENT, type, Simulation.NEUTRE)
+	s._poser_gisement(g, p, quantite)
 	g.espece = e.type
 	g.avance = s.tour
-	s._degager_case(p, g)
+	if type != "flottant":
+		s._degager_case(p, g)
+
+static func a_repecher(s: Simulation, u: Entite) -> Entite:
+	## Du bois flottant tout près du bateau de pêche, dont personne ne s'occupe.
+	var mieux: Entite = null
+	var md := DEBRIS_PRES
+	for g in s.gisements:
+		if g.type == "flottant" and g.quantite > 0 and s.inaccessibles.get(g.id, 0) <= s.tour:
+			var d := s.distance(u, g)
+			if d < md and not s.unites[u.joueur].any(func(v): return v != u and v.gisement == g.id):
+				md = d
+				mieux = g
+	return mieux
 
 # ---------------------------------------------------------------- trésors
 
