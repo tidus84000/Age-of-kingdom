@@ -589,7 +589,7 @@ func lancer() -> void:
 	for i in mini(nb, PLACES - joueurs.size()):
 		camps.append({"civ": civs[i], "niveau": reglages["niveau"], "style": Menu.caractere(reglages["style"]), "equipe": 1 if ensemble else joueurs.size() + i})
 	var taille: int = maxi(reglages["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
-	var o := {"taille": Carte.TAILLES[Carte.TAILLES.keys()[taille]], "age": reglages["age"], "relief": Menu.CARTES[reglages["relief"]], "climat": reglages["climat"], "faune": reglages["faune"]}
+	var o := {"taille": Carte.TAILLES[Carte.TAILLES.keys()[taille]], "age": reglages["age"], "apres": Campagne.terminee(), "relief": Menu.CARTES[reglages["relief"]], "climat": reglages["climat"], "faune": reglages["faune"]}
 	var etat := Simulation.nouvelle(randi() % 1000000, camps, o).sauver()
 	identifiant = randi() + 1
 	_distribuer(etat)

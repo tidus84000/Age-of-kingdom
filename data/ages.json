@@ -9,7 +9,12 @@
   299,
   358,
   430,
-  516
+  516,
+  619,
+  743,
+  892,
+  1070,
+  1284
  ],
  "ages": [
   {
@@ -258,6 +263,144 @@
      "effets": {
       "fusee.cout": -25,
       "fusee.temps": -25
+     }
+    }
+   }
+  },
+  {
+   "id": "orbital",
+   "nom": "Colonies orbitales",
+   "cout": {
+    "nourriture": 1800,
+    "energie": 1700,
+    "metal": 1500
+   },
+   "temps": 620,
+   "voies": {
+    "a": {
+     "nom": "Flotte de ligne",
+     "texte": "Aviation : +15 % d'attaque et de vie",
+     "effets": {
+      "aviation.attaque": 15,
+      "aviation.pv": 15
+     }
+    },
+    "b": {
+     "nom": "Mineurs d'astéroïdes",
+     "texte": "Récolte de métal et d'or +25 %",
+     "effets": {
+      "recolte.metal": 25,
+      "recolte.or": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "terraforme",
+   "nom": "Terraformation",
+   "cout": {
+    "nourriture": 2000,
+    "energie": 1900,
+    "bois": 900
+   },
+   "temps": 640,
+   "voies": {
+    "a": {
+     "nom": "Mondes forteresses",
+     "texte": "Bâtiments : +30 % de vie",
+     "effets": {
+      "batiment.pv": 30
+     }
+    },
+    "b": {
+     "nom": "Mondes jardins",
+     "texte": "Récolte de nourriture et de bois +30 %",
+     "effets": {
+      "recolte.nourriture": 30,
+      "recolte.bois": 30
+     }
+    }
+   }
+  },
+  {
+   "id": "fusion",
+   "nom": "Fusion",
+   "cout": {
+    "metal": 2000,
+    "energie": 2300,
+    "or": 1200
+   },
+   "temps": 660,
+   "voies": {
+    "a": {
+     "nom": "Armes à fusion",
+     "texte": "Guerriers : +15 % d'attaque",
+     "effets": {
+      "militaire.attaque": 15
+     }
+    },
+    "b": {
+     "nom": "Énergie sans fin",
+     "texte": "Récolte d'énergie +40 %, réacteurs +50 %",
+     "effets": {
+      "recolte.energie": 40,
+      "centrale": 50
+     }
+    }
+   }
+  },
+  {
+   "id": "mondes",
+   "nom": "Vaisseaux-mondes",
+   "cout": {
+    "metal": 2600,
+    "energie": 2600,
+    "or": 1600
+   },
+   "temps": 680,
+   "voies": {
+    "a": {
+     "nom": "Armada",
+     "texte": "Guerriers : +15 % de vie, formés plus vite",
+     "effets": {
+      "militaire.pv": 15,
+      "militaire.temps": -15
+     }
+    },
+    "b": {
+     "nom": "Chantiers stellaires",
+     "texte": "Construction +40 %, guerriers 10 % moins chers",
+     "effets": {
+      "construction": 40,
+      "militaire.cout": -10
+     }
+    }
+   }
+  },
+  {
+   "id": "interstellaire",
+   "nom": "Voyage interstellaire",
+   "cout": {
+    "nourriture": 2600,
+    "energie": 3200,
+    "or": 2200
+   },
+   "temps": 700,
+   "voies": {
+    "a": {
+     "nom": "Conquérants",
+     "texte": "Guerriers : +15 % d'attaque, +10 % de vie",
+     "effets": {
+      "militaire.attaque": 15,
+      "militaire.pv": 10
+     }
+    },
+    "b": {
+     "nom": "Bâtisseurs de portes",
+     "texte": "Porte galactique : 25 % moins chère et plus rapide",
+     "effets": {
+      "portail.cout": -25,
+      "portail.temps": -25
      }
     }
    }

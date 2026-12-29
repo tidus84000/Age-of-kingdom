@@ -333,6 +333,10 @@ def soldats():
     D["lance_7"] = H(pant=tissu("#4d5a3c"), haut=tissu("#4d5a3c"), poil=noir, teint=4, arme=geste_fusil(arme_feu("roquette")), manche=e, bottes=1, coiffe=casque(mat("#47523a", .7), .06), sac=e, epaules=e)
     D["lance_8"] = {**D["melee_8"], "arme": geste_fusil(arme_feu("roquette")), "teint": 0}
     D["lance_9"] = {**D["melee_9"], "arme": geste_lance(lambda b_, a_, n: (tige(a_, n, .4, .013, ex, b_, .3), cylindre(tuple(np.array(a_) + n * .4), tuple(np.array(a_) + n * .56), .03, mat("#7fe6ff", lueur=9), .002, 7, b_))), "cape": None}
+    # après la fusée : armures sombres, énergie violette
+    nuit = mat("#3a3f55", .3, .08, 7, .08, .5); vio = mat("#8a45ff", lueur=3); or_ = mat("#d9b45a", .3, .1, 8, .05, .8); D12 = dict(pant=nuit, haut=nuit, cuirasse=e, epaules=or_, manche=nuit, sac=or_, coiffe=casque(nuit, .07, visiere=mat("#9a5cff", lueur=2.5)), cape=None)
+    D["melee_12"] = {**D["melee_9"], **D12, "arme": geste_melee(lambda b_, a_, n: (tige(a_, n, .04, .018, or_, b_, .05), tige(np.array(a_) + n * .04, n, .36, .016, vio, b_)), rond(vio, .15, False))}
+    D["lance_12"] = {**D["melee_9"], **D12, "arme": geste_lance(lambda b_, a_, n: (tige(a_, n, .42, .014, or_, b_, .32), cylindre(tuple(np.array(a_) + n * .42), tuple(np.array(a_) + n * .62), .036, vio, .002, 7, b_)))}
     # tireurs
     D["tir_0"] = H(pant=pe(0), haut=e, jupe=fourc, poil=chat, teint=0, arme=geste_fronde, manche=pe(0), coiffe=capuche(fourc), chaus=fourc)
     D["tir_1"] = H(pant=pe(1), haut=e, jupe=ef, poil=noir, teint=1, arme=geste_arc, manche=pe(1))
@@ -344,6 +348,7 @@ def soldats():
     D["tir_7"] = H(pant=tissu("#4d5a3c"), haut=tissu("#4d5a3c"), tabard=mat("#5b6a3c", .95, .5, 30, .6), poil=brun, teint=3, arme=geste_fusil(arme_feu("sniper")), manche=tissu("#4d5a3c"), bottes=1, coiffe=chapeau(mat("#5b6a3c", .95, .4, 30, .5), .1, .045), sac=e, epaules=e)
     D["tir_8"] = {**D["melee_8"], "arme": geste_fusil(arme_feu("sniper")), "teint": 4, "epaules": ex, "cuirasse": e}
     D["tir_9"] = {**D["melee_9"], "arme": geste_fusil(arme_feu("plasma")), "cuirasse": blanc, "epaules": e, "cape": None}
+    D["tir_12"] = {**D["tir_9"], **D12, "arme": geste_fusil(arme_feu("plasma")), "cuirasse": nuit, "epaules": e}
     D["heros_0"] = H(pant=tissu("#4a3a2c"), haut=e, tabard=None, cape=e, cuirasse=cuir("#6a4627"), epaules=b, poil=mat("#a8482a", .9, .3, 30, .3), teint=3, arme=geste_melee(epee(a, .3)), manche=lin, bottes=1, chaus=cuir("#3a261a"), coiffe=lambda t: (boule(-.06, 0, -.04, .05, mat("#a8482a", .9, .3, 30, .3), .7, .9, 1.9, 2, .2, parent=t), tour_de([(.068, .035), (.07, .05), (.066, .06)], b, n=18, parent=t)))
     # soigneurs : bâton lumineux, puis sacoche et croix verte
     vert = mat("#4fbf5a", .5); lu = mat("#8dff9a", lueur=7)

@@ -6,6 +6,7 @@ signal quitter
 signal mission_suivante(id: int)
 signal rejouer_mission(id: int)
 signal vers_espace
+signal epilogue(etoiles: int)
 signal remonter(victoire: bool)
 var _coince_t := 0  # pas plus d'un avertissement toutes les 45 secondes
 signal ordre_donne(c: Dictionary)
@@ -107,7 +108,7 @@ func _process(dt: float) -> void:
 				Son.vibrer(25)
 			monde.lasso = Rect2(vers_monde(_depart), Vector2(1, 1))
 	var age: int = sim.joueurs[moi]["age"]
-	Son.musique("" if finie else "age_%d" % age)
+	Son.musique("" if finie else "age_%d" % mini(age, 9))
 	Son.doser(dt, (0 if age < 4 else (1 if age < 7 else 2)) if sim.tour - monde.dernier_choc < 70 and not finie else -1)
 	if _doigts.is_empty() and elan.length() > 8:
 		centre -= elan * dt / zoom
@@ -259,6 +260,11 @@ func _evenements() -> void:
 			"objectif":
 				Son.jouer("fini", -2)
 				hud.message("Objectif accompli : " + Mission.fiche(sim)["objectifs"][ev["i"]]["texte"], Style.VERT)
+			"bonus":
+				if not ev["fin"]:  # à la victoire, c'est l'écran de fin qui le montre
+					hud.fete_bonus(Mission.fiche(sim)["bonus"]["texte"])
+			"bonus_voie":
+				hud.message("Bonus en bonne voie : à tenir jusqu'à la fin" if ev["tenu"] else "Bonus en danger : " + Mission.fiche(sim)["bonus"]["texte"].to_lower(), Style.OCRE if ev["tenu"] else Style.ROUGE)
 			"vague":
 				Son.jouer("cor_alerte", -3, 5000)
 				hud.message("Une troupe ennemie se met en marche !", Style.ROUGE)
@@ -268,17 +274,26 @@ func _evenements() -> void:
 				hud.message("Peuple vaincu : %s" % nom(ev["j"]), Style.OCRE)
 			"fusee":
 				Son.jouer("cor_attaque")
+				var quoi := "Porte galactique" if ev.get("porte", false) else "Fusée"
 				if sim.ennemis(moi, ev["j"]):
-					hud.message("Fusée ennemie prête (%s) : détruis-la avant 90 secondes !" % nom(ev["j"]), Style.ROUGE)
+					hud.message("%s ennemie prête (%s) : détruis-la avant 90 secondes !" % [quoi, nom(ev["j"])], Style.ROUGE)
 				else:
-					hud.message("La fusée est prête : protège-la 90 secondes !", Style.OCRE)
+					hud.message("%s prête : protège-la 90 secondes !" % quoi, Style.OCRE)
 			"decollage":
 				Son.jouer("decollage")
+				if sim.apres and not ev["porte"]:
+					if ev["j"] == moi:
+						hud.message("Ta fusée s'envole ! Cinq nouveaux âges s'ouvrent à ton peuple", Style.OCRE)
+					else:
+						hud.message("La fusée de %s s'envole : il peut changer d'ère !" % nom(ev["j"]), Style.ROUGE if sim.ennemis(moi, ev["j"]) else Style.OCRE)
 			"tech":
 				if ev["j"] == moi:
 					Son.jouer("fini", -3)
 					var d: Dictionary = Donnees.technologies[ev["tech"]]
 					hud.message("%s : %s" % [d["nom"], d["texte"]], Style.OCRE)
+			"attente":
+				if ev["j"] == moi:
+					hud.avis(ev["type"], ev["manque"], "En file d'attente, n° %d" % ev["rang"] if ev["n"] == 1 else "%d en file d'attente" % ev["n"], Style.OCRE)
 			"tresor":
 				if ev["j"] == moi:
 					Son.jouer("tresor", -4)
@@ -377,6 +392,19 @@ func _terminer() -> void:
 		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
 	if victoire() and sim.planete != "" and not depuis_galaxie:
 		Conquete.gagner(sim.planete)
+	if victoire() and not sim.mission.is_empty() and sim.mission["id"] == Donnees.campagne["missions"].size() - 1:
+		# On regarde la fusée monter, puis le film prend le relais
+		var e := Mission.etoiles(sim)
+		selectionner([])
+		for b in sim.batiments[moi]:
+			if b.type == "fusee":
+				elan = Vector2.ZERO
+				var but := Monde.vers_ecran(b.x, b.y) + Vector2(0, -170)
+				create_tween().tween_method(func(p: Vector2):
+					centre = p
+					_cadrer(), centre, but, 0.8).set_trans(Tween.TRANS_SINE)
+		get_tree().create_timer(5.0).timeout.connect(func(): if is_inside_tree(): epilogue.emit(e))
+		return
 	hud.fin(victoire())
 
 func vue() -> Dictionary:
@@ -629,7 +657,7 @@ func _parler(e: Entite, agace: int) -> void:
 func _monture(type: String) -> void:
 	var age: int = sim.joueurs[moi]["age"]
 	if type == "monte":
-		Son.jouer("galop" if age < 6 else ("mecha" if age == 9 else "moteur"), -7, 900)
+		Son.jouer("galop" if age < 6 else ("mecha" if age >= 9 else "moteur"), -7, 900)
 
 func _crier(ids: Array, attaque: bool) -> void:
 	## Voix et bruits de l'unité la plus nombreuse ; le cor sonne pour une vraie armée.

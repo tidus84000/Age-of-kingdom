@@ -43,7 +43,7 @@ func menu() -> void:
 	m.lancer.connect(nouvelle)
 	m.continuer.connect(reprendre)
 	m.mission.connect(mission)
-	m.revoir.connect(func(id): film(Film.acte(id), func():
+	m.revoir.connect(func(id, acte): film(acte, func():
 		menu()
 		ecran.campagne(id)))
 	m.didacticiel_choisi.connect(didacticiel)
@@ -58,6 +58,16 @@ func mission(id: int) -> void:
 		film(Film.acte(id), commencer.bind(id))
 	else:
 		commencer(id)
+
+func epilogue(etoiles: int) -> void:
+	## La campagne s'achève : le film du décollage, puis ce qu'elle a ouvert.
+	var suite := func():
+		menu()
+		ecran.epilogue(etoiles)
+	if Film.existe(Film.FIN):
+		film(Film.FIN, suite)
+	else:
+		suite.call()
 
 func film(acte: int, suite: Callable) -> void:
 	var f := Film.new()
@@ -127,4 +137,5 @@ func _partie(s: Simulation, vue: Dictionary, moi := -1, depuis_galaxie := false)
 		menu()
 		ecran.campagne(id))
 	p.rejouer_mission.connect(commencer)
+	p.epilogue.connect(epilogue)
 	_changer(p)

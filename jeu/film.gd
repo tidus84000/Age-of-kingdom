@@ -5,6 +5,7 @@ extends Control
 signal fini
 
 const PAR_ACTE := 6  # missions
+const FIN := 5  # le film du décollage, après la dernière mission
 
 var acte_ := 0
 var _video := VideoStreamPlayer.new()
@@ -16,7 +17,10 @@ static func acte(mission: int) -> int:
 	return mission / PAR_ACTE
 
 static func fichier(a: int) -> String:
-	return "res://assets/films/acte%d.ogv" % (a + 1)
+	return "res://assets/films/%s.ogv" % cle(a)
+
+static func cle(a: int) -> String:
+	return "fin" if a == FIN else "acte%d" % (a + 1)
 
 static func existe(a: int) -> bool:
 	return ResourceLoader.exists(fichier(a))
@@ -54,7 +58,7 @@ func _ready() -> void:
 	add_child(b)
 	b.position = Vector2(get_viewport_rect().size.x - 130 - Style.marges().z - 10, 14)
 	b.modulate.a = 0.75
-	_repliques = JSON.parse_string(FileAccess.get_file_as_string("res://data/films.json")).get("acte%d" % (acte_ + 1), [])
+	_repliques = JSON.parse_string(FileAccess.get_file_as_string("res://data/films.json")).get(cle(acte_), [])
 	Son.musique("")
 	Son.ambiance(false)
 	_video.play()

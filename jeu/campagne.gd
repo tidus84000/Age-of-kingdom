@@ -41,7 +41,7 @@ static func enregistrer() -> void:
 	for i in etoiles.size():
 		if etoiles[i] > 0:
 			d[Donnees.campagne["missions"][i]["cle"]] = etoiles[i]
-	univers = univers or etoiles.all(func(x): return x > 0)
+	univers = terminee()
 	c.set_value("campagne", "gagnees", d)
 	c.set_value("campagne", "univers", univers)
 	c.set_value("campagne", "didacticiel", forme)
@@ -60,10 +60,14 @@ static func ouverte(id: int) -> bool:
 	return id == 0 or etoiles.slice(id - 1).any(func(x): return x > 0)
 
 static func terminee() -> bool:
-	## Toutes les missions gagnées : le système solaire et la galaxie s'ouvrent.
+	## La fusée de la dernière mission a décollé : les âges suivants, le système solaire et la galaxie s'ouvrent.
 	if etoiles.is_empty():
 		charger()
-	return univers or etoiles.all(func(x): return x > 0)
+	return univers or (not etoiles.is_empty() and etoiles[-1] > 0)
+
+static func dernier_age() -> int:
+	## L'âge le plus avancé que l'on puisse choisir dans les parties libres.
+	return Simulation.DERNIER if terminee() else Simulation.FUSEE
 
 static func didacticiel_fini() -> void:
 	forme = true

@@ -71,6 +71,8 @@ static func preparer(s: Simulation, id: int, difficulte: int) -> void:
 			_garnison(s, j, Vector2i(g["ou"][0], g["ou"][1]) * s.n / 100, g["unites"], true)
 	_viser(s)
 
+const ACQUIS := ["tuer", "detruire", "tech", "convertir", "vaincre"]  # une fois fait, rien ne peut le reprendre
+
 static func lieu_de(s: Simulation, o: Dictionary) -> Vector2i:
 	## Case à atteindre : le foyer d'un allié ("camp") ou un point de la carte en % ("ou").
 	if o.has("camp"):
@@ -161,7 +163,7 @@ static func verifier(s: Simulation) -> void:
 		var a := avancement(s, o)
 		var ok: bool = a[0] >= a[1]
 		# Un objectif de réserve ou de durée peut se reperdre, pas les autres
-		if not ok and e["faits"][i] and o["type"] != "stock":
+		if not ok and e["faits"][i] and (o["type"] != "stock" or o.get("garde", false)):
 			ok = true
 		if ok and not e["faits"][i]:
 			s.evenements.append({"t": "objectif", "i": i})
@@ -176,8 +178,15 @@ static func verifier(s: Simulation) -> void:
 		tous = tous and ok
 	if m.has("bonus") and not e["bonus"]:
 		var ab := avancement(s, m["bonus"])
-		if not m["bonus"].get("fin", false) or tous:
-			e["bonus"] = ab[0] >= ab[1]
+		var tenu: bool = ab[0] >= ab[1]
+		if not m["bonus"].get("fin", false) or tous or m["bonus"]["type"] in ACQUIS:
+			e["bonus"] = tenu
+			if tenu:
+				s.evenements.append({"t": "bonus", "tenu": true, "fin": tous})
+		elif tenu != e.get("voie", tenu):
+			# « Garder dix guerriers » : on prévient quand c'est en passe d'être gagné, ou perdu
+			s.evenements.append({"t": "bonus_voie", "tenu": tenu})
+		e["voie"] = tenu
 	# Défaites
 	if e["perdu"] == "":
 		if m["camps"][0].get("base", "normale") != "aucune":
@@ -243,6 +252,14 @@ static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
 	s._deplacer_groupe(j, ids, but * 1000 + Vector2i(500, 500), Entite.ASSAUT)
 	s.evenements.append({"t": "vague", "j": j, "x": ou.x * 1000, "y": ou.y * 1000})
 
+static func paree(s: Simulation) -> bool:
+	## Tout est-il prêt pour le décollage ? Chaque étape avant la dernière doit être faite.
+	var l: Array = fiche(s)["objectifs"]
+	for i in l.size():
+		if l[i]["type"] != "fusee" and not s.mission["faits"][i]:
+			return false
+	return true
+
 static func avancement(s: Simulation, o: Dictionary) -> Array:
 	## [où on en est, ce qu'il faut]
 	var n: int = o.get("n", 1)
@@ -275,6 +292,9 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 			n = o.get("n", total)
 			return [mini(n, total - reste), n]
 		"allie": return [1 if not s.joueurs[o["joueur"]]["elimine"] else 0, 1]
+		"equipage":  # des colons installés dans la fusée
+			var bord: Array = s.batiments[0].filter(func(b): return b.type == "fusee" and b.fini)
+			return [0 if bord.is_empty() else mini(n, s.abrites(bord[0])), n]
 		"fusee": return [1 if s.gagnant == 0 else 0, 1]
 		"atteindre":
 			var l := lieu_de(s, o)

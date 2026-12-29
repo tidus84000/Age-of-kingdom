@@ -62,5 +62,19 @@
    "qui": "Commandante Ama",
    "texte": "Dix mille ans qu'on la porte. On ne va pas la lâcher maintenant."
   }
+ ],
+ "fin": [
+  {
+   "de": 0.8,
+   "a": 3.68,
+   "qui": "Commandante Ama",
+   "texte": "Tout le monde est à bord ? Alors, allumage."
+  },
+  {
+   "de": 20.4,
+   "a": 24.17,
+   "qui": "Commandante Ama",
+   "texte": "Ici, il n'y a pas de vent. Elle ne s'éteindra plus jamais."
+  }
  ]
 }

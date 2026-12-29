@@ -22,7 +22,10 @@ const LOURDES := 10  # décalage des cartes de passage réservées aux montés e
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport", "marchand"]
 const CIVILS := ["villageois", "peche", "charrette", "marchand"]
-const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo"]
+const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo", "vaisseau"]
+const COMPTEES := ["charrette", "marchand", "titan", "vaisseau"]  # unités en nombre limité
+const DERNIER := 14  # voyage interstellaire
+const FUSEE := 9  # au-delà, il faut avoir décollé
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
 const PAISIBLES := ["transport", "ballon", "cargo"]  # n'attaquent jamais
 const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
@@ -74,6 +77,7 @@ var pieges := {}  # case -> piège ou obstacle, voir Pieges
 var _liens := {}  # île -> île à laquelle un pont la rattache
 var _pays_ponts := {}
 var _conversions: Array = []
+var apres := false  # les âges d'après la fusée sont-ils ouverts ? (campagne terminée)
 var mission := {}  # état de la mission de campagne, vide en partie libre
 var unites: Array = []  # par joueur ; la dernière liste = animaux
 var batiments: Array = []
@@ -102,6 +106,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 	s.departs = c.departs
 	s.relief = c.relief
 	s.planete = options.get("planete", "")
+	s.apres = (options.get("apres", false) or age > FUSEE) and not options.has("mission")
 	s.climat = options.get("climat", 0) if s.planete == "" else 0
 	s._maj_climat()
 	s._preparer(camps.size())
@@ -117,7 +122,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		for i in age:
 			voies.append("a" if (p_graine + i + j) % 2 == 0 else "b")
 		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
-			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "attente": [], "techs": [],
+			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "envol": s.apres and (age > FUSEE or s.planete != ""), "attente": [], "techs": [],
 			"extra": options.get("regles", []) + camps[j].get("acquis", []),
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
 		s.stats.append(s._calculer(j))
@@ -412,6 +417,16 @@ func en_file(j: int) -> int:
 			n += 0 if x.begins_with("@") else 1
 	return n
 
+func manque(j: int, type: String) -> Dictionary:
+	## Ressource -> quantité qui manque pour payer une unité ou un bâtiment.
+	var r := {}
+	var c := cout(j, type)
+	for x in c:
+		var m: int = c[x] - joueurs[j]["stock"][Donnees.ressources["ordre"].find(x)]
+		if m > 0:
+			r[x] = m
+	return r
+
 func commandes_de(j: int, type: String) -> int:
 	var n := 0
 	for b in batiments[j]:
@@ -439,6 +454,8 @@ func peut_reparer(j: int) -> bool:
 	return joueurs[j]["age"] >= AGE_REPARER
 
 func debloque(j: int, type: String) -> bool:
+	if type == "fusee" and apres and joueurs[j].get("envol", false):
+		return false
 	if type == "fusee" and (planete != "" or mission.get("sans_fusee", false)):
 		return false
 	if type in mission.get("permis", []):
@@ -446,7 +463,9 @@ func debloque(j: int, type: String) -> bool:
 	return stats[j][type].get("age", 0) <= joueurs[j]["age"]
 
 func age_max(j: int) -> int:
-	return mission.get("age_max", 9) if j == 0 or not mission.is_empty() else 9
+	if not mission.is_empty():
+		return mission.get("age_max", FUSEE)
+	return DERNIER if apres and joueurs[j].get("envol", false) else FUSEE
 
 func ressource_ouverte(j: int, i: int) -> bool:
 	return Donnees.ressources["age"][i] <= joueurs[j]["age"]
@@ -755,12 +774,16 @@ func _executer(c: Dictionary) -> void:
 			# Sans les ressources, l'unité est mise en attente au lieu d'être refusée
 			# `batiments` : liste choisie par le joueur, où l'on répartit la formation (vide = tous)
 			var ou: Array = c.get("batiments", [])
+			var mises := 0
 			for k in clampi(c.get("nombre", 1), 1, 10):
 				if champion_pris(j, c["type"]):
 					return
 				if not _former(j, c["type"], ou) and c.get("attendre", false) and debloque(j, c["type"]):
 					if joueurs[j]["attente"].size() < ATTENTE_MAX:
 						joueurs[j]["attente"].append([c["type"], ou])
+						mises += 1
+			if mises > 0:
+				evenements.append({"t": "attente", "j": j, "type": c["type"], "n": mises, "rang": joueurs[j]["attente"].size(), "manque": manque(j, c["type"])})
 		"rechercher":
 			var x: String = c["tech"]
 			var b: Entite = ents.get(c["batiment"])
@@ -957,7 +980,7 @@ func _mes_unites(j: int, ids: Array) -> Array:
 
 func _former(j: int, type: String, ou: Array) -> bool:
 	## La file la plus courte parmi les bâtiments permis reçoit l'unité.
-	if not debloque(j, type) or not peut_payer(j, cout(j, type)) or (type in Economie.RELAIS and nombre(j, type) + commandes_de(j, type) >= limite(j, type)):
+	if not debloque(j, type) or not peut_payer(j, cout(j, type)) or (type in COMPTEES and nombre(j, type) + commandes_de(j, type) >= limite(j, type)):
 		return false
 	var choix: Entite = null
 	for b in batiments[j]:
@@ -1554,22 +1577,43 @@ func _revenus() -> void:
 					joueurs[j]["stock"][0] += viande
 					joueurs[j]["bilan"]["recolte"] += viande
 					evenements.append({"t": "enclos", "j": j, "id": b.id, "x": b.x, "y": b.y, "n": viande})
-		if joueurs[j]["age"] < 9:
+		if tour % 20 == 0 and joueurs[j]["age"] > FUSEE:
+			for b in batiments[j]:
+				if b.type in ["station", "terraformeur"] and b.fini and b.pv > 0:
+					var rev: Dictionary = carac(b)["revenu"]
+					for r in rev:
+						Economie.gagner(self, j, Donnees.ressources["ordre"].find(r), rev[r])
+		if joueurs[j]["age"] < FUSEE:
 			continue
 		var prete := false
+		var engin: Entite = null
 		for b in batiments[j]:
-			if b.type == "fusee" and b.fini and b.pv > 0 and (j == 0 or mission.is_empty()):  # en campagne, seule celle du joueur décolle
+			# La fusée, puis la Porte galactique tout au bout. En campagne, seule celle du joueur décolle, une fois tout préparé
+			if b.type in ["fusee", "portail"] and b.fini and b.pv > 0 and (mission.is_empty() or (j == 0 and Mission.paree(self))):
 				prete = true
+				engin = b
 		if not prete:
 			joueurs[j]["compte"] = 0
 		elif joueurs[j]["compte"] == 0:
 			joueurs[j]["compte"] = DUREE_FUSEE
-			evenements.append({"t": "fusee", "j": j})
+			evenements.append({"t": "fusee", "j": j, "porte": engin.type == "portail"})
 		else:
 			joueurs[j]["compte"] -= 1
 			if joueurs[j]["compte"] == 1:
-				gagnant = j
-				evenements.append({"t": "decollage", "j": j})
+				evenements.append({"t": "decollage", "j": j, "id": engin.id, "x": engin.x, "y": engin.y, "porte": engin.type == "portail"})
+				if apres and engin.type == "fusee":
+					_partir_aux_etoiles(j, engin)
+				else:
+					gagnant = j
+
+func _partir_aux_etoiles(j: int, f: Entite) -> void:
+	## La fusée s'en va : les âges suivants s'ouvrent. Ceux qui s'y abritaient restent au sol.
+	joueurs[j]["envol"] = true
+	joueurs[j]["compte"] = 0
+	for u in unites[j]:
+		if u.abri == f.id:
+			_sortir(u)
+	_oter(f)
 
 func _verifier_fin() -> void:
 	if not mission.is_empty():
@@ -3092,7 +3136,7 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	if c.get("champion", false):
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
-	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][joueurs[maxi(0, a.joueur)]["age"]]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
+	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][mini(9, joueurs[maxi(0, a.joueur)]["age"])]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
 		_secourir(v, a)
 	if v.pv <= 0:
@@ -3235,7 +3279,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "apres": apres, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -3245,6 +3289,7 @@ static func charger(d: Dictionary) -> Simulation:
 	Mission.moderniser(d["mission"])
 	for k in ["tour", "n", "pop_max", "departs", "graine", "joueurs", "eau", "prochain_id", "gagnant", "inaccessibles", "mission", "planete", "relief"]:
 		s.set(k, d[k])
+	s.apres = d.get("apres", false)
 	s.climat = d.get("climat", 0)
 	s.faune = d.get("faune", 0)
 	s.faune_but = d.get("faune_but", 0)

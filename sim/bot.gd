@@ -159,8 +159,12 @@ func _economie(s: Simulation) -> void:
 	if age >= 2 and s.nombre(j, "marche") < (1 if r["cadence"] > 20 else 2) and vill >= 10:
 		if _batir(s, "marche", foyer, 6):
 			return
-	if age == 9 and s.nombre(j, "fusee") == 0 and guerriers >= r["vague"] and r["cadence"] < 40:
-		if _batir(s, "fusee", foyer, 7):
+	for x in ["fusee", "portail"]:
+		if age >= s.stats[j][x]["age"] and s.debloque(j, x) and s.nombre(j, x) == 0 and guerriers >= r["vague"] and r["cadence"] < 40:
+			if _batir(s, x, foyer, 7):
+				return
+	for x in ["station", "terraformeur"]:
+		if age > 9 and s.debloque(j, x) and s.nombre(j, x) < (2 if r["cadence"] < 25 else 1) and _batir(s, x, foyer, 6):
 			return
 	if s.nombre(j, "tour") < r["tours"] + age / 3 and guerriers >= 5:
 		if _batir(s, "tour", foyer, 5):
@@ -192,7 +196,7 @@ func _economie(s: Simulation) -> void:
 	_pieger(s, foyer, guerriers)
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
-	if age < 9 and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
+	if age < s.age_max(j) and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
 		var prix: Dictionary = Donnees.ages[age + 1]["cout"]
 		if s.peut_payer(j, prix):
 			memoire["age_t"] = s.tour
@@ -212,6 +216,9 @@ func _economie(s: Simulation) -> void:
 			if b.type == "eglise" and b.fini and b.file.is_empty() and s.nombre(j, "pretre") < 1 + guerriers / 14:
 				_ordre(s, {"t": "former", "type": "pretre", "batiments": [b.id]})
 			elif b.type == "aerodrome" and b.fini and b.file.is_empty():
+				if s.debloque(j, "vaisseau") and s.nombre(j, "vaisseau") == 0 and s.peut_payer(j, s.cout(j, "vaisseau")):
+					_ordre(s, {"t": "former", "type": "vaisseau", "batiments": [b.id]})
+					continue
 				var avions := s.nombre(j, "chasseur") + s.nombre(j, "bombardier") + s.nombre(j, "helico")
 				if avions < r["armee"] / 7:
 					_ordre(s, {"t": "former", "type": "bombardier" if avions % 3 == 0 or not s.debloque(j, "chasseur") else ("helico" if avions % 3 == 1 and s.debloque(j, "helico") else "chasseur"), "batiments": [b.id]})
@@ -273,12 +280,12 @@ func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
 	var ordre: Array = Donnees.ressources["ordre"]
 	# La pierre ne sert plus à évoluer après la Renaissance, mais centrales, silos et tours en demandent
 	var besoin := [260, 340, 60 + 50 * age, 0, 0, 0]
-	if age < 9:
+	if age < s.age_max(j):
 		for i in 6:
 			besoin[i] += Donnees.ages[age + 1]["cout"].get(ordre[i], 0)
 	else:
 		for i in 6:
-			besoin[i] += s.cout(j, "fusee").get(ordre[i], 0)
+			besoin[i] += s.cout(j, "fusee" if age == 9 else "portail").get(ordre[i], 0)
 	for l in LIGNES:
 		if s.debloque(j, l):
 			for i in 6:
@@ -419,7 +426,7 @@ func _frapper_loin(s: Simulation) -> void:
 				for autre in memoire["vus"]:
 					var w: Entite = s.ents.get(autre)
 					if w and absi(w.x - v.x) < 4000 and absi(w.y - v.y) < 4000 and s.ennemis(j, w.joueur):
-						k += 8 if w.type == "fusee" else (3 if w.type in ["foyer", "chateau", "silo", "centrale"] else 1)
+						k += 8 if w.type in ["fusee", "portail"] else (3 if w.type in ["foyer", "chateau", "silo", "centrale"] else 1)
 				# On ne souffle pas ses propres troupes
 				for u in s.unites[j]:
 					if absi(u.x - v.x) < 5000 and absi(u.y - v.y) < 5000:
@@ -757,7 +764,7 @@ func _objectif(s: Simulation, centre: Vector2i) -> Vector2i:
 			var d := absi(b.x - centre.x) + absi(b.y - centre.y)
 			if b.type == "foyer":
 				d -= 6000
-			elif b.type == "fusee":
+			elif b.type in ["fusee", "portail"]:
 				d -= 60000
 			elif b.type == "champ":
 				d += 20000

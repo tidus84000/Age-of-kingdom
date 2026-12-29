@@ -718,6 +718,7 @@ func _derouler() -> void:
 	await pieges()
 	await arrets()
 	await recoltes()
+	await etoiles()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1642,3 +1643,121 @@ func recoltes() -> void:
 	await attendre(0.3)
 	await image("e6_marche")
 	e.quitter.emit()
+
+func etoiles() -> void:
+	## Âges d'après la fusée : fermés, puis ouverts ; la dernière mission, son film et l'épilogue ; l'avis de ressources manquantes.
+	var avant := [Campagne.etoiles.duplicate(), Campagne.univers]
+	Campagne.univers = false
+	Campagne.etoiles.fill(0)
+	p.menu()
+	Campagne.etoiles.fill(0)
+	Campagne.univers = false
+	verifier("campagne à faire : l'âge spatial est le dernier choix", Campagne.dernier_age() == 9)
+	# Commander sans les ressources
+	p._partie(Simulation.nouvelle(12, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "inde", "niveau": 0, "equipe": 1}], {"taille": 48, "age": 3}), {})
+	await attendre(0.3)
+	var e: Partie = p.ecran
+	poser("camp", 5, 5)
+	e.sim.joueurs[0]["stock"] = [12, 8, 0, 0, 0, 0]
+	e.hud.onglet = "former"
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await bouton(e.sim.stats[0]["tir"]["nom"])
+	avancer(1)
+	await attendre(0.3)
+	verifier("ce qui manque s'affiche, et la file d'attente", is_instance_valid(e.hud._avis) and e.hud._avis.find_children("*", "Label", true, false).any(func(l): return "file d'attente" in l.text) and e.hud._avis.find_children("*", "Label", true, false).any(func(l): return "Il manque" in l.text))
+	await image("f0_avis")
+	# Objectif facultatif : étoile en bonne voie, puis gagnée au milieu de l'écran
+	p.commencer(0)
+	await attendre(0.3)
+	e = p.ecran
+	var hb: Hud = e.hud
+	verifier("étoile du bonus vide au départ", hb._bonus.visible and hb._bonus_l[0][0].etat == 0)
+	e.sim.mission["tues"]["mammouth"] = 2
+	avancer(12)
+	await attendre(0.9)
+	verifier("bonus acquis : l'étoile éclate et se remplit", e.sim.mission["bonus"] and is_instance_valid(hb._fete) and hb._bonus_l[0][0].etat == 2)
+	await image("f7_bonus")
+	await attendre(3.6)
+	await image("f8_liste")
+	# Dernière mission : la fusée s'envole, le film, l'épilogue
+	var id: int = Donnees.campagne["missions"].size() - 1
+	p.commencer(id)
+	await attendre(0.3)
+	e = p.ecran
+	riche(e)
+	var f: Entite = null
+	for d in range(4, 24):
+		for x in range(-d, d + 1):
+			for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+				var c0: Vector2i = e.sim.departs[0] + Vector2i(x, y)
+				if f == null and e.sim.peut_placer("fusee", c0.x, c0.y, 0, 0):
+					f = e.sim._creer_batiment("fusee", 0, c0.x, c0.y, true)
+	avancer(20)
+	e.zoom = 0.9
+	e.centre = Monde.vers_ecran(f.x, f.y) + Vector2(0, -120)
+	e._cadrer()
+	e.selectionner(e.sim.unites[0].filter(func(u): return u.type == "villageois").slice(0, 4).map(func(u): return u.id))
+	e._aider(e.monde.selection.duplicate(), f)
+	avancer(300)
+	verifier("quatre colons à bord", e.sim.abrites(f) == 4)
+	e.selectionner([f.id])
+	await attendre(0.3)
+	await image("f1_compte")
+	f.pv_max = 900000000
+	f.pv = f.pv_max
+	for i in 1200:
+		if e.sim.gagnant == -2:
+			avancer(1)
+	verifier("décollage", e.sim.gagnant == 0)
+	await attendre(1.6)
+	await image("f2_envol")
+	await attendre(4.6)
+	verifier("le film de fin suit", p.ecran is Film and p.ecran.acte_ == Film.FIN)
+	await attendre(0.5)
+	await bouton("Passer")
+	await attendre(0.4)
+	verifier("épilogue et âges ouverts", p.ecran is Menu and p.ecran._nom_page == "Epilogue" and Campagne.dernier_age() == 14)
+	await image("f3_epilogue")
+	await bouton("Essayer les nouveaux âges")
+	await attendre(0.3)
+	await image("f4_preparation")
+	verifier("âge orbital choisi", p.ecran.choix["age"] == 10)
+	# Tous les bâtiments et les unités nouvelles
+	for a in [10, 12, 14]:
+		p._partie(Simulation.nouvelle(12, [{"civ": "europe", "niveau": 0, "equipe": 0}, {"civ": "russie", "niveau": 0, "equipe": 1}], {"taille": 64, "age": a, "apres": true, "tresors": false}), {})
+		await attendre(0.3)
+		e = p.ecran
+		var s := e.sim
+		riche(e)
+		e.monde.tout_reveler()
+		for x in [["station", 5, -3], ["terraformeur", 5, 2], ["atelier", -5, 3], ["aerodrome", -5, -3], ["portail", 1, 6], ["camp", 1, -6]]:
+			if s.debloque(0, x[0]):
+				poser(x[0], x[1], x[2])
+		var c: Vector2i = s.departs[0]
+		for x in ["titan", "vaisseau", "melee", "lance", "tir", "monte"]:
+			if s.debloque(0, x):
+				for k in (1 if x in ["titan", "vaisseau"] else 3):
+					s._creer_unite(x, 0, s.case_libre_autour(s.batiments[0][0], c + Vector2i(9, 9)))
+		avancer(2)
+		e.zoom = 0.8
+		e.centre = Monde.vers_ecran(c.x * 1000 + 1500, c.y * 1000 + 2500)
+		e._cadrer()
+		var t: Array = s.unites[0].filter(func(u): return u.type == "titan")
+		e.selectionner([t[0].id] if t else [])
+		await attendre(0.6)
+		await image("f5_age%d" % a)
+	e.selectionner(e.sim.batiments[0].filter(func(b): return b.type == "atelier").map(func(b): return b.id))
+	await attendre(0.3)
+	await bouton("Titan stellaire")
+	avancer(2)
+	verifier("titan commandé", e.sim.commandes_de(0, "titan") == 1)
+	e.hud.onglet = "batir"
+	e.hud.cat_batir = 1
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await image("f6_batir")
+	e.quitter.emit()
+	Campagne.etoiles = avant[0]
+	Campagne.univers = avant[1]
+	Campagne.enregistrer()

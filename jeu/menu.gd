@@ -4,7 +4,7 @@ extends Control
 
 signal lancer(camps: Array, options: Dictionary)
 signal continuer
-signal revoir(id: int)
+signal revoir(id: int, acte: int)
 signal mission(id: int)
 signal didacticiel_choisi(chapitre: int)
 signal galaxie(g: Galaxie)
@@ -17,7 +17,7 @@ const CARTES := ["lac", "baies", "terres", "iles", "lac"]
 
 const FAUNES := ["Paisible", "Sauvage"]  # les prédateurs attaquent-ils les villageois ?
 const CIELS := ["Toujours beau", "Changeant"]  # météo et nuit
-var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0, "climat": 1, "faune": 1}
+var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0, "climat": 1, "faune": 1, "fin": 1}
 const CARACTERES := ["", "equilibre", "agressif", "batisseur", "savant"]
 var reseau: Reseau
 var pseudo := ""
@@ -38,6 +38,7 @@ func _ready() -> void:
 	pseudo = c.get_value("choix", "pseudo", "")
 	Campagne.charger()
 	Conquete.charger()
+	choix["age"] = mini(choix["age"], Campagne.dernier_age())
 	reseau.salon_change.connect(func(): if _nom_page == "Salon": salon())
 	reseau.trouve_change.connect(func(): if _nom_page == "Amis": amis())
 	resized.connect(queue_redraw)
@@ -94,7 +95,7 @@ func accueil() -> void:
 	var haut := HBoxContainer.new()
 	haut.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(haut)
-	var t := Style.etiquette("Age of Kingdom", 62, Style.CREME, Style.logo)
+	var t := Style.etiquette("Everflame Kingdom", 62, Style.CREME, Style.logo)
 	t.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
 	t.add_theme_constant_override("shadow_offset_y", 4)
 	var tv := VBoxContainer.new()
@@ -518,7 +519,7 @@ func salon() -> void:
 	q.add_theme_constant_override("separation", 8)
 	r.add_child(q)
 	for x in [["Carte", "taille", 0, 3, func(i): return TAILLES[i].capitalize()], ["Relief", "relief", 0, 3, func(i): return RELIEFS[i]],
-			["Âge de départ", "age", 0, 9, func(i): return Donnees.ages[i]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize()],
+			["Âge de départ", "age", 0, Campagne.dernier_age(), nom_age],
 			["Équipes", "equipes", 0, 1, func(i): return ["Chacun pour soi", "Tous contre bots"][i]], ["Ciel", "climat", 0, 1, func(i): return CIELS[i]], ["Faune", "faune", 0, 1, func(i): return FAUNES[i]], ["Bots", "bots", 0, 5, str], ["Niveau des bots", "niveau", 1, 5, func(i): return NIVEAUX[i]], ["Style des bots", "style", 0, 4, nom_caractere]]:
 		var l := HBoxContainer.new()
 		l.add_theme_constant_override("separation", 6)
@@ -665,7 +666,9 @@ func campagne(choisie: int) -> void:
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
 	if Film.existe(acte):
-		f.add_child(Style.bouton("Voir le film de l'acte %d" % (acte + 1), func(): revoir.emit(choisie), Vector2(0, 58)))
+		f.add_child(Style.bouton("Voir le film de l'acte %d" % (acte + 1), func(): revoir.emit(choisie, acte), Vector2(0, 58)))
+	if choisie == Donnees.campagne["missions"].size() - 1 and Campagne.etoiles[choisie] > 0 and Film.existe(Film.FIN):
+		f.add_child(Style.bouton("Revoir le décollage", func(): revoir.emit(choisie, Film.FIN), Vector2(0, 58)))
 	# Bas : peuple, difficulté, lancement
 	var a := HBoxContainer.new()
 	a.add_theme_constant_override("separation", 10)
@@ -685,6 +688,36 @@ func campagne(choisie: int) -> void:
 	go.add_theme_font_override("font", Style.titre)
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	a.add_child(go)
+
+func epilogue(etoiles: int) -> void:
+	## Après le film de fin : ce que la campagne vient d'ouvrir.
+	var m := _nouvelle_page("Epilogue")
+	var c := CenterContainer.new()
+	c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	m.add_child(c)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = 820
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 10)
+	p.add_child(v)
+	for x in [["Campagne terminée", 44, Style.OCRE], ["★".repeat(etoiles) + "☆".repeat(3 - etoiles), 44, Style.OCRE], [Donnees.campagne["missions"][-1]["fin"], 21, Style.CREME], ["Tu viens d'ouvrir :", 19, Style.GRIS],
+			["Cinq âges après la fusée, dans toutes les parties : " + ", ".join(Donnees.ages.slice(10).map(func(a): return a["nom"].to_lower())), 21, Style.VERT],
+			["Le système solaire : huit mondes à conquérir", 21, Style.VERT], ["La course galactique", 21, Style.VERT]]:
+		var l := _texte(x[0], x[1], x[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	v.get_child(0).add_theme_font_override("font", Style.titre)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	for x in [["Retour au menu", accueil, false], ["Cap sur la Lune", func(): espace(), false], ["Essayer les nouveaux âges", func():
+			choix["age"] = Simulation.FUSEE + 1
+			choix["fin"] = 1
+			preparation(), true]]:
+		var b := Style.bouton(x[0], x[1], Vector2(0, 72), x[2])
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		h.add_child(b)
 
 func preparation() -> void:
 	var m := _nouvelle_page("Preparation")
@@ -757,19 +790,20 @@ func preparation() -> void:
 	l.add_child(_texte("Chaque rival tire son caractère au sort" if choix["style"] == 0 else Bot.STYLES[CARACTERES[choix["style"]]]["texte"], 15, Style.GRIS))
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
 	_reglage(l, "Relief", "relief", 0, 4, func(x): return RELIEFS[x])
-	_reglage(l, "Âge de départ", "age", 0, 9, func(x): return Donnees.ages[x]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize())
+	_reglage(l, "Âge de départ", "age", 0, Campagne.dernier_age(), nom_age)
+	if Campagne.terminee():
+		_reglage(l, "Victoire spatiale", "fin", 0, 1, func(x): return ["Fusée", "Porte galactique"][x])
 	# Deux choix à deux valeurs : une touche suffit pour basculer
 	var nature := HBoxContainer.new()
 	nature.add_theme_constant_override("separation", 8)
-	for x in [["Ciel", "climat", CIELS], ["Faune", "faune", FAUNES]]:
+	for x in [["Ciel", "climat", CIELS], ["Faune", "faune", FAUNES], ["Allié", "allie", ["Non", "Oui"]]]:
 		var b := Style.bouton("%s : %s" % [x[0], x[2][choix[x[1]]].to_lower()], func():
 			choix[x[1]] = 1 - choix[x[1]]
 			preparation(), Vector2(0, 56))
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
-		b.add_theme_font_size_override("font_size", 18)
+		b.add_theme_font_size_override("font_size", 16)
 		nature.add_child(b)
 	l.add_child(nature)
-	_reglage(l, "Avec un allié", "allie", 0, 1, func(x): return ["Non", "Oui"][x])
 	# Lancement
 	var a := HBoxContainer.new()
 	a.add_theme_constant_override("separation", 10)
@@ -787,6 +821,10 @@ static func caractere(i: int) -> String:
 
 static func nom_caractere(i: int) -> String:
 	return "Au hasard" if i == 0 else Bot.STYLES[CARACTERES[i]]["nom"]
+
+static func nom_age(i: int) -> String:
+	## Nom court, pour tenir dans un réglage.
+	return Donnees.ages[i]["nom"].trim_prefix("Âge ").trim_prefix("de ").trim_prefix("du ").capitalize() if i < 10 else ["Orbital", "Terraformation", "Fusion", "Mondes", "Interstellaire"][i - 10]
 
 func _texte(s: String, taille: int, c: Color) -> Label:
 	var l := Style.etiquette(s, taille, c)
@@ -826,4 +864,4 @@ func _partir(o: Dictionary) -> void:
 		camps.append({"civ": autres[i % autres.size()], "niveau": o["niveau"], "style": caractere(o.get("style", choix["style"])), "equipe": 0 if allie else (1 if o["allie"] == 1 else i + 1)})
 	# La carte s'agrandit d'elle-même s'il y a trop de monde pour elle
 	var taille: int = maxi(o["taille"], [0, 0, 0, 1, 2, 2, 3][camps.size()])
-	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "climat": o.get("climat", choix["climat"]), "faune": o.get("faune", choix["faune"]), "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})
+	lancer.emit(camps, {"taille": Carte.TAILLES[TAILLES[taille]], "age": o["age"], "apres": Campagne.terminee() and choix["fin"] == 1, "climat": o.get("climat", choix["climat"]), "faune": o.get("faune", choix["faune"]), "relief": CARTES.slice(0, 4).pick_random() if o.get("relief", 0) == 4 else CARTES[o.get("relief", 0)]})

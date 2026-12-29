@@ -40,6 +40,18 @@
    [
     9,
     "Dôme capital"
+   ],
+   [
+    10,
+    "Colonie mère"
+   ],
+   [
+    12,
+    "Arche à fusion"
+   ],
+   [
+    14,
+    "Nexus stellaire"
    ]
   ],
   "role": "Cœur de ton peuple : forme les villageois et reçoit les récoltes. S'il n'en reste aucun, la partie est perdue.",
@@ -83,6 +95,10 @@
    [
     9,
     "Habitat"
+   ],
+   [
+    11,
+    "Biodôme"
    ]
   ],
   "role": "+6 places de population",
@@ -131,6 +147,10 @@
    [
     8,
     "Serre"
+   ],
+   [
+    11,
+    "Ferme climatique"
    ]
   ],
   "role": "Nourriture sans fin pour 2 villageois",
@@ -215,6 +235,10 @@
    [
     9,
     "Hangar"
+   ],
+   [
+    12,
+    "Forge de titans"
    ]
   ],
   "role": "Forme les montés, puis les blindés et les engins de siège",
@@ -229,7 +253,8 @@
   "forme": [
    "monte",
    "siege",
-   "belier"
+   "belier",
+   "titan"
   ],
   "armure": 0
  },
@@ -268,6 +293,10 @@
    [
     5,
     "Tourelle"
+   ],
+   [
+    12,
+    "Tour à fusion"
    ]
   ],
   "role": "Voit loin, tire sur les ennemis et abrite 5 villageois",
@@ -423,6 +452,10 @@
    [
     9,
     "Citadelle orbitale"
+   ],
+   [
+    13,
+    "Citadelle-monde"
    ]
   ],
   "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois et forme ton unité unique et ton champion. Trois au plus.",
@@ -578,6 +611,10 @@
    [
     9,
     "Astroport"
+   ],
+   [
+    13,
+    "Chantier spatial"
    ]
   ],
   "role": "Forme ballons, avions de transport, chasseurs, bombardiers et hélicoptères. L'aviation survole murs, forêts et mers.",
@@ -612,7 +649,8 @@
    "cargo",
    "chasseur",
    "bombardier",
-   "helico"
+   "helico",
+   "vaisseau"
   ]
  },
  "fusee": {
@@ -623,7 +661,7 @@
     "Fusée"
    ]
   ],
-  "role": "Construis-la puis protège-la 90 secondes : c'est la victoire spatiale !",
+  "role": "Construis-la, puis protège-la 90 secondes : elle s'envole vers les étoiles.",
   "cout": {
    "nourriture": 800,
    "pierre": 600,
@@ -636,7 +674,8 @@
   "taille": 4,
   "vision": 7,
   "armure": 0,
-  "limite": 1
+  "limite": 1,
+  "abri": 6
  },
  "centrale": {
   "age": 7,
@@ -648,6 +687,10 @@
    [
     9,
     "Réacteur à fusion"
+   ],
+   [
+    12,
+    "Étoile captive"
    ]
   ],
   "role": "Produit de l'énergie toute seule. Protège-la : détruite, elle explose et souffle tout autour.",
@@ -1138,5 +1181,83 @@
   "pierre": 4,
   "metal": 5,
   "limite": 2
+ },
+ "station": {
+  "noms": [
+   [
+    10,
+    "Ascenseur orbital"
+   ],
+   [
+    13,
+    "Quai des mondes"
+   ]
+  ],
+  "role": "Ramène tout seul du métal et de l'or des astéroïdes.",
+  "age": 10,
+  "cout": {
+   "metal": 260,
+   "or": 120,
+   "energie": 120
+  },
+  "temps": 420,
+  "pv": 420,
+  "taille": 2,
+  "vision": 8,
+  "armure": 0,
+  "limite": 2,
+  "revenu": {
+   "metal": 3,
+   "or": 2
+  }
+ },
+ "terraformeur": {
+  "noms": [
+   [
+    11,
+    "Terraformeur"
+   ],
+   [
+    14,
+    "Jardin de mondes"
+   ]
+  ],
+  "role": "Fait pousser toute seule de la nourriture et du bois.",
+  "age": 11,
+  "cout": {
+   "metal": 220,
+   "energie": 160
+  },
+  "temps": 400,
+  "pv": 480,
+  "taille": 2,
+  "vision": 6,
+  "armure": 0,
+  "limite": 2,
+  "revenu": {
+   "nourriture": 4,
+   "bois": 3
+  }
+ },
+ "portail": {
+  "noms": [
+   [
+    14,
+    "Porte galactique"
+   ]
+  ],
+  "role": "Construis-la puis protège-la 90 secondes : c'est la victoire finale !",
+  "age": 14,
+  "cout": {
+   "metal": 2200,
+   "or": 1600,
+   "energie": 2600
+  },
+  "temps": 3000,
+  "pv": 2200,
+  "taille": 4,
+  "vision": 9,
+  "armure": 0,
+  "limite": 1
  }
 }

@@ -1,14 +1,14 @@
-# Age of Kingdom
+# Everflame Kingdom
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.17.** Dix âges, six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.18.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
 ## Jouer
 
-Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/tidus84000/Age-of-kingdom/releases/tag/essai) et ouvre-le sur un téléphone Android 64 bits.
+Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.com/tidus84000/Age-of-kingdom/releases/tag/essai) et ouvre-le sur un téléphone Android 64 bits.
 
 | Geste | Effet |
 |---|---|
@@ -70,6 +70,10 @@ Télécharge `age-of-kingdom.apk` dans la [version d'essai](https://github.com/t
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
 **Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et son compteur est doré. Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
+
+**Nom et progression :** le jeu s'est d'abord appelé Age of Kingdom. L'identifiant Android (`io.github.tidus84000.ageofkingdom`) et la clé de signature ne doivent pas changer : c'est ce qui permet à une mise à jour de garder les parties et la campagne.
+
+**Après la fusée :** la dernière mission de la campagne prépare un décollage (réservoirs, fusée, équipage, compte à rebours), suivi du film `outils/films/fin.py`. Elle ouvre partout cinq âges de plus : Colonies orbitales, Terraformation, Fusion, Vaisseaux-mondes et Voyage interstellaire. En partie libre, la fusée n'est alors plus la fin mais le passage vers ces âges, et c'est la Porte galactique qui fait gagner ; un réglage permet de garder la fusée comme victoire. Images : `outils/rendu/espace.py`.
 
 **Récoltes :** `sim/economie.gd` réunit les façons d'obtenir pierre, métal, or et pétrole sans aller-retour. Mine (bronze, 5 villageois à l'abri, 4 au plus), derrick (industriel, 3 au plus) et plateforme en mer (guerres mondiales, 2 au plus, demande un port) se posent sur un gisement et le vident ; détruits, le reste demeure dans le sol. La fonderie (fer, 2 au plus) change bois et pierre en métal. Charrettes et navires marchands relient seuls les deux marchés ou ports les plus éloignés, alliés compris. S'y ajoutent les épaves des machines (dès l'âge industriel), les débris des engins de bois (à terre pour les villageois, en mer pour les bateaux de pêche), les trésors à ramasser, les gisements riches au centre, et les améliorations Droit de butin (marché), Brouettes et Wagonnets (dépôt), Prospection (université). Images : `outils/rendu/economie.py`.
 

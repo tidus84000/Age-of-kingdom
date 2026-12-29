@@ -76,14 +76,14 @@ jobs:
           GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD: android
         run: |
           mkdir -p build
-          ~/godot/godot --headless --export-debug Android build/age-of-kingdom.apk
+          ~/godot/godot --headless --export-debug Android build/everflame-kingdom.apk
           ls -l build
-          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/age-of-kingdom.apk
+          $(ls -d $ANDROID_HOME/build-tools/* | tail -1)/apksigner verify --print-certs build/everflame-kingdom.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: age-of-kingdom-apk
-          path: build/age-of-kingdom.apk
+          name: everflame-kingdom-apk
+          path: build/everflame-kingdom.apk
 
       # Lien de téléchargement direct, pratique depuis le téléphone
       - name: Publier la version d'essai
@@ -93,4 +93,5 @@ jobs:
         run: |
           gh release view essai >/dev/null 2>&1 || gh release create essai --prerelease --title "Version d'essai" --target "$GITHUB_SHA" \
             --notes "Dernière version de test, reconstruite à chaque modification. Télécharge le fichier .apk et ouvre-le sur ton téléphone Android (64 bits)."
-          gh release upload essai build/age-of-kingdom.apk --clobber
+          gh release upload essai build/everflame-kingdom.apk --clobber
+          gh release delete-asset essai age-of-kingdom.apk --yes || true  # ancien nom du jeu

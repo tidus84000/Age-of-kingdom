@@ -37,10 +37,14 @@ var _ameliorations := GridContainer.new()
 var _etudes: Array = []  # recherches affichées : bâtiment, nom, texte, barre
 var _flottant: PanelContainer  # priorités, évolution ou marché
 var _objectif: Label
+var _bonus: Control  # étoiles des objectifs facultatifs
+var _bonus_l: Array = []
+var _fete: Control
 var mini: Minicarte
 var didacticiel: Didacticiel
 var _compte: Label
 var _messages := VBoxContainer.new()
+var _avis: PanelContainer
 var _modale: Control
 var _dialogue: PanelContainer
 var _vitesse: Button
@@ -54,11 +58,11 @@ var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Ressources", ["mine", "fonderie", "derrick", "plateforme"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee"]]]
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone"]]]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
+const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Ressources", ["mine", "fonderie", "derrick", "plateforme", "station", "terraformeur"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee", "portail"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -171,6 +175,23 @@ func _ready() -> void:
 	_objectif.position = Vector2(m.x + 6, m.y + 72)
 	_ombre(_objectif)
 	add_child(_objectif)
+	_bonus = VBoxContainer.new()
+	_bonus.mouse_filter = MOUSE_FILTER_IGNORE
+	_bonus.add_theme_constant_override("separation", 0)
+	_bonus.visible = false
+	add_child(_bonus)
+	for i in 2:
+		var hb := HBoxContainer.new()
+		hb.mouse_filter = MOUSE_FILTER_IGNORE
+		hb.add_theme_constant_override("separation", 6)
+		var et := Etoile.new()
+		et.custom_minimum_size = Vector2(26, 26)
+		hb.add_child(et)
+		var lb := Style.etiquette("", 20, Style.CREME)
+		_ombre(lb)
+		hb.add_child(lb)
+		_bonus.add_child(hb)
+		_bonus_l.append([et, lb])
 	_compte = Style.etiquette("", 30, Style.OCRE, Style.titre)
 	_ombre(_compte)
 	_compte.position = Vector2(m.x + 6, m.y + 100)
@@ -432,6 +453,45 @@ func dialogue(qui: String, texte: String) -> void:
 	t.tween_property(_dialogue, "modulate:a", 0.0, 0.6)
 	t.tween_callback(_dialogue.queue_free)
 
+func avis(type: String, manque: Dictionary, etat: String, c: Color) -> void:
+	## Commande sans les ressources : ce qu'il manque, et ce que devient l'unité.
+	if is_instance_valid(_avis):
+		_avis.hide()
+		_avis.queue_free()
+	_avis = PanelContainer.new()
+	_avis.mouse_filter = MOUSE_FILTER_IGNORE
+	_avis.add_theme_stylebox_override("panel", Style.boite(Color(Style.PANNEAU, 0.94), c, 2, 16, 12))
+	var h := HBoxContainer.new()
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 14)
+	_avis.add_child(h)
+	h.add_child(Style.portrait(type, 60, partie.monde.couleur(partie.moi), partie.sim.joueurs[partie.moi]["age"]))
+	var v := VBoxContainer.new()
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	v.add_theme_constant_override("separation", 2)
+	h.add_child(v)
+	v.add_child(Style.etiquette("%s : %s" % [partie.sim.stats[partie.moi][type]["nom"], etat.to_lower() if etat.begins_with("En ") else etat], 21, c))
+	var l := HBoxContainer.new()
+	l.add_theme_constant_override("separation", 6)
+	v.add_child(l)
+	if manque.is_empty():
+		l.add_child(Style.etiquette("Les bâtiments sont occupés : elle attend une place", 18, Style.CREME))
+	else:
+		l.add_child(Style.etiquette("Il manque", 18, Style.CREME))
+		for x in manque:
+			l.add_child(Style.icone("i_" + x, 28))
+			l.add_child(Style.etiquette("%d %s" % [manque[x], Donnees.ressources["noms"][Donnees.ressources["ordre"].find(x)].to_lower()], 20, Style.ROUGE.lightened(0.25)))
+	add_child(_avis)
+	_avis.set_anchors_and_offsets_preset(PRESET_CENTER_TOP)
+	_avis.grow_horizontal = GROW_DIRECTION_BOTH
+	_avis.offset_top = _messages.offset_top + 96
+	_avis.offset_left += _messages.offset_left if _messages.offset_left > 100 else 0.0
+	Son.jouer("clic", -6)
+	var t := _avis.create_tween()
+	t.tween_interval(3.4)
+	t.tween_property(_avis, "modulate:a", 0.0, 0.5)
+	t.tween_callback(_avis.queue_free)
+
 func message(s: String, c := Style.CREME) -> void:
 	for v in _messages.get_children():
 		if v.text == s:
@@ -497,7 +557,8 @@ func _process(dt: float) -> void:
 	var c := ""
 	for k in s.joueurs.size():
 		if s.joueurs[k]["compte"] > 0:
-			c += "%s : décollage dans %d s\n" % ["Ta fusée" if k == j else "Fusée (%s)" % partie.nom(k), s.joueurs[k]["compte"] / 10]
+			var porte: bool = s.joueurs[k]["age"] == Simulation.DERNIER and s.nombre(k, "portail", true) > 0
+			c += "%s : %s dans %d s\n" % [("Ta porte" if porte else "Ta fusée") if k == j else ("Porte (%s)" if porte else "Fusée (%s)") % partie.nom(k), "ouverture" if porte else "décollage", s.joueurs[k]["compte"] / 10]
 	if c != _compte.text and c != "":
 		Son.jouer("compte", -10, 950)
 	_compte.text = c
@@ -538,7 +599,7 @@ func _maj_age() -> void:
 			c.hide()
 			c.queue_free()
 		if fini:
-			_age_detail.add_child(Style.etiquette("Détruis les foyers ennemis" if s.planete != "" else "Construis la fusée !" if a == 9 and s.debloque(partie.moi, "fusee") else "Dernier âge de la mission", 16, Style.OCRE))
+			_age_detail.add_child(Style.etiquette("Détruis les foyers ennemis" if s.planete != "" and a < Simulation.DERNIER else ("Lance ta fusée pour aller plus loin" if s.apres else "Construis la fusée !") if a == 9 and s.debloque(partie.moi, "fusee") else "Ouvre la Porte galactique !" if a == Simulation.DERNIER else "Dernier âge de la mission", 16, Style.OCRE))
 		elif pret:
 			_age_detail.add_child(Style.etiquette("Touche pour évoluer !", 17, Style.OCRE))
 		else:
@@ -608,10 +669,12 @@ func _suivre_objectif() -> void:
 			if x["type"] == "temps":
 				var r: int = maxi(0, int(x["n"]) - s.tour / 10)
 				l.append("•  Temps restant  %d:%02d" % [r / 60, r % 60])
-		if m.has("bonus"):
-			l.append(("★  " if s.mission["bonus"] else "☆  ") + m["bonus"]["texte"])
 		_objectif.text = "\n".join(l)
-		_compte.position.y = _objectif.position.y + _objectif.size.y + 6
+		_bonus.visible = _objectif.visible and s.mission["id"] >= 0
+		_bonus.position = _objectif.position + Vector2(0, _objectif.get_minimum_size().y + 2)
+		_compte.position.y = _objectif.position.y + _objectif.size.y + 6 + (_bonus.size.y if _bonus.visible else 0.0)
+		if _bonus.visible:
+			_suivre_bonus(s, m)
 		return
 	if s.planete != "":
 		var mo := Conquete.fiche(s.planete)
@@ -619,6 +682,94 @@ func _suivre_objectif() -> void:
 		_compte.position.y = _objectif.position.y + 60
 		return
 	_objectif.text = "Objectif : " + ETAPES[_etape]
+
+func _suivre_bonus(s: Simulation, m: Dictionary) -> void:
+	## Une étoile par objectif facultatif : vide, dorée au bord quand il est en bonne voie, pleine quand il est acquis.
+	var acquis: bool = s.mission["bonus"]
+	var x := Mission.avancement(s, m["bonus"])
+	var voie: bool = x[0] >= x[1]
+	_bonus_l[0][0].regler(2 if acquis else (1 if voie else 0))
+	_bonus_l[0][1].text = m["bonus"]["texte"] + ("" if acquis or x[1] <= 1 else "  %d/%d" % x)
+	_bonus_l[0][1].add_theme_color_override("font_color", Style.OCRE if acquis or voie else Style.CREME)
+	var r: int = int(m["temps_or"]) - s.tour / 10
+	_bonus_l[1][0].regler(1 if r >= 0 else -1)
+	_bonus_l[1][1].text = "Finir vite  %d:%02d" % [r / 60, r % 60] if r >= 0 else "Trop tard pour l'étoile du temps"
+	_bonus_l[1][1].add_theme_color_override("font_color", Style.GRIS if r < 0 else (Style.ROUGE if r < 30 else Style.CREME))
+
+func fete_bonus(texte: String) -> void:
+	## Objectif facultatif accompli : une étoile éclate au milieu de l'écran, puis file rejoindre la liste.
+	if is_instance_valid(_fete):
+		_fete.queue_free()
+	_fete = Control.new()
+	_fete.mouse_filter = MOUSE_FILTER_IGNORE
+	add_child(_fete)
+	var c := Vector2(size.x / 2, size.y * 0.42)
+	_fete.position = c
+	var et := Etoile.new()
+	et.rayons = true
+	et.size = Vector2(130, 130)
+	et.pivot_offset = et.size / 2
+	et.position = Vector2(-65, -105)
+	et.regler(2)
+	_fete.add_child(et)
+	var v := VBoxContainer.new()
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	_fete.add_child(v)
+	for x in [["Objectif bonus accompli !", 34, Style.OCRE], [texte, 23, Style.CREME]]:
+		var l := Style.etiquette(x[0], x[1], x[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_ombre(l)
+		v.add_child(l)
+	v.reset_size()
+	v.position = Vector2(-v.get_combined_minimum_size().x / 2, 34)
+	et.scale = Vector2.ZERO
+	v.modulate.a = 0.0
+	Son.jouer("tresor", -2)
+	Son.vibrer(60)
+	var t := _fete.create_tween()
+	t.tween_property(et, "scale", Vector2.ONE, 0.55).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(v, "modulate:a", 1.0, 0.4)
+	t.tween_interval(2.4)
+	t.tween_property(v, "modulate:a", 0.0, 0.3)
+	t.parallel().tween_property(et, "global_position", _bonus.global_position - Vector2(52, 52), 0.6).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.parallel().tween_property(et, "scale", Vector2.ONE * 0.2, 0.6)
+	t.tween_callback(_fete.queue_free)
+
+class Etoile extends Control:
+	## Étoile dessinée. -1 : manquée, 0 : à faire, 1 : en bonne voie, 2 : gagnée.
+	var etat := 0
+	var rayons := false
+	var _t := 0.0
+
+	func _init() -> void:
+		mouse_filter = MOUSE_FILTER_IGNORE
+
+	func regler(e: int) -> void:
+		if e != etat:
+			etat = e
+			_t = 0.0
+			queue_redraw()
+
+	func _process(dt: float) -> void:
+		if rayons or _t < 0.8:
+			_t += dt
+			queue_redraw()
+
+	func _draw() -> void:
+		var c := size / 2
+		var r := minf(size.x, size.y) * 0.44
+		if etat == 2 and not rayons:
+			r *= 1.0 + 0.5 * maxf(0.0, 1.0 - _t / 0.8)
+		if rayons:
+			for i in 12:
+				var a := i * TAU / 12 + _t * 0.5
+				draw_colored_polygon(PackedVector2Array([c, c + Vector2.from_angle(a - 0.07) * r * 2.1, c + Vector2.from_angle(a + 0.07) * r * 2.1]), Color(1, 0.85, 0.35, 0.22))
+		var p := PackedVector2Array()
+		for i in 10:
+			p.append(c + Vector2.from_angle(i * TAU / 10 - PI / 2) * r * (1.0 if i % 2 == 0 else 0.46))
+		draw_colored_polygon(p, [Color(0.35, 0.37, 0.4, 0.7), Color(0, 0, 0, 0.35), Color(Style.OCRE, 0.28), Style.OCRE][etat + 1])
+		p.append(p[0])
+		draw_polyline(p, [Color(0.5, 0.52, 0.55), Style.CREME, Style.OCRE, Color("fff0b8")][etat + 1], maxf(1.6, r * 0.09), true)
 
 func rafraichir() -> void:
 	if not is_inside_tree():
@@ -876,7 +1027,7 @@ func _panneau_batir() -> void:
 
 func _reste_a_former(t: String) -> bool:
 	var s := partie.sim
-	return not t in Economie.RELAIS or s.nombre(partie.moi, t) + s.commandes_de(partie.moi, t) < s.limite(partie.moi, t)
+	return not t in Simulation.COMPTEES or s.nombre(partie.moi, t) + s.commandes_de(partie.moi, t) < s.limite(partie.moi, t)
 
 func _panneau_former() -> void:
 	_retour()
@@ -920,7 +1071,7 @@ func _commander(type: String, batiments := [], nombre := 1) -> void:
 	var s := partie.sim
 	var pauvre := not s.peut_payer(partie.moi, s.cout(partie.moi, type))
 	if pauvre and s.joueurs[partie.moi]["attente"].size() >= Simulation.ATTENTE_MAX:
-		message("La liste d'attente est pleine", Style.ROUGE)
+		avis(type, s.manque(partie.moi, type), "File d'attente pleine : pas commandé", Style.ROUGE)
 		return
 	partie.ordre({"t": "former", "type": type, "batiments": batiments, "nombre": nombre, "attendre": true})
 
@@ -1003,7 +1154,7 @@ func _panneau_evoluer() -> void:
 	var e: Dictionary = s.joueurs[partie.moi]
 	if e["age"] >= s.age_max(partie.moi):
 		var w := _flotter(Donnees.ages[e["age"]]["nom"])
-		w.add_child(Style.etiquette("C'est le dernier âge. Construis la fusée pour gagner !" if e["age"] == 9 and s.debloque(partie.moi, "fusee") else "C'est le dernier âge ici : détruis les foyers adverses." if s.planete != "" else "Cette mission se joue sans aller plus loin.", 20))
+		w.add_child(Style.etiquette(("Construis une fusée et protège-la : quand elle s'envole, les âges suivants s'ouvrent." if s.apres else "C'est le dernier âge. Construis la fusée pour gagner !") if e["age"] == 9 and s.debloque(partie.moi, "fusee") else "Le bout du voyage. Construis la Porte galactique pour gagner !" if e["age"] == Simulation.DERNIER else "C'est le dernier âge ici : détruis les foyers adverses." if s.planete != "" else "Cette mission se joue sans aller plus loin.", 20))
 		return
 	var a: Dictionary = Donnees.ages[e["age"] + 1]
 	var v := _flotter(a["nom"])
@@ -1442,6 +1593,8 @@ func _fiche(e: Entite) -> Control:
 			l.append(["Produit", "%.1f/s" % (Economie.debit(s, e) * nm / 100.0)])
 		else:
 			l.append(["Produit", "%.1f/s" % (c["debit"] * s.stats[e.joueur]["recolte"][5] / 10000.0)])
+	if c.has("revenu"):
+		l.append(["Produit", " et ".join(c["revenu"].keys().map(func(x): return "%.1f %s/s" % [c["revenu"][x] / 2.0, x])).replace(".0 ", " ")])
 	if e.type == "fonderie":
 		var sec: float = c["cycle"] / 10.0
 		l.append(["Produit", "%.1f métal/s" % (c["metal"] / sec)])
@@ -1477,7 +1630,7 @@ func _fiche(e: Entite) -> Control:
 	return g
 
 static func bonus(c: Dictionary) -> String:
-	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "cargo": "avions de transport", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois", "charrette": "charrettes", "marchand": "navires marchands"}
+	var noms := {"melee": "fantassins", "lance": "lanciers", "tir": "tireurs", "monte": "montés", "siege": "engins de siège", "belier": "béliers", "navire": "navires", "bombarde": "bombardiers", "peche": "pêcheurs", "batiment": "bâtiments", "mammouth": "mammouths", "ballon": "ballons", "chasseur": "chasseurs", "bombardier": "avions bombardiers", "unique": "unités uniques", "transport": "transports", "cargo": "avions de transport", "helico": "hélicoptères", "drone": "drones", "villageois": "villageois", "charrette": "charrettes", "titan": "titans", "vaisseau": "vaisseaux-mondes", "marchand": "navires marchands"}
 	var r := []
 	for k in c.get("bonus", {}):
 		if c["bonus"][k] > 100:
@@ -1673,7 +1826,7 @@ func fin(victoire: bool) -> void:
 			v.add_child(Style.etiquette("%s est à toi. Pour toujours : %s" % [mo["nom"], mo["gain"]], 22, Style.OCRE))
 		v.add_child(Style.bouton("Retour au système solaire", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
 	elif victoire and partie.reseau == null and s.joueurs[partie.moi]["compte"] == 1 and Campagne.terminee():
-		v.add_child(Style.etiquette("Ta fusée a décollé. Le système solaire t'attend !", 22, Style.OCRE))
+		v.add_child(Style.etiquette("La Porte est ouverte. Le système solaire t'attend !" if s.joueurs[partie.moi]["age"] == Simulation.DERNIER else "Ta fusée a décollé. Le système solaire t'attend !", 22, Style.OCRE))
 		v.add_child(Style.bouton("Cap sur la Lune", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), s.planete == ""))
 
@@ -1689,7 +1842,14 @@ func _fin_mission(victoire: bool) -> void:
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
 		for x in [["Mission accomplie", true], [m["bonus"]["texte"], s.mission["bonus"]], ["Finir en moins de %d min" % ceili(m["temps_or"] / 60.0), s.tour <= int(m["temps_or"]) * 10]]:
-			v.add_child(Style.etiquette(("★  " if x[1] else "☆  ") + x[0], 21, Style.CREME if x[1] else Style.GRIS))
+			var hb := HBoxContainer.new()
+			hb.add_theme_constant_override("separation", 10)
+			var et := Etoile.new()
+			et.custom_minimum_size = Vector2(32, 32)
+			et.regler(2 if x[1] else 0)
+			hb.add_child(et)
+			hb.add_child(Style.etiquette(x[0], 21, Style.OCRE if x[1] else Style.GRIS))
+			v.add_child(hb)
 	else:
 		v.add_child(Style.etiquette(s.mission["perdu"], 23))
 	if victoire and m.has("fin"):

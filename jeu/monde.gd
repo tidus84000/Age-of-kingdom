@@ -524,6 +524,11 @@ func _habiller(v: Dictionary, nom: String, j: int) -> void:
 static func apparence(type: String, age: int, id := 0) -> String:
 	if Simulation.est_animal(type):
 		return type
+	match type:  # ce que les âges d'après la fusée ont en propre
+		"foyer" when age >= 10: return "foyer_%d" % (10 if age < 12 else (12 if age < 14 else 14))
+		"melee", "lance", "tir" when age >= 12: return type + "_12"
+		"station", "terraformeur", "portail", "titan", "vaisseau": return type + "_0"
+	age = mini(age, 9)
 	match type:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
 		"fusee": return "fusee_9"
@@ -742,7 +747,7 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 		return
 	v["n"].visible = est_visible(e)
 	var age: int = sim.joueurs[e.joueur]["age"]
-	var nom := apparence(e.type, age)
+	var nom := apparence(e.type, age) if not v.has("parti") else "fusee_pas"
 	if e.type in Simulation.MURS:
 		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), age]
 	var c: int = sim.carac(e)["temps"] * 100
@@ -1045,6 +1050,9 @@ func evenement(ev: Dictionary) -> void:
 				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -40), "+%d" % ev["n"], temps, "i_nourriture"])
 				if randf() < 0.35:
 					Son.frapper("cri_mouton", -14.0, _cote(vers_ecran(ev["x"], ev["y"])), 9000)
+		"decollage":
+			if vues.has(ev["id"]) and _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
+				_decoller(ev)
 		"commerce":
 			if ev["j"] == moi and ecran.has_point(vers_ecran(ev["x"], ev["y"])):
 				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -60), "+%d" % ev["n"], temps, "i_or"])
@@ -1149,6 +1157,34 @@ func evenement(ev: Dictionary) -> void:
 			if ev["j"] == moi:
 				eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -20), 12, Color("f2c14e"))
 
+func _decoller(ev: Dictionary) -> void:
+	## La fusée quitte le sol, moteurs allumés ; la Porte, elle, s'embrase.
+	var p := vers_ecran(ev["x"], ev["y"])
+	if ev["porte"]:
+		for k in 4:
+			eclats(p + Vector2(0, -90), 40, [Color("c9a2ff"), Color("8fd8ff")][k % 2])
+		return
+	vues[ev["id"]]["parti"] = true
+	var f := Node2D.new()
+	f.position = p
+	_couche_air.add_child(f)
+	var v := {"n": f}
+	_habiller(v, "fusee_envol", ev["j"])
+	var feu := Node2D.new()
+	f.add_child(feu)
+	feu.show_behind_parent = true
+	feu.draw.connect(func():
+		var l := 90.0 + 26.0 * sin(temps * 47.0)
+		for x in [[17.0, Color(1, 0.55, 0.15, 0.55)], [11.0, Color(1, 0.8, 0.35, 0.8)], [5.0, Color(1, 1, 0.9)]]:
+			feu.draw_colored_polygon(PackedVector2Array([Vector2(-x[0], -10), Vector2(x[0], -10), Vector2(0, l * (0.6 + x[0] / 40.0))]), x[1]))
+	var t := f.create_tween()
+	t.tween_method(func(k: float):
+		f.position = p + Vector2(randf_range(-1.5, 1.5) * (1.0 - k), -1700.0 * k * k)
+		feu.queue_redraw()
+		if k < 0.45:
+			eclats(p + Vector2(randf_range(-50, 50), randf_range(-8, 14)), 4, [Color("fff0d0"), Color("d8c8b8"), Color("ff9a3a")][randi() % 3]), 0.0, 1.0, 5.0)
+	t.tween_callback(f.queue_free)
+
 func eclats(p: Vector2, n: int, c: Color) -> void:
 	if _particules.size() > 220:
 		return
@@ -1178,9 +1214,9 @@ func matiere(e: Entite) -> String:
 		return ["bois", "bois", "pierre", "metal", "beton", "metal"][e.palier]
 	if e.type == "port":
 		return "coque" if age < 5 else "beton"
-	if age == 9 and e.type in Simulation.MURS:
+	if age >= 9 and e.type in Simulation.MURS:
 		return "champ"
-	return ["bois", "bois", "pierre", "pierre", "pierre", "brique", "beton", "beton", "metal", "metal"][age]
+	return ["bois", "bois", "pierre", "pierre", "pierre", "brique", "beton", "beton", "metal", "metal"][mini(age, 9)]
 
 func _cote(p: Vector2) -> float:
 	return clampf((p.x - ecran.get_center().x) / maxf(1.0, ecran.size.x * 0.5), -1, 1)
@@ -1360,7 +1396,7 @@ func _dessiner_mer() -> void:
 		for u in liste:
 			if u.type in Simulation.AVIATION and est_visible(u):
 				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
-				_sous.draw_circle(Vector2.ZERO, 34.0 if u.type in ["bombardier", "cargo"] else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
+				_sous.draw_circle(Vector2.ZERO, 54.0 if u.type == "vaisseau" else 34.0 if u.type in ["bombardier", "cargo"] else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
 				_sous.draw_set_transform(Vector2.ZERO)
 	if sim.mers.is_empty():
 		return
@@ -1597,7 +1633,7 @@ func _dessiner_dessus() -> void:
 			_parachute(pos(sim.ents[id]) + hauteur(sim.ents[id]), sim.ents[id])
 	for l in sim.batiments:
 		for b in l:
-			if b.joueur == moi and (sim.carac(b).has("abri") or b.type == "mine") and _nb_abrites.get(b.id, 0) > 0:
+			if b.joueur == moi and (sim.carac(b).has("abri") or b.type == "mine") and not vues.get(b.id, {}).has("parti") and _nb_abrites.get(b.id, 0) > 0:
 				var p := vers_ecran(b.x, b.y) + Vector2(-14, -52 - b.taille * 26)
 				_passagers(p, _nb_abrites[b.id])
 			if est_visible(b) and (b.pv < b.pv_max or not b.fini):

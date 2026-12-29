@@ -3616,7 +3616,7 @@
    "age_max": 9,
    "taille": 84,
    "graine": 97,
-   "temps_or": 900,
+   "temps_or": 1080,
    "camps": [
     {
      "equipe": 0,
@@ -3669,8 +3669,26 @@
    ],
    "objectifs": [
     {
+     "type": "stock",
+     "quoi": "energie",
+     "n": 700,
+     "garde": true,
+     "texte": "Remplir les réservoirs : 700 d'énergie"
+    },
+    {
+     "type": "nombre",
+     "quoi": "fusee",
+     "n": 1,
+     "texte": "Construire la fusée"
+    },
+    {
+     "type": "equipage",
+     "n": 4,
+     "texte": "Faire monter 4 colons à bord"
+    },
+    {
      "type": "fusee",
-     "texte": "Construire la fusée et la protéger 90 secondes"
+     "texte": "Protéger le compte à rebours, 90 secondes"
     }
    ],
    "bonus": {
@@ -3682,17 +3700,69 @@
     {
      "t": 3,
      "qui": "Commandante Ama",
-     "texte": "Oui, comme la doyenne. C'est elle qu'on emmène là-haut."
+     "texte": "Oui, comme la doyenne. C'est elle qu'on emmène là-haut. Commence par les réservoirs : il faut 700 d'énergie."
     },
     {
-     "t": 60,
+     "apres": 0,
      "qui": "Commandante Ama",
-     "texte": "Six bâtisseurs iront plus vite que deux. Garde les autres aux champs."
+     "texte": "Les réservoirs sont pleins. Bâtis la fusée : six ouvriers iront plus vite que deux."
+    },
+    {
+     "apres": 1,
+     "qui": "Commandante Ama",
+     "texte": "Elle est debout ! Choisis quatre villageois, touche la fusée, et ils montent à bord."
+    },
+    {
+     "apres": 2,
+     "qui": "Commandante Ama",
+     "texte": "Écoutilles fermées. Quatre-vingt-dix secondes. Personne ne s'approche du pas de tir !"
     }
    ],
    "fin": "La Flamme brûle là où il n'y a pas de vent. Dix mille ans de marche, et le voyage commence.",
    "rang": 9,
-   "apprend": "Bâtir la fusée et tout défendre"
+   "apprend": "Préparer un décollage : réservoirs, équipage, compte à rebours",
+   "vagues": [
+    {
+     "apres": 1,
+     "t": 12,
+     "de": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4,
+      "monte": 1
+     }
+    },
+    {
+     "apres": 2,
+     "t": 4,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "tir": 5,
+      "monte": 2
+     }
+    },
+    {
+     "apres": 2,
+     "t": 28,
+     "de": 2,
+     "unites": {
+      "lance": 4,
+      "tir": 5,
+      "monte": 2
+     }
+    },
+    {
+     "apres": 2,
+     "t": 52,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "siege": 1,
+      "monte": 3
+     }
+    }
+   ]
   }
  ],
  "actes": [

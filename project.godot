@@ -2,8 +2,8 @@ config_version=5
 
 [application]
 
-config/name="Age of Kingdom"
-config/version="0.17.0"
+config/name="Everflame Kingdom"
+config/version="0.18.0"
 run/main_scene="res://jeu/principal.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 config/icon="res://assets/icone.png"

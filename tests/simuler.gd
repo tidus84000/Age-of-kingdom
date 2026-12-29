@@ -42,6 +42,8 @@ func _init() -> void:
 		ok = _ponts()
 	elif a[0] == "pieges":
 		ok = _pieges()
+	elif a[0] == "etoiles":
+		ok = _etoiles()
 	elif a[0] == "recoltes":
 		ok = _recoltes()
 	elif a[0] == "ciel":
@@ -84,6 +86,7 @@ func _verifier() -> bool:
 	ok = _ciel() and ok
 	ok = _pieges() and ok
 	ok = _recoltes() and ok
+	ok = _etoiles() and ok
 	ok = _chasse() and ok
 	ok = _portage() and ok
 	ok = _epoques() and ok
@@ -771,6 +774,11 @@ func _guider(s: Simulation) -> void:
 				s.commander({"j": 0, "t": "consigne", "ids": q.map(func(u): return u.id), "m": "patrouille" if o["quoi"] == "patrouille" else "proteger", "cible": colon[0].id, "x": foyer.x * 1000 + 8000, "y": foyer.y * 1000 + 3000})
 				if o["quoi"] == "protege":
 					return
+			"equipage":
+				for b in s.batiments[0]:
+					if b.type == "fusee" and b.fini:
+						s.commander({"j": 0, "t": "abriter", "ids": s.unites[0].filter(func(u): return u.type == "villageois" and u.abri == 0).slice(0, 5).map(func(u): return u.id), "cible": b.id})
+				return
 			"abri":
 				if s.tour > 1700:
 					s.commander({"j": 0, "t": "alerte"})
@@ -1817,4 +1825,103 @@ func _recoltes() -> bool:
 	avant = s.gisements.size()
 	Economie.prospecter(s, 0)
 	ok = _dire("la prospection découvre %d gisements" % (s.gisements.size() - avant), s.gisements.size() - avant >= 5) and ok
+	return ok
+
+func _etoiles() -> bool:
+	## Les âges d'après la fusée, la Porte galactique, la dernière mission et la file d'attente.
+	var ok := true
+	var riche := func(s: Simulation) -> void:
+		for j in s.joueurs.size():
+			s.joueurs[j]["stock"] = [60000, 60000, 60000, 60000, 60000, 60000]
+	var poser := func(s: Simulation, type: String) -> Entite:
+		for d in range(4, 24):
+			for x in range(-d, d + 1):
+				for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+					var p: Vector2i = s.departs[0] + Vector2i(x, y)
+					if s.peut_placer(type, p.x, p.y, 1, 0):
+						return s._creer_batiment(type, 0, p.x, p.y, true)
+		return null
+	for ouvert in [false, true]:
+		var s := Simulation.nouvelle(12, camps(["europe", "inde"], [0, 0]), {"taille": 64, "age": 9, "apres": ouvert})
+		riche.call(s)
+		s.commander({"t": "evoluer", "j": 0, "voie": "a"})
+		s.avancer()
+		ok = _dire("%s : pas d'âge au-delà avant le décollage" % ("campagne finie" if ouvert else "campagne en cours"), s.joueurs[0]["evolution"] == 0 and s.age_max(0) == 9) and ok
+		var f: Entite = poser.call(s, "fusee")
+		for i in 910:
+			s.avancer()
+		if not ouvert:
+			ok = _dire("la fusée fait gagner tant que la campagne n'est pas finie", s.gagnant == 0) and ok
+			continue
+		ok = _dire("la fusée s'envole et la partie continue", s.gagnant == -2 and s.joueurs[0]["envol"] and not s.ents.has(f.id) and s.age_max(0) == 14 and s.age_max(1) == 9 and not s.debloque(0, "fusee")) and ok
+		s = Simulation.charger(bytes_to_var(var_to_bytes(s.sauver())))
+		ok = _dire("les étoiles restent ouvertes après sauvegarde", s.apres and s.age_max(0) == 14) and ok
+		for a in range(10, 15):
+			riche.call(s)
+			s.commander({"t": "evoluer", "j": 0, "voie": "a" if a % 2 else "b"})
+			for i in int(Donnees.ages[a]["temps"]) + 2:
+				s.avancer()
+			ok = _dire("âge atteint : " + Donnees.ages[a]["nom"], s.joueurs[0]["age"] == a) and ok
+		var avant: Array = s.joueurs[0]["stock"].duplicate()
+		for t in ["station", "terraformeur"]:
+			poser.call(s, t)
+		s.unites[0].map(func(u): u.metier = -1)
+		for i in 600:
+			s.avancer()
+		ok = _dire("ascenseur orbital : +%d métal en une minute" % (s.joueurs[0]["stock"][3] - avant[3]), s.joueurs[0]["stock"][3] - avant[3] >= 90) and ok
+		for x in [["atelier", "titan", 3], ["aerodrome", "vaisseau", 2]]:
+			poser.call(s, x[0])
+			riche.call(s)
+			for i in 6:
+				s.commander({"t": "former", "j": 0, "type": x[1]})
+			s.avancer()
+			ok = _dire("%s : %d au plus" % [s.stats[0][x[1]]["nom"], x[2]], s.commandes_de(0, x[1]) == x[2]) and ok
+		poser.call(s, "portail")
+		for i in 910:
+			s.avancer()
+		ok = _dire("la Porte galactique fait gagner", s.gagnant == 0) and ok
+	# Duel : un titan contre des marcheurs au même prix
+	var g := Simulation.nouvelle(3, camps(["europe", "europe"], [0, 0]), {"taille": 48, "age": 12, "tresors": false})
+	var prix := 0
+	for k in ["titan", "monte"]:
+		for v in g.cout(0, k).values():
+			prix += v if k == "titan" else 0
+	var par := 0
+	for v in g.cout(0, "monte").values():
+		par += v
+	var c := g.case_libre_autour(g.batiments[0][0], Vector2i(24, 24))
+	var ti := g._creer_unite("titan", 0, c)
+	var m := []
+	for i in prix / par:
+		m.append(g._creer_unite("monte", 1, c + Vector2i(5, i - 1)))
+	g.commander({"t": "attaquer", "j": 0, "ids": [ti.id], "cible": m[0].id})
+	g.commander({"t": "attaquer", "j": 1, "ids": m.map(func(u): return u.id), "cible": ti.id})
+	for i in 900:
+		g.avancer()
+	print("       duel : titan %d %% de vie, marcheurs restants %d sur %d" % [maxi(0, ti.pv) * 100 / ti.pv_max, m.filter(func(u): return u.pv > 0).size(), m.size()])
+	# File d'attente
+	var s := Simulation.nouvelle(12, camps(["europe", "inde"], [0, 0]), {"taille": 48, "age": 1})
+	s.joueurs[0]["stock"] = [10, 5, 0, 0, 0, 0]
+	s.commander({"t": "former", "j": 0, "type": "villageois", "attendre": true})
+	s.avancer()
+	var ev: Array = s.evenements.filter(func(e): return e["t"] == "attente")
+	ok = _dire("sans ressources : on annonce ce qui manque et la mise en attente", ev.size() == 1 and ev[0]["manque"].get("nourriture", 0) == s.cout(0, "villageois")["nourriture"] - 10 and ev[0]["rang"] == 1) and ok
+	# Dernière mission : le compte à rebours attend l'équipage
+	var id: int = Donnees.campagne["missions"].size() - 1
+	var o := Mission.options(id, "europe", 0)
+	s = Simulation.nouvelle(97, o[0], o[1])
+	riche.call(s)
+	var fu: Entite = poser.call(s, "fusee")
+	for i in 60:
+		s.avancer()
+	ok = _dire("mission finale : réservoirs et fusée prêts, mais personne à bord", s.mission["faits"][0] and s.mission["faits"][1] and s.joueurs[0]["compte"] == 0 and s.gagnant == -2) and ok
+	s.commander({"t": "abriter", "j": 0, "ids": s.unites[0].filter(func(u): return u.type == "villageois").slice(0, 4).map(func(u): return u.id), "cible": fu.id})
+	for i in 400:
+		s.avancer()
+	ok = _dire("équipage à bord (%d), compte à rebours lancé" % s.abrites(fu), s.mission["faits"][2] and s.joueurs[0]["compte"] > 0) and ok
+	fu.pv_max = 900000000
+	fu.pv = fu.pv_max
+	while s.gagnant == -2 and s.tour < 2500:
+		s.avancer()
+	ok = _dire("décollage : campagne gagnée", s.gagnant == 0) and ok
 	return ok
