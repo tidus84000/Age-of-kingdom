@@ -2891,15 +2891,19 @@ func _impulsion(j: int, b: Entite, p: Vector2i, gratuite := false) -> void:
 					_morts = true
 					joueurs[j]["bilan"]["tues"] += 1
 			ids.append(u.id)
-		if joueurs[a]["age"] >= 8 and stats[a]["special"]["parefeu"] == 0:
+		if joueurs[a]["age"] >= 8:
 			for v in batiments[a]:
 				if v.type in ["tour", "serveur", "silo", "dome", "aerodrome", "centrale"] and v.fini and v.pv > 0 and maxi(absi(v.x - p.x), absi(v.y - p.y)) <= RAYON_IEM:
-					v.panne = maxi(v.panne, tour + CHOC_IEM)
+					v.panne = maxi(v.panne, tour + duree_panne(a, CHOC_IEM))
 					ids.append(v.id)
 	evenements.append({"t": "iem", "j": j, "x": p.x, "y": p.y, "ids": ids})
 
 func piratable(j: int, v: Entite) -> bool:
 	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in PASSIFS and not v.type in ["fusee", "champ"]
+
+func duree_panne(j: int, base: int) -> int:
+	## Le pare-feu de `j` n'empêche pas la panne, il l'écourte.
+	return base * (100 - stats[j]["special"]["parefeu"]) / 100
 
 func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 	if not peut_tirer(j, b):
@@ -2909,13 +2913,12 @@ func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 		evenements.append({"t": "missile", "j": j, "x": p.x, "y": p.y, "x0": b.x, "y0": b.y})
 	elif not piratable(j, v):
 		return
-	elif stats[v.joueur]["special"]["parefeu"] > 0:
-		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y})
 	else:
-		v.panne = tour + PANNE
+		var duree_ := duree_panne(v.joueur, PANNE)
+		v.panne = maxi(v.panne, tour + duree_)
 		if j == 0 and not mission.is_empty():
 			mission["pirates"] = mission.get("pirates", 0) + 1
-		evenements.append({"t": "pirate", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "type": v.type})
+		evenements.append({"t": "pirate", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "type": v.type, "duree": duree_, "parefeu": stats[v.joueur]["special"]["parefeu"] > 0})
 	if b.charges > 0:  # celui-ci était déjà payé
 		b.charges -= 1
 		b.brouille = tour + SALVE

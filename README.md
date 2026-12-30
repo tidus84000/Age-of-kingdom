@@ -85,7 +85,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Colonies :** sur les mondes du système solaire, chacun repart de cinq colons et d'un foyer. Les stades (`colonie` dans `data/ages.json`) rouvrent peu à peu ce que l'âge sait déjà bâtir.
 
-**Impulsion IEM et silo :** le centre de données pirate un bâtiment ou lance une impulsion (`_impulsion`) sur un endroit de la carte : ce qui est électronique (`electronique`) est paralysé, les tourelles tombent en panne. Les deux pouvoirs partagent la même recharge. Le silo garde jusqu'à trois missiles chargés d'avance.
+**Impulsion IEM et silo :** le centre de données pirate un bâtiment ou lance une impulsion (`_impulsion`) sur un endroit de la carte : ce qui est électronique (`electronique`) est paralysé, les tourelles tombent en panne. Les deux pouvoirs partagent la même recharge ; le pare-feu adverse écourte la panne de 60 % (`duree_panne`). Le silo garde jusqu'à trois missiles chargés d'avance.
 
 **Château :** chaque civilisation y forme deux unités uniques et un champion, et y étudie deux savoirs que les autres n'ont pas (champ `civ` dans `data/technologies.json`). Les talents se règlent dans `data/unites.json` : `aura` soigne, `releve` ressuscite une fois, `rebonds`, `zone`, `etourdit`, `furtif`.
 

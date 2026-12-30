@@ -359,15 +359,10 @@ func _evenements() -> void:
 			"pirate":
 				if ev["j"] == moi:
 					Son.jouer("fini", -4)
-					hud.message("%s : piratage réussi, 25 secondes de panne" % sim.stats[ev["cj"]][ev["type"]]["nom"], Style.VERT)
+					hud.message(("%s : piraté, mais son pare-feu limite la panne à %d secondes" if ev["parefeu"] else "%s : piratage réussi, %d secondes de panne") % [sim.stats[ev["cj"]][ev["type"]]["nom"], ev["duree"] / 10], Style.OCRE if ev["parefeu"] else Style.VERT)
 				elif ev["cj"] == moi:
 					Son.jouer("cor_alerte", -3, 3000)
-					hud.message("%s : piraté par %s, 25 secondes de panne !" % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"])], Style.ROUGE)
-			"parefeu":
-				if ev["j"] == moi:
-					hud.message("Piratage repoussé : %s a %s" % [nom(ev["cj"]), "un pare-feu"], Style.ROUGE)
-				elif ev["cj"] == moi:
-					hud.message("Ton pare-feu a repoussé un piratage", Style.VERT)
+					hud.message(("%s : piraté par %s, ton pare-feu limite la panne à %d secondes" if ev["parefeu"] else "%s : piraté par %s, %d secondes de panne !") % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"]), ev["duree"] / 10], Style.ROUGE)
 			"champion":
 				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
 				Son.jouer("cor_attaque")

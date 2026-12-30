@@ -629,7 +629,7 @@ func _tardif() -> bool:
 	tour_.panne = 0
 	tirer.call("serveur", tour_)
 	passer.call(2)
-	ok = _dire("pare-feu : piratage repoussé", tour_.panne == 0) and ok
+	ok = _dire("pare-feu : panne écourtée à %d s" % ((tour_.panne - s.tour) / 10), tour_.panne > s.tour + 80 and tour_.panne <= s.tour + 100) and ok
 	var c1: Entite = bat.call(1, "centrale")
 	var temoin := s._creer_unite("melee", 1, s.case_libre_autour(c1, Vector2i(32, 32)))
 	pv = temoin.pv
@@ -739,11 +739,9 @@ func _tardif() -> bool:
 	Mission._poser(s, 1, "tour", d[1] + Vector2i(1, 1), 5)
 	var tourelle: Entite = bat.call(1, "tour")
 	iem.recharge = 0
-	s.joueurs[1]["techs"].erase("parefeu")
-	s._recalculer(1)
 	s.commander({"j": 0, "t": "impulsion", "batiment": iem.id, "x": tourelle.x, "y": tourelle.y})
 	passer.call(1)
-	ok = _dire("une tourelle visée tombe en panne", tourelle.panne > s.tour) and ok
+	ok = _dire("une tourelle visée tombe en panne, moins longtemps avec un pare-feu", tourelle.panne > s.tour and tourelle.panne <= s.tour + 32) and ok
 	# Les bots s'en servent
 	var n := {}
 	var fins := []
@@ -752,7 +750,7 @@ func _tardif() -> bool:
 		while b.gagnant == -2 and b.tour < 18000:
 			b.avancer()
 			for ev in b.evenements:
-				if ev["t"] in ["missile", "pirate", "parefeu", "intercepte", "iem", "charge"]:
+				if ev["t"] in ["missile", "pirate", "intercepte", "iem", "charge"]:
 					n[ev["t"]] = n.get(ev["t"], 0) + 1
 			b.evenements.clear()
 		fins.append(b.tour / 600)

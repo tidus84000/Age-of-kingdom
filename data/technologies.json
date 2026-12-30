@@ -1218,7 +1218,7 @@
   "batiment": "serveur",
   "age": 8,
   "nom": "Pare-feu",
-  "texte": "Tes bâtiments ne peuvent plus être piratés",
+  "texte": "Piratages et impulsions : pannes de tes bâtiments 60 % plus courtes",
   "icone": "i_valider",
   "cout": {
    "or": 250,
@@ -1226,7 +1226,7 @@
   },
   "temps": 1350,
   "effets": {
-   "parefeu": 1
+   "parefeu": 60
   }
  },
  "essaim": {

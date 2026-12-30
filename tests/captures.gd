@@ -338,6 +338,11 @@ func ages_tardifs() -> void:
 	await attendre(0.5)
 	verifier("piratage au doigt", cible.panne > s.tour)
 	await image("89b_pirate")
+	# Même chose contre un pare-feu : le message annonce la panne écourtée
+	s_parefeu(e, cible)
+	await attendre(0.3)
+	verifier("pare-feu : panne écourtée", cible.panne > e.sim.tour and cible.panne <= e.sim.tour + 100)
+	await image("89c_parefeu")
 	# Et dans l'autre sens : le dôme arrête un missile
 	s.missiles.append([1, silo.x, silo.y, s.tour + 3, cible.x, cible.y])
 	e.centre = e.monde.pos(silo)
@@ -2040,3 +2045,13 @@ func histoire() -> void:
 	await image("k4_avant_poste")
 	e.quitter.emit()
 	await attendre(0.3)
+
+func s_parefeu(e: Partie, cible: Entite) -> void:
+	e.sim.joueurs[cible.joueur]["techs"].append("parefeu")
+	e.sim._recalculer(cible.joueur)
+	var b: Entite = e.sim.batiments[0].filter(func(x): return x.type == "serveur")[0]
+	b.recharge = 0
+	cible.panne = 0
+	riche(e)
+	e.ordre({"t": "tirer", "batiment": b.id, "x": cible.x, "y": cible.y, "cible": cible.id})
+	avancer(2)
