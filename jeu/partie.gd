@@ -289,8 +289,8 @@ func _evenements() -> void:
 			"tech":
 				if ev["j"] == moi:
 					Son.jouer("fini", -3)
-					var d: Dictionary = Donnees.technologies[ev["tech"]]
-					hud.message("%s : %s" % [d["nom"], d["texte"]], Style.OCRE)
+					var a: int = sim.joueurs[moi]["age"]
+					hud.message("%s : %s" % [Donnees.nom_tech(ev["tech"], a), Donnees.texte_tech(ev["tech"], a)], Style.OCRE)
 			"attente":
 				if ev["j"] == moi:
 					hud.avis(ev["type"], ev["manque"], "En file d'attente, n° %d" % ev["rang"] if ev["n"] == 1 else "%d en file d'attente" % ev["n"], Style.OCRE)

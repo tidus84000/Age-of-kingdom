@@ -266,6 +266,7 @@ static func charger_reglages() -> void:
 		vibrations = c.get_value("jeu", "vibrations", true)
 		Monde.troupes = c.get_value("image", "troupes", true)
 		Meteo.active = c.get_value("image", "meteo", true)
+		Monde.reperes = clampi(c.get_value("image", "reperes", 2), 0, 2)
 	appliquer()
 
 static func enregistrer_reglages() -> void:
@@ -279,4 +280,5 @@ static func enregistrer_reglages() -> void:
 	c.set_value("jeu", "vibrations", vibrations)
 	c.set_value("image", "troupes", Monde.troupes)
 	c.set_value("image", "meteo", Meteo.active)
+	c.set_value("image", "reperes", Monde.reperes)
 	c.save("user://reglages.cfg")

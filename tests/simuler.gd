@@ -946,6 +946,13 @@ func _paliers() -> bool:
 		if Donnees.batiments[d["batiment"]].get("age", 0) > d["age"]:
 			ok = false
 			print("  ", d["nom"], " avant son bâtiment")
+	var longs := []
+	for x in Donnees.technologies:
+		for age in range(Donnees.technologies[x]["age"], Donnees.ages.size()):
+			var t := Donnees.texte_tech(x, age)
+			if t.length() > 78 or t.contains("{") or Donnees.nom_tech(x, age).length() > 26:
+				longs.append("%d %s : %s" % [age, Donnees.nom_tech(x, age), t])
+	ok = _dire("améliorations nommées selon l'âge : %s, %s %s" % [Donnees.nom_tech("lames", 7), Donnees.texte_tech("lames", 7), "" if longs.is_empty() else str(longs)], longs.is_empty()) and ok
 	return _dire("nouveautés par âge %s" % str(detail), ok)
 
 func _champions() -> bool:

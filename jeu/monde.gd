@@ -27,6 +27,7 @@ var _brume: ShaderMaterial
 var _tex_terrain: ImageTexture  # eau
 var _tex_voirie: ImageTexture  # chemins et places, 4 points par case
 const V := 4
+static var reperes := 2  # écussons au-dessus des bâtiments : 0 aucun, 1 les miens, 2 tous
 static var troupes := true  # plusieurs soldats dessinés par unité
 var _murs_sens := {}  # orientation de chaque pan de mur
 var trace: Array = []  # murs en cours de tracé
@@ -1363,6 +1364,16 @@ func _passagers(p: Vector2, nb: int) -> void:
 	_sur.draw_texture_rect(Style.image("i_ouvrier"), Rect2(p + Vector2(-2, -15), Vector2(19, 19)), false)
 	_sur.draw_string(Style.texte, p + Vector2(20, 1), str(nb), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, Style.CREME)
 
+func _ecusson(b: Entite, loupe: float) -> void:
+	## À quoi sert ce bâtiment, et à qui il est : symbole au centre, anneau aux couleurs du joueur.
+	var p := vers_ecran(b.x, b.y) + Vector2(0, -20 if b.type in ["champ", "enclos"] else -46 - b.taille * 26 - 24 * loupe)
+	var r := 20.0 * loupe
+	var a := 1.0 if b.fini else 0.55
+	var cj := Color(couleur(b.joueur), a)
+	_sur.draw_colored_polygon(PackedVector2Array([p + Vector2(-0.55 * r, 0.85 * r), p + Vector2(0.55 * r, 0.85 * r), p + Vector2(0, 1.65 * r)]), cj)
+	_sur.draw_circle(p, r + 2.5 * loupe, cj, true, -1, true)
+	_sur.draw_texture_rect(Style.image("r_" + b.type), Rect2(p - Vector2(r, r), Vector2(r, r) * 2), false, Color(1, 1, 1, a))
+
 func parachuter(ids: Array) -> void:
 	for i in ids.size():
 		_sauts[ids[i]] = temps + 0.07 * i
@@ -1633,10 +1644,14 @@ func _dessiner_dessus() -> void:
 	for id in _sauts:
 		if sim.ents.has(id) and est_visible(sim.ents[id]):
 			_parachute(pos(sim.ents[id]) + hauteur(sim.ents[id]), sim.ents[id])
+	var loupe := clampf(ecran.size.x / get_viewport_rect().size.x, 0.6, 1.9)  # même taille au doigt, de près comme de loin
 	for l in sim.batiments:
 		for b in l:
+			var repere: bool = (reperes == 2 or (reperes == 1 and b.joueur == moi)) and fiches().has("r_" + b.type) and est_visible(b) and not vues.get(b.id, {}).has("parti")
+			if repere:
+				_ecusson(b, loupe)
 			if b.joueur == moi and (sim.carac(b).has("abri") or b.type == "mine") and not vues.get(b.id, {}).has("parti") and _nb_abrites.get(b.id, 0) > 0:
-				var p := vers_ecran(b.x, b.y) + Vector2(-14, -52 - b.taille * 26)
+				var p := vers_ecran(b.x, b.y) + Vector2(-14 if not repere else 20.0 * loupe, -52 - b.taille * 26)
 				_passagers(p, _nb_abrites[b.id])
 			if est_visible(b) and (b.pv < b.pv_max or not b.fini):
 				var p := vers_ecran(b.x, b.y) + Vector2(0, -30 - b.taille * 26)

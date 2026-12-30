@@ -719,6 +719,7 @@ func _derouler() -> void:
 	await arrets()
 	await recoltes()
 	await etoiles()
+	await ecussons()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1772,3 +1773,50 @@ func etoiles() -> void:
 	Campagne.etoiles = avant[0]
 	Campagne.univers = avant[1]
 	Campagne.enregistrer()
+
+func ecussons() -> void:
+	## Les repères au-dessus des bâtiments et les noms d'améliorations à l'âge atomique.
+	p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "relief": "lac", "age": 7})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	riche(e)
+	e.monde.tout_reveler()
+	var f: Entite = s.batiments[0][0]
+	var c := Vector2i(f.cx, f.cy)
+	var camp: Entite = null
+	for t in ["hutte", "camp", "depot", "champ", "enclos", "atelier", "tour", "marche", "eglise", "universite", "centrale", "silo", "aerodrome", "chateau", "port"]:
+		var fait := false
+		for d in range(3, 22):
+			for x in range(-d, d + 1):
+				for y in ([-d, d] if absi(x) != d else range(-d, d + 1)):
+					if not fait and s.peut_placer(t, c.x + x, c.y + y):
+						fait = true
+						var b := s._creer_batiment(t, 0, c.x + x, c.y + y, true)
+						if t == "camp":
+							camp = b
+	Monde.reperes = 2
+	e.centre = Monde.vers_ecran(f.x, f.y)
+	for z in [0.55, 0.9, 1.4]:
+		e.zoom = z
+		e._cadrer()
+		await attendre(0.5)
+		await image("g1_zoom%d" % int(z * 100))
+	e.selectionner([camp.id])
+	await attendre(0.4)
+	verifier("les améliorations suivent l'âge", _trouver(e.hud, "Gilets pare-balles") != null or Donnees.nom_tech("boucliers", 7) == "Gilets pare-balles")
+	await image("g2_caserne")
+	e.selectionner([])
+	e.hud.onglet = "batir"
+	e.hud.cat_batir = 1
+	e.hud.rafraichir()
+	await attendre(0.3)
+	await image("g3_batir")
+	e.quitter.emit()
+	await attendre(0.3)
+
+func reglages() -> void:
+	p.menu()
+	await attendre(0.4)
+	await bouton("Réglages")
+	await attendre(0.4)
+	await image("01b_reglages")

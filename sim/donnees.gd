@@ -107,6 +107,33 @@ static func calculer(civ: String, voies: Array, age: int, techs := [], extra := 
 		res[t] = b
 	return res
 
+## Le nom d'une amélioration suit l'époque : des lames forgées, puis des balles perforantes.
+static func nom_tech(x: String, age: int) -> String:
+	return _a_l_age(technologies[x]["noms"], age) if technologies[x].has("noms") else technologies[x]["nom"]
+
+static func _a_l_age(l: Array, age: int) -> String:
+	var r: String = l[0][1]
+	for n in l:
+		if n[0] <= age:
+			r = n[1]
+	return r
+
+## Dans les textes, {melee} ou {tour} devient le nom de l'unité ou du bâtiment à cet âge.
+static func texte_tech(x: String, age: int) -> String:
+	var t: String = technologies[x]["texte"]
+	while t.contains("{"):
+		var i := t.find("{")
+		var cle := t.substr(i + 1, t.find("}") - i - 1)
+		var n := ""
+		if cle == "guerriers":
+			n = "Guerriers" if age < 5 else "Soldats"
+		elif unites.has(cle):
+			n = _a_l_age(unites[cle]["formes"].map(func(f): return [f["age"], f["pluriel"]]), age)
+		else:
+			n = _a_l_age(batiments[cle]["pluriels"], age)
+		t = t.replace("{%s}" % cle, n if i == 0 else n.to_lower())
+	return t
+
 static var _puissance: Array = []
 static func lire_puissance() -> Array:
 	if _puissance.is_empty():

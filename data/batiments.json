@@ -110,7 +110,33 @@
   "taille": 2,
   "vision": 4,
   "population": 6,
-  "armure": 0
+  "armure": 0,
+  "pluriels": [
+   [
+    0,
+    "Huttes"
+   ],
+   [
+    2,
+    "Maisons"
+   ],
+   [
+    5,
+    "Maisons ouvrières"
+   ],
+   [
+    8,
+    "Résidences"
+   ],
+   [
+    9,
+    "Habitats"
+   ],
+   [
+    11,
+    "Biodômes"
+   ]
+  ]
  },
  "depot": {
   "noms": [
@@ -282,6 +308,16 @@
   "armure": 0,
   "forme": [
    "charrette"
+  ],
+  "pluriels": [
+   [
+    2,
+    "Marchés"
+   ],
+   [
+    6,
+    "Centres commerciaux"
+   ]
   ]
  },
  "tour": {
@@ -322,7 +358,21 @@
    "helico": 140,
    "drone": 140,
    "aigle": 140
-  }
+  },
+  "pluriels": [
+   [
+    1,
+    "Tours"
+   ],
+   [
+    5,
+    "Tourelles"
+   ],
+   [
+    12,
+    "Tours à fusion"
+   ]
+  ]
  },
  "mur": {
   "noms": [
@@ -381,7 +431,33 @@
   "vision": 2,
   "armure": 20,
   "ligne": true,
-  "age": 1
+  "age": 1,
+  "pluriels": [
+   [
+    1,
+    "Palissades"
+   ],
+   [
+    2,
+    "Murailles"
+   ],
+   [
+    5,
+    "Murs"
+   ],
+   [
+    6,
+    "Murs de béton"
+   ],
+   [
+    8,
+    "Clôtures"
+   ],
+   [
+    9,
+    "Barrières"
+   ]
+  ]
  },
  "porte": {
   "noms": [
@@ -504,6 +580,40 @@
    "renard",
    "melee",
    "belier"
+  ],
+  "pluriels": [
+   [
+    3,
+    "Châteaux"
+   ],
+   [
+    4,
+    "Citadelles"
+   ],
+   [
+    5,
+    "Forts"
+   ],
+   [
+    6,
+    "Bunkers"
+   ],
+   [
+    7,
+    "Bases fortifiées"
+   ],
+   [
+    8,
+    "Bastions"
+   ],
+   [
+    9,
+    "Citadelles"
+   ],
+   [
+    13,
+    "Citadelles"
+   ]
   ]
  },
  "port": {

@@ -61,7 +61,7 @@ const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant",
 const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const A_BATIR := [["Économie", ["hutte", "depot", "champ", "enclos", "marche", "port", "universite", "centrale", "foyer"]], ["Ressources", ["mine", "fonderie", "derrick", "plateforme", "station", "terraformeur"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee", "portail"]]]
+const A_BATIR := [["Économie", ["hutte", "marche", "port", "universite", "foyer"]], ["Ressources", ["depot", "champ", "enclos", "mine", "fonderie", "derrick", "plateforme", "centrale", "station", "terraformeur"]], ["Armée", ["camp", "atelier", "eglise", "chateau", "aerodrome", "serveur", "silo"]], ["Défense", ["tour", "mur", "porte", "pont", "piege", "obstacle", "dome", "fusee", "portail"]]]
 const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
@@ -952,7 +952,7 @@ func _liste_ameliorations(e: Entite, bats: Array) -> void:
 		var d: Dictionary = Donnees.technologies[x]
 		var prix := s.prix(j, "@" + x)
 		var c := _carte_amelioration(x, func(): partie.ordre({"t": "rechercher", "tech": x, "batiment": lieu.id}))
-		var q := Style.etiquette(d["texte"], 13, Style.GRIS)
+		var q := Style.etiquette(Donnees.texte_tech(x, s.joueurs[j]["age"]), 13, Style.GRIS)
 		q.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		q.add_theme_constant_override("line_spacing", -4)
 		c[1].add_child(q)
@@ -983,7 +983,7 @@ func _carte_amelioration(x: String, action: Callable) -> Array:
 	t.alignment = BoxContainer.ALIGNMENT_CENTER
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	t.mouse_filter = MOUSE_FILTER_IGNORE
-	t.add_child(Style.etiquette(d["nom"], 17, Style.CREME))
+	t.add_child(Style.etiquette(Donnees.nom_tech(x, partie.sim.joueurs[partie.moi]["age"]), 17, Style.CREME))
 	w.add_child(t)
 	b.add_child(w)
 	_ameliorations.add_child(b)
@@ -1012,6 +1012,14 @@ func _panneau_batir() -> void:
 	for t in tout:
 		var lim := partie.sim.limite(partie.moi, t)
 		_tuile_payante(t, func(): partie.commencer_placement(t), func(): return partie.sim.nombre(partie.moi, t) < partie.sim.limite(partie.moi, t))
+		if Monde.fiches().has("r_" + t):
+			var ec := TextureRect.new()  # le même écusson que sur la carte
+			ec.texture = Style.image("r_" + t)
+			ec.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			ec.mouse_filter = MOUSE_FILTER_IGNORE
+			_contenu.get_child(-1).add_child(ec)
+			ec.position = Vector2(84, 3)
+			ec.size = Vector2(29, 29)
 		if lim < 999:  # combien il en reste à bâtir
 			var nb := partie.sim.nombre(partie.moi, t)
 			var q := Style.etiquette("%d/%d" % [nb, lim], 15, Style.ROUGE if nb >= lim else Style.GRIS)

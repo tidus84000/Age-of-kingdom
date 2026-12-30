@@ -13,6 +13,7 @@ static func panneau(appliquer: Callable = Callable()) -> Control:
 	var g := _colonne(h, "Son", 620)
 	for x in VOLUMES:
 		g.add_child(_curseur(x[0], x[1], x[2]))
+	g.add_child(_segments("Repères au-dessus des bâtiments", ["Aucun", "Les miens", "Tous"], Monde.reperes, func(i): Monde.reperes = i))
 	var d := _colonne(h, "Confort", 500)
 	d.add_child(_bascule("Couper tout le son", "", not Son.actif, func(v):
 		Son.actif = not v
