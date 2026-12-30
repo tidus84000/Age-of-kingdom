@@ -1683,6 +1683,54 @@ func _recoltes() -> bool:
 	mine.quantite = 1000
 	tours.call(s, 60)
 	ok = _dire("mine épuisée : démontée, plus personne dedans", not s.ents.has(mine.id) and s.unites[0].all(func(u): return u.abri == 0)) and ok
+	# Améliorations des mines
+	s = partie.call(5)
+	s.joueurs[0]["poids"] = [0, 0, 1, 0, 0, 0]
+	mine = batir.call(s, "mine")
+	tours.call(s, 400)
+	s._creer_unite("villageois", 0, s.case_libre_autour(mine, s.departs[0]))
+	s._creer_unite("villageois", 0, s.case_libre_autour(mine, s.departs[0]))
+	s.commander({"t": "rechercher", "j": 0, "tech": "etais", "batiment": mine.id})
+	s.avancer()
+	ok = _dire("les étais s'étudient dans la mine", mine.etudes == ["etais"]) and ok
+	tours.call(s, 1000)
+	s.commander({"t": "recolter", "j": 0, "ids": s.unites[0].map(func(u): return u.id), "cible": mine.id})
+	tours.call(s, 200)
+	ok = _dire("étais : %d mineurs au fond" % s.abrites(mine), s.abrites(mine) == 7) and ok
+	var seul: Array = s.unites[0].map(func(u): return u.id)
+	s.joueurs[0]["techs"].append_array(["foreuse", "tri_minerai"])
+	s._recalculer(0)
+	s.joueurs[0]["poids"] = [0, 1, 0, 0, 0, 0]
+	s.commander({"t": "aller", "j": 0, "ids": seul, "x": s.departs[0].x * 1000 + 6500, "y": s.departs[0].y * 1000 + 6500})
+	tours.call(s, 5)
+	mine.quantite = 400000
+	var quoi := Economie.metier(mine)
+	var av: Array = s.joueurs[0]["stock"].duplicate()
+	tours.call(s, 600)
+	var fore: int = s.joueurs[0]["stock"][quoi] - av[quoi]
+	ok = _dire("foreuse : %d en une minute sans mineur, %d or trié" % [fore, s.joueurs[0]["stock"][4] - av[4]], s.abrites(mine) == 0 and fore > 60 and fore < 150 and s.joueurs[0]["stock"][4] - av[4] >= fore / 10 - 1) and ok
+	s.commander({"t": "arreter", "j": 0, "cible": mine.id})
+	tours.call(s, 2)
+	fore = s.joueurs[0]["stock"][quoi]
+	tours.call(s, 100)
+	ok = _dire("mine fermée : la foreuse s'arrête", s.joueurs[0]["stock"][quoi] == fore) and ok
+	s.commander({"t": "arreter", "j": 0, "cible": mine.id})
+	for x in s.gisements:
+		if x.type == mine.espece:
+			x.quantite = 0
+	var loin := Economie._pres_de(s, Vector2i(mine.cx, mine.cy), 5, 6)
+	Economie._poser(s, mine.espece, loin, 50)
+	mine.quantite = 0
+	s.commander({"t": "rechercher", "j": 0, "tech": "galeries", "batiment": mine.id})
+	av = s.joueurs[0]["stock"].duplicate()
+	tours.call(s, 3)
+	ok = _dire("sans galeries profondes : mine démontée, recherche remboursée", not s.ents.has(mine.id) and s.joueurs[0]["stock"][3] >= av[3]) and ok
+	mine = s._creer_batiment("mine", 0, mine.cx, mine.cy, true)
+	mine.espece = "rocher" if quoi == 2 else ("minerai" if quoi == 3 else "filon")
+	s.joueurs[0]["techs"].append("galeries")
+	s._recalculer(0)
+	tours.call(s, 3)
+	ok = _dire("galeries profondes : elle gagne le gisement voisin", s.ents.has(mine.id) and mine.quantite > 40000) and ok
 	# Pétrole et métal sans bras
 	s = partie.call(6, "lac")
 	ok = _dire("pas de plateforme sans port", (place.call(s, "plateforme", s.departs[0]) as Vector2i).x < 0) and ok

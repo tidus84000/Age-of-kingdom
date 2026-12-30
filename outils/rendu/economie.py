@@ -67,6 +67,17 @@ def mine(a):
         parabole(-.7, .5, .3, .14); boite(-.7, .5, 0, .2, .2, .3, c, .02)
 
 
+def foreuse(a, x, y):
+    """Foreuse automatique plantée devant la mine : mât, vis et moteur."""
+    f = fer() if a < 8 else mat("#dfe3e8", .35, .06, 5, .05, .3, motif="panneau"); o = mat("#b5402a", .5, .15, 8, .1, .4) if a < 8 else mat("#e0922e", .45, .1, 5, .1, .3); lu = mat("#ffb347" if a < 8 else "#46d6ff", lueur=7)
+    boite(x, y, 0, .44, .44, .07, f, .015)
+    for s in (-1, 1): boite(x + s * .13, y, .07, .05, .07, 1.0, o, .008)
+    boite(x, y, 1.05, .36, .12, .07, o, .01); boite(x, y, .74, .2, .2, .2, f, .02); boite(x, y + .105, .8, .1, .012, .05, lu, 0)
+    cylindre((x, y, .05), (x, y, .76), .028, f)
+    for k in range(7): tour_de([(.02, 0), (.085, .015), (.02, .03)], f, x, y, .1 + k * .09, 18)
+    boite(x + .3, y + .02, 0, .18, .26, .22, o, .02); cylindre((x + .3, y - .04, .2), (x + .3, y - .04, .42), .025, f); _tas(x - .05, y + .24, "#8f8a80", 9, .045, .1)
+
+
 def derrick(a):
     terre(2); random.seed(3)
     if a == 5:
@@ -302,6 +313,10 @@ if __name__ == "__main__":
                 w = BATS[t][1]; cadrer(*w); im, e = separer(*rendre()); ecrire(f"{t}_{a}", im)
                 if e is not None: ecrire(f"{t}_{a}_e", e)
                 fiche(f"{t}_{a}", [*w, 1, 1])
+                if t == "mine" and a >= 5:  # la même, avec sa foreuse
+                    foreuse(a, *((.62, .62) if a < 8 else (.0, .62))); cadrer(*w); im, e = separer(*rendre()); ecrire(f"{t}_{a}_f", im)
+                    if e is not None: ecrire(f"{t}_{a}_f_e", e)
+                    fiche(f"{t}_{a}_f", [*w, 1, 1])
         elif t in UNITES:
             for a in seuls or UNITES[t][0]: planche(f"{t}_{a}", lambda r, i, a=a: globals()[t](a, r, i), *UNITES[t][1], images=(5, 6), ombre=t == "charrette")
         else:

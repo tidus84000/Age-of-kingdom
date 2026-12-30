@@ -748,6 +748,8 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 	v["n"].visible = est_visible(e)
 	var age: int = sim.joueurs[e.joueur]["age"]
 	var nom := apparence(e.type, age) if not v.has("parti") else "fusee_pas"
+	if e.type == "mine" and age >= 5 and "foreuse" in sim.joueurs[e.joueur]["techs"]:
+		nom += "_f"
 	if e.type in Simulation.MURS:
 		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), age]
 	var c: int = sim.carac(e)["temps"] * 100

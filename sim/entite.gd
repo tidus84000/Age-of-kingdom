@@ -7,7 +7,7 @@ enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CH
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -58,6 +58,7 @@ var etudes: Array = []  # améliorations en cours et à suivre, à part des unit
 var etude_t := 0
 var palier := 0  # travée de pont : son époque
 var arret := false  # mine fermée ou fonderie éteinte
+var tri := 0  # mine : or en cours de tri, en centièmes
 var sens := 0  # 0 : pont le long de x, 1 : le long de y
 var fige := 0  # pris au piège jusqu'à ce tour
 var tirs := 0  # coups tirés par un avion depuis qu'il s'est réarmé

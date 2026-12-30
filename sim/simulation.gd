@@ -688,7 +688,7 @@ func _executer(c: Dictionary) -> void:
 			var g: Entite = ents.get(c["cible"])
 			if g == null:
 				return
-			for u in _mes_unites(j, c["ids"]).slice(0, Economie.MINEURS if g.type == "mine" else 99):
+			for u in _mes_unites(j, c["ids"]).slice(0, Economie.places(self, j) if g.type == "mine" else 99):
 				if u.type == "villageois" or u.type == "peche":
 					if _envoyer_recolter(u, g):
 						evenements.append({"t": "recolte_ok", "j": j, "u": u.id, "g": g.id})
@@ -1888,7 +1888,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 			mieux = g
 	for b in batiments[u.joueur]:
 		# Une mine évite tous les trajets : on y descend tant qu'il y a de la place
-		if b.type == "mine" and Economie.accueille(self, u.joueur, b) and Economie.metier(b) == metier and occupes.get(b.id, 0) < Economie.MINEURS and inaccessibles.get(b.id, 0) <= tour:
+		if b.type == "mine" and Economie.accueille(self, u.joueur, b) and Economie.metier(b) == metier and occupes.get(b.id, 0) < Economie.places(self, u.joueur) and inaccessibles.get(b.id, 0) <= tour:
 			var d := distance(u, b)
 			if d < md:
 				md = d
@@ -1961,7 +1961,7 @@ func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 			return false
 		if u.gisement == g.id and u.metier >= 0 and u.etat != Entite.RAPPORTE and u.etat != Entite.RODE:
 			return true  # déjà au fond, ou en chemin
-		if Economie.mineurs(self, g) - (1 if u.gisement == g.id and u.metier >= 0 else 0) >= Economie.MINEURS:
+		if Economie.mineurs(self, g) - (1 if u.gisement == g.id and u.metier >= 0 else 0) >= Economie.places(self, u.joueur):
 			return false
 		metier = Economie.metier(g)
 	elif g.type != "champ" or g.joueur != u.joueur or not g.fini:
@@ -3213,6 +3213,10 @@ func _batiment(b: Entite) -> void:
 	if b.type in ["derrick", "plateforme", "fonderie"]:
 		Economie.produire(self, b)
 		return
+	if b.type == "mine":
+		Economie.forer(self, b)
+		if not ents.has(b.id):
+			return
 	var c := carac(b)
 	if c.get("antiaerien", false):
 		if (tour + b.id) % c["cadence"] == 0:  # la recharge ne concerne que l'antimissile

@@ -73,7 +73,7 @@ static func puiser(s: Simulation, b: Entite, voulu: int) -> int:
 	## Prend dans la réserve ; vide, elle s'étend au gisement voisin de même nature.
 	if b.quantite <= 0:
 		var mieux: Entite = null
-		var md := GALERIE + 1
+		var md: int = GALERIE + s.stats[b.joueur]["special"]["mine_galerie"] * Simulation.CASE * (1 if b.type == "mine" else 0) + 1
 		for g in s.gisements:
 			if g.type == b.espece and g.quantite > 0:
 				var d := s.distance(g, b)
@@ -89,6 +89,11 @@ static func puiser(s: Simulation, b: Entite, voulu: int) -> int:
 
 static func fermer(s: Simulation, b: Entite) -> void:
 	## Plus rien à tirer : tout le monde sort et l'installation est démontée.
+	if not s.ents.has(b.id):
+		return
+	for x in b.etudes:  # une recherche interrompue est remboursée
+		s._payer(b.joueur, s.prix(b.joueur, "@" + x), 1)
+	b.etudes.clear()
 	for u in s.unites[b.joueur]:
 		if u.abri == b.id:
 			quitter(s, u)
@@ -106,6 +111,9 @@ static func gagner(s: Simulation, j: int, r: int, n: int) -> void:
 
 static func accueille(s: Simulation, j: int, b: Entite) -> bool:
 	return b.type == "mine" and b.joueur == j and b.fini and b.pv > 0 and not b.arret and s.ressource_ouverte(j, metier(b))
+
+static func places(s: Simulation, j: int) -> int:
+	return MINEURS + s.stats[j]["special"]["mine_places"]
 
 static func mineurs(s: Simulation, b: Entite) -> int:
 	## Au fond, ou en chemin.
@@ -145,8 +153,8 @@ static func ouvrir(s: Simulation, b: Entite) -> void:
 		if u.type == "villageois" and u.metier == r and u.gisement != b.id and u.abri == 0 and u.etat != Entite.RAPPORTE and s.distance(u, b) < 12 * Simulation.CASE:
 			l.append([s.distance(u, b), u.id])
 	l.sort()
-	var places := MINEURS - 3 - mineurs(s, b)  # les bâtisseurs ont leur place réservée
-	for x in l.slice(0, maxi(0, places)):
+	var libres := places(s, b.joueur) - 3 - mineurs(s, b)  # les bâtisseurs ont leur place réservée
+	for x in l.slice(0, maxi(0, libres)):
 		s._envoyer_recolter(s.ents[x[1]], b)
 
 static func debit(s: Simulation, b: Entite) -> int:
@@ -169,7 +177,32 @@ static func miner(s: Simulation, u: Entite, b: Entite) -> void:
 	u.charge += pris
 	if u.charge >= Simulation.CASE:
 		gagner(s, u.joueur, u.metier, u.charge / Simulation.CASE)
+		trier(s, b, u.charge / Simulation.CASE)
 		u.charge %= Simulation.CASE
+
+static func trier(s: Simulation, b: Entite, n: int) -> void:
+	## Un peu d'or au milieu de la pierre et du métal.
+	if metier(b) == 4 or not s.ressource_ouverte(b.joueur, 4):
+		return
+	b.tri += n * s.stats[b.joueur]["special"]["mine_tri"]
+	if b.tri >= 100:
+		gagner(s, b.joueur, 4, b.tri / 100)
+		b.tri %= 100
+
+static func forer(s: Simulation, b: Entite) -> void:
+	## La foreuse creuse sans personne, tant que la mine est ouverte.
+	var force: int = s.stats[b.joueur]["special"]["mine_foreuse"]
+	if force <= 0 or not accueille(s, b.joueur, b):
+		return
+	var pris := puiser(s, b, debit(s, b) * force / 100)
+	if pris <= 0:
+		fermer(s, b)
+		return
+	b.charge += pris
+	if b.charge >= Simulation.CASE:
+		gagner(s, b.joueur, metier(b), b.charge / Simulation.CASE)
+		trier(s, b, b.charge / Simulation.CASE)
+		b.charge %= Simulation.CASE
 
 # ---------------------------------------------------------------- bâtiments
 

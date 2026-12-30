@@ -1463,7 +1463,7 @@ func _panneau_selection(sel: Array) -> void:
 				r.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				v.add_child(r)
 		_contenu.add_child(v)
-	if (e.type == "mine" and Economie.accueille(s, partie.moi, e) and Economie.mineurs(s, e) < Economie.MINEURS) or (e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and s.ressource_ouverte(partie.moi, Simulation._metier_de(e))) or (e.type == "champ" and e.joueur == partie.moi and e.fini):
+	if (e.type == "mine" and Economie.accueille(s, partie.moi, e) and Economie.mineurs(s, e) < Economie.places(s, partie.moi)) or (e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and s.ressource_ouverte(partie.moi, Simulation._metier_de(e))) or (e.type == "champ" and e.joueur == partie.moi and e.fini):
 		_tuile("+1 villageois", Style.icone("i_ouvrier", 56), func(): partie.renforcer(e))
 	if e.joueur != partie.moi:
 		return
@@ -1589,8 +1589,14 @@ func _fiche(e: Entite) -> Control:
 		l.append([Donnees.ressources["noms"][Economie.metier(e)], "reste %d" % (e.quantite / 1000)])
 		if e.type == "mine":
 			var nm := s.abrites(e)
-			l.append(["Mineurs", "%d / %d%s" % [nm, Economie.MINEURS, ", fermée" if e.arret else ""]])
-			l.append(["Produit", "%.1f/s" % (Economie.debit(s, e) * nm / 100.0)])
+			l.append(["Mineurs", "%d / %d%s" % [nm, Economie.places(s, e.joueur), ", fermée" if e.arret else ""]])
+			var sp: Dictionary = s.stats[e.joueur]["special"]
+			var debit: float = Economie.debit(s, e) * (nm + (0 if e.arret else sp["mine_foreuse"] / 100.0)) / 100.0
+			l.append(["Produit", "%.1f/s" % debit])
+			if sp["mine_foreuse"] > 0:
+				l.append(["Foreuse", "à l'arrêt" if e.arret else "en marche"])
+			if sp["mine_tri"] > 0 and Economie.metier(e) != 4:
+				l.append(["Or trié", "%.1f/s" % (debit * sp["mine_tri"] / 100.0)])
 		else:
 			l.append(["Produit", "%.1f/s" % (c["debit"] * s.stats[e.joueur]["recolte"][5] / 10000.0)])
 	if c.has("revenu"):

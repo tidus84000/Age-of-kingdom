@@ -1079,7 +1079,7 @@
     "Mine automatisée"
    ]
   ],
-  "role": "Se pose sur un gisement de pierre, de métal ou d'or. Jusqu'à 5 villageois y travaillent à l'abri, sans aller-retour.",
+  "role": "Se pose sur un gisement de pierre, de métal ou d'or. Jusqu'à 5 villageois (7 avec les étais) y travaillent à l'abri, sans aller-retour.",
   "age": 1,
   "cout": {
    "bois": 100

@@ -235,7 +235,7 @@ func _economie(s: Simulation) -> void:
 
 const TECHS := ["paniers", "silex", "jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
 	"medecine", "garde", "entrainement", "imprimerie", "balistique", "engrais", "filets", "calfatage", "routes", "ferveur", "chimie", "moteurs", "munitions", "blindages",
-	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante", "brouettes", "wagonnets", "butin", "prospection"]
+	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante", "etais", "brouettes", "wagonnets", "foreuse", "tri_minerai", "galeries", "butin", "prospection"]
 
 func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 	## Une amélioration à la fois, quand l'économie tourne ; les meilleurs bots en font bien plus.

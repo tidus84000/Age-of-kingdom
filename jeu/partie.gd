@@ -748,8 +748,8 @@ func _aider(ids: Array, b: Entite) -> bool:
 	elif b.type == "mine" and sim.ressource_ouverte(moi, Economie.metier(b)):
 		if b.arret:
 			ordre({"t": "arreter", "cible": b.id})
-		elif Economie.mineurs(sim, b) >= Economie.MINEURS:
-			hud.message("Cette mine a déjà ses %d mineurs" % Economie.MINEURS, Style.ROUGE)
+		elif Economie.mineurs(sim, b) >= Economie.places(sim, moi):
+			hud.message("Cette mine a déjà ses %d mineurs" % Economie.places(sim, moi), Style.ROUGE)
 			return true
 		ordre({"t": "recolter", "ids": v, "cible": b.id})
 	elif b.type == "champ":
