@@ -7,6 +7,7 @@ static var ressources: Dictionary = _lire("ressources")
 static var unites: Dictionary = _lire("unites")
 static var batiments: Dictionary = _lire("batiments")
 static var ages: Array = _lire("ages")["ages"]
+static var colonie: Array = _lire("ages")["colonie"]
 static var civilisations: Dictionary = _lire("civilisations")
 static var campagne: Dictionary = _lire("campagne")
 static var technologies: Dictionary = _lire("technologies")

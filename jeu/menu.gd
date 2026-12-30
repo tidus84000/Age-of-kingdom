@@ -200,12 +200,74 @@ func reglages() -> void:
 	var t := Style.etiquette("Réglages", 40, Style.CREME, Style.titre)
 	t.size_flags_horizontal = SIZE_EXPAND_FILL
 	h.add_child(t)
+	h.add_child(Style.bouton("Ma progression", progression, Vector2(230, 62)))
 	h.add_child(Style.bouton("Terminé", accueil, Vector2(170, 62), true))
 	var p := PanelContainer.new()
 	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 24, 22))
 	p.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(p)
 	p.add_child(Reglages.panneau())
+
+func progression(mot := "", bon := true) -> void:
+	## Sauvegarder toute la progression dans un fichier, ou la reprendre.
+	var v := _boite_progression("Ma progression")
+	v.add_child(_texte("Aujourd'hui : " + Coffre.resume(), 21, Style.CREME))
+	v.add_child(_texte("Le fichier contient ta campagne, tes mondes, tes parties en cours et tes réglages. Garde-le sur Drive ou envoie-le toi : il marche aussi sur un autre téléphone.", 18, Style.GRIS))
+	if mot != "":
+		v.add_child(_texte(mot, 21, Style.VERT if bon else Style.ROUGE))
+	v.add_child(Style.bouton("Sauvegarder dans un fichier", func(): Coffre.choisir(self, false, func(c):
+		if c != "":
+			var ok := Coffre.ecrire(c)
+			progression("Sauvegarde faite et vérifiée." if ok else "Le fichier n'a pas pu être écrit ici. Essaie un autre dossier.", ok)), Vector2(0, 76), true))
+	v.add_child(Style.bouton("Restaurer depuis un fichier", func(): Coffre.choisir(self, true, func(c):
+		if c != "":
+			var d := Coffre.deballer(FileAccess.get_file_as_bytes(c))
+			if d.is_empty():
+				progression("Ce fichier n'est pas une sauvegarde du jeu, ou il est abîmé. Rien n'a changé.", false)
+			else:
+				confirmer_restauration(d)), Vector2(0, 76)))
+	if FileAccess.file_exists(Coffre.SECOURS):
+		v.add_child(Style.bouton("Annuler la dernière restauration", func():
+			var d := Coffre.deballer(FileAccess.get_file_as_bytes(Coffre.SECOURS))
+			var ok := Coffre.remettre(d, false)
+			if ok:
+				DirAccess.remove_absolute(Coffre.SECOURS)
+			_relire()
+			progression("Ta progression d'avant est revenue." if ok else "Impossible de revenir en arrière.", ok), Vector2(0, 66)))
+	v.add_child(Style.bouton("Retour", reglages, Vector2(0, 66)))
+
+func confirmer_restauration(d: Dictionary) -> void:
+	var v := _boite_progression("Remplacer ta progression ?")
+	v.add_child(_texte("Dans le fichier (%s) :\n%s" % [str(d.get("date", "")).left(16), d["resume"]], 21, Style.OCRE))
+	v.add_child(_texte("Aujourd'hui :\n" + Coffre.resume(), 21, Style.CREME))
+	v.add_child(_texte("Celle d'aujourd'hui sera remplacée. Tu pourras annuler depuis cette page.", 18, Style.GRIS))
+	v.add_child(Style.bouton("Restaurer", func():
+		var ok := Coffre.remettre(d)
+		_relire()
+		progression("Progression restaurée : bon retour !" if ok else "La restauration n'a pas abouti. Tu peux l'annuler ci-dessous.", ok), Vector2(0, 76), true))
+	v.add_child(Style.bouton("Annuler", progression, Vector2(0, 66)))
+
+func _relire() -> void:
+	var c := ConfigFile.new()
+	if c.load("user://choix.cfg") == OK:
+		for k in choix:
+			choix[k] = c.get_value("choix", k, choix[k])
+	pseudo = c.get_value("choix", "pseudo", pseudo)
+	choix["age"] = mini(choix["age"], Campagne.dernier_age())
+
+func _boite_progression(titre: String) -> VBoxContainer:
+	var m := _nouvelle_page("Progression")
+	var c := CenterContainer.new()
+	m.add_child(c)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = 760
+	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 24, 28))
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	v.add_child(Style.etiquette(titre, 38, Style.OCRE, Style.titre))
+	return v
 
 func _paire(a: Control, b: Control) -> HBoxContainer:
 	var h := HBoxContainer.new()
@@ -295,7 +357,8 @@ func espace(choisi := "") -> void:
 	f.add_theme_constant_override("separation", 8)
 	p.add_child(f)
 	f.add_child(Style.etiquette(d["nom"], 36, Style.OCRE, Style.titre))
-	f.add_child(_texte(d["texte"], 20, Style.CREME))
+	f.add_child(_texte(d["texte"], 18, Style.CREME))
+	f.add_child(_texte("Ta colonie repart de presque rien : cinq colons et un foyer.", 18, Style.OCRE))
 	f.add_child(_texte("Règle du monde : " + d["regle"], 18, Style.GRIS))
 	f.add_child(_texte("%d adversaire%s, niveau %s, carte %s" % [d["nombre"], "s" if d["nombre"] > 1 else "", NIVEAUX[d["niveau"]].to_lower(), {48: "petite", 64: "moyenne", 84: "grande", 104: "immense"}[d["taille"]]], 18, Style.GRIS))
 	f.add_child(_texte(("Conquis : " if fait else "À gagner pour toujours : ") + d["gain"], 20, Style.VERT if fait else Style.OCRE))
@@ -657,6 +720,8 @@ func campagne(choisie: int) -> void:
 	f.get_child(0).add_theme_font_override("font", Style.titre)
 	if d.has("apprend"):
 		f.add_child(_texte("À apprendre : " + d["apprend"], 18, Style.VERT))
+	if d.has("recit"):
+		f.add_child(_texte(d["recit"], 19, Style.CREME))
 	f.add_child(_texte("Objectifs", 17, Style.GRIS))
 	for o in d["objectifs"]:
 		f.add_child(_texte("•  " + o["texte"], 19, Style.CREME))

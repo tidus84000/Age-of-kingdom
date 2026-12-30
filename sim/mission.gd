@@ -26,6 +26,11 @@ static func moderniser(e: Dictionary) -> void:
 		e["cle"] = ANCIENNES[e["id"]]
 	if not e.is_empty() and e["id"] >= 0:
 		e["id"] = rang(e["cle"])
+		# Mission refaite depuis la sauvegarde : les listes retrouvent leur longueur
+		var m := donnees(e["id"])
+		for x in [["faits", "objectifs", false], ["vagues", "vagues", -1], ["dits", "textes", true]]:
+			while e[x[0]].size() < m.get(x[1], []).size():
+				e[x[0]].append(x[2])
 
 static func fiche(s: Simulation) -> Dictionary:
 	return donnees(s.mission["id"])
@@ -51,7 +56,7 @@ static func preparer(s: Simulation, id: int, difficulte: int) -> void:
 	for o in m["objectifs"]:
 		s.mission["faits"].append(false)
 	for v in m.get("vagues", []):
-		s.mission["vagues"].append(PLUS_TARD if v.has("apres") else int(v["t"]) * 10)
+		s.mission["vagues"].append(PLUS_TARD if v.has("apres") or v.has("copie") or v.has("active") else int(v["t"]) * 10)
 	for v in m.get("textes", []):
 		s.mission["dits"].append(false)
 	for j in m["camps"].size():
@@ -69,7 +74,156 @@ static func preparer(s: Simulation, id: int, difficulte: int) -> void:
 		_garnison(s, j, centre, c.get("unites", {}), j != 0)
 		for g in c.get("groupes", []):
 			_garnison(s, j, Vector2i(g["ou"][0], g["ou"][1]) * s.n / 100, g["unites"], true)
+		for g in c.get("postes", []):
+			for x in g["batiments"]:
+				for i in x[1]:
+					_poser(s, j, x[0], Vector2i(g["ou"][0], g["ou"][1]) * s.n / 100, 2 if x[0] != "tour" else 4)
+	for x in m.get("decor", []) + ([m["vip"]] if m.has("vip") and m["vip"].has("ou") else []):
+		_degager(s, lieu_de(s, x))
+	if m.has("vip"):
+		var u: Entite = s.ents[_garnison(s, 0, lieu_de(s, m["vip"]) if m["vip"].has("ou") else s.departs[0] + Vector2i(1, 1), {m["vip"]["type"]: 1}, false)[0]]
+		_proteger(s, u)
 	_viser(s)
+
+# ---------------------------------------------------------------- experte, nuages et stations à copier
+
+static func _degager(s: Simulation, l: Vector2i) -> void:
+	## Une clairière autour du lieu, et un passage vers la base si la forêt l'entoure.
+	var de: Vector2i = s._places(s.departs[0] + Vector2i(4, 4), 1)[0]
+	var r := 2
+	while r < 14:
+		for g in s.gisements.duplicate():
+			if maxi(absi(g.cx - l.x), absi(g.cy - l.y)) <= r:
+				s.ents.erase(g.id)
+				s.gisements.erase(g)
+				s._solidifier(Vector2i(g.cx, g.cy), false)
+		if not s.grille.get_id_path(de, s._places(l, 1)[0]).is_empty():
+			return
+		r += 1
+
+static func _proteger(s: Simulation, u: Entite) -> void:
+	## La personne dont dépend la mission : solide, mais elle ne bouge que sur ordre.
+	s.mission["vip"] = u.id
+	u.pv_max = u.pv_max * int(fiche(s)["vip"]["pv"]) / 100
+	u.pv = u.pv_max
+	u.consigne = Entite.TENIR
+	if fiche(s)["vip"].has("cache"):
+		u.abri = u.id
+
+static func vip(s: Simulation) -> Entite:
+	return s.ents.get(s.mission.get("vip", 0)) if not s.mission.is_empty() else null
+
+static func nuages(s: Simulation) -> Array:
+	## Nuages radioactifs : [x, y, rayon] en millièmes de case. Chacun suit sa boucle, à la même heure pour tous.
+	if s.mission.is_empty() or s.mission["id"] < 0 or s.mission.get("vents", false):
+		return []
+	var r := []
+	for x in fiche(s).get("nuages", []):
+		var l: Array = x["chemin"]
+		var pas: int = int(x["duree"]) * 10 / l.size()
+		var t := s.tour % (pas * l.size())
+		var a: Array = l[t / pas]
+		var b: Array = l[(t / pas + 1) % l.size()]
+		var k := t % pas
+		r.append([(a[0] * (pas - k) + b[0] * k) * s.n * 10 / pas, (a[1] * (pas - k) + b[1] * k) * s.n * 10 / pas, int(x["rayon"]) * 1000])
+	return r
+
+static func dans_nuage(l: Array, x: int, y: int) -> bool:
+	return l.any(func(q): return (x - q[0]) * (x - q[0]) + (y - q[1]) * (y - q[1]) <= q[2] * q[2])
+
+static func _irradier(s: Simulation) -> void:
+	var l := nuages(s)
+	if l.is_empty():
+		return
+	var touches := 0
+	for j in s.unites.size():
+		for u in s.unites[j]:
+			# En poste, la Cendre porte ses masques ; en marche ou au combat, non
+			if u.pv <= 0 or u.abri != 0 or Simulation.milieu(u.type) == 2 or (j != 0 and u.etat == Entite.REPOS) or not dans_nuage(l, u.x, u.y):
+				continue
+			var part := 15 if s.carac(u).get("famille", "") in ["montes", "engins"] else 30  # un char protège un peu
+			u.pv = maxi(0, u.pv - u.pv_max * part / 1000)
+			touches += 1 if j == 0 else 0
+			if u.pv == 0:
+				s._morts = true
+	if touches > 0 and s.tour >= s.mission.get("alerte", 0):
+		s.mission["alerte"] = s.tour + 80
+		s.evenements.append({"t": "irradie", "n": touches})
+
+static func etat_copie(s: Simulation, o: Dictionary) -> String:
+	## Ce qui empêche de copier : "" si tout va bien.
+	var v := vip(s)
+	var l := lieu_de(s, o)
+	if v == null or not _pres(v, l, 3):
+		return "absente"
+	for j in s.adversaires(0):
+		if s.unites[j].any(func(u): return s.est_militaire(u) and _pres(u, l, 5)):
+			return "ennemis"
+	return ""
+
+static func actif(s: Simulation, i: int) -> bool:
+	## L'extraction n'arrive qu'une fois tout le reste accompli.
+	if fiche(s)["objectifs"][i]["type"] != "extraire":
+		return true
+	for k in i:
+		if not s.mission["faits"][k]:
+			return false
+	return true
+
+static func lieux(s: Simulation) -> Array:
+	## Tous les endroits où il reste à faire.
+	if s.mission.is_empty():
+		return []
+	var r := []
+	var l: Array = fiche(s)["objectifs"]
+	for i in l.size():
+		if l[i]["type"] in ["copier", "extraire"] and not s.mission["faits"][i] and actif(s, i):
+			r.append(lieu_de(s, l[i]))
+	if r.is_empty() and s.mission.get("lieu", Vector2i(-1, -1)).x >= 0:
+		r.append(s.mission["lieu"])
+	return r
+
+static func _declencher(s: Simulation, cle: String, i: int) -> void:
+	## Vagues et répliques liées au début d'une copie ou à un objectif qui s'ouvre.
+	var m := fiche(s)
+	for k in m.get("vagues", []).size():
+		if s.mission["vagues"][k] == PLUS_TARD and m["vagues"][k].get(cle, -1) == i:
+			s.mission["vagues"][k] = s.tour + int(m["vagues"][k]["t"]) * 10
+	for k in m.get("textes", []).size():
+		if not s.mission["dits"][k] and m["textes"][k].get(cle, -1) == i:
+			s.mission["dits"][k] = true
+			s.evenements.append({"t": "texte", "qui": m["textes"][k]["qui"], "texte": m["textes"][k]["texte"]})
+
+static func _copier(s: Simulation, m: Dictionary) -> void:
+	for i in m["objectifs"].size():
+		var o: Dictionary = m["objectifs"][i]
+		if s.mission["faits"][i]:
+			continue
+		if o["type"] == "copier" and etat_copie(s, o) == "":
+			var cle := str(o["ou"])
+			if not s.mission["tenus"].has(cle):
+				_declencher(s, "copie", i)
+			s.mission["tenus"][cle] = s.mission["tenus"].get(cle, 0) + PAS
+		elif o["type"] == "extraire" and actif(s, i) and not s.mission.has("delai"):
+			s.mission["delai"] = s.tour + int(o["delai"]) * 10 if o.has("delai") else PLUS_TARD
+			_declencher(s, "active", i)
+			if o.has("renfort"):
+				_garnison(s, 0, lieu_de(s, o), o["renfort"], false)
+
+static func _recompenser(s: Simulation, o: Dictionary) -> void:
+	## Chaque station copiée change la suite : l'ordre compte.
+	match o.get("effet", ""):
+		"renfort":
+			var ids := _garnison(s, 0, lieu_de(s, o), o["unites"], false)
+			var l := lieu_de(s, o)
+			s.evenements.append({"t": "debarque", "j": 0, "x": l.x * 1000, "y": l.y * 1000, "id": ids[0], "ids": ids, "para": true})
+		"tourelles":
+			for j in s.adversaires(0):
+				for b in s.batiments[j]:
+					if b.type in ["tour", "iem"]:
+						b.panne = PLUS_TARD
+		"vents":
+			s.mission["vents"] = true
 
 const ACQUIS := ["tuer", "detruire", "tech", "convertir", "vaincre"]  # une fois fait, rien ne peut le reprendre
 
@@ -141,6 +295,18 @@ static func compter(s: Simulation, e: Entite) -> void:
 static func verifier(s: Simulation) -> void:
 	var m := fiche(s)
 	var e := s.mission
+	if m.has("vip"):
+		if not s.mission.has("vip") and not s.unites[0].is_empty():
+			_proteger(s, s.unites[0][0])  # partie commencée avant que la mission soit refaite
+		var cache: int = m["vip"].get("cache", -1)
+		var v := vip(s)
+		if cache >= 0 and v:  # enfermé dans sa capsule, hors d'atteinte, tant qu'on ne l'a pas rejoint
+			if not s.mission["faits"][cache]:
+				v.abri = v.id
+			elif v.abri == v.id:
+				v.abri = 0
+		_copier(s, m)
+		_irradier(s)
 	_tenir(s, m)
 	# Vagues d'assaut
 	for i in e["vagues"].size():
@@ -172,8 +338,10 @@ static func verifier(s: Simulation) -> void:
 		if neuf and o["type"] in ["atteindre", "tenir"]:
 			_viser(s)
 		if neuf:
+			_recompenser(s, o)
+		if neuf:
 			for k in e["vagues"].size():
-				if e["vagues"][k] == PLUS_TARD and m["vagues"][k]["apres"] == i:
+				if e["vagues"][k] == PLUS_TARD and m["vagues"][k].get("apres", -1) == i:
 					e["vagues"][k] = s.tour + int(m["vagues"][k]["t"]) * 10
 		tous = tous and ok
 	if m.has("bonus") and not e["bonus"]:
@@ -198,6 +366,10 @@ static func verifier(s: Simulation) -> void:
 			if x["type"] == "perte" and s.nombre(0, x["quoi"]) < x.get("n", 1):
 				e["perdu"] = x["texte"]
 			elif x["type"] == "temps" and s.tour > int(x["n"]) * 10 and not tous:
+				e["perdu"] = x["texte"]
+			elif x["type"] == "vip" and (vip(s) == null or vip(s).pv <= 0):
+				e["perdu"] = x["texte"]
+			elif x["type"] == "delai" and s.tour > e.get("delai", PLUS_TARD) and not tous:
 				e["perdu"] = x["texte"]
 	_eliminer(s)
 	if e["perdu"] != "":
@@ -247,8 +419,8 @@ static func _lancer_vague(s: Simulation, v: Dictionary) -> void:
 	var but: Vector2i = s.departs[0] + Vector2i(1, 1)
 	if v.has("pres"):
 		but = s.departs[v["pres"]] + Vector2i(1, 1)
-	if s.batiments[0].is_empty() and not s.unites[0].is_empty():
-		but = s.case_de(s.unites[0][0])  # pas de base : on poursuit la troupe
+	if (s.batiments[0].is_empty() or v.get("but", "") == "vip") and not s.unites[0].is_empty():
+		but = s.case_de(vip(s) if vip(s) else s.unites[0][0])  # pas de base : on poursuit la troupe
 	s._deplacer_groupe(j, ids, but * 1000 + Vector2i(500, 500), Entite.ASSAUT)
 	s.evenements.append({"t": "vague", "j": j, "x": ou.x * 1000, "y": ou.y * 1000})
 
@@ -276,7 +448,10 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 			return [mini(n, bons.size()), n]
 		"pirater": return [mini(n, s.mission.get("pirates", 0)), n]
 		"tech": return [mini(n, s.joueurs[0]["techs"].size()), n]
-		"tenir": return [mini(n, s.mission["tenus"].get(str(o["ou"]), 0) / 10), n]
+		"extraire":
+			var ilin := vip(s)
+			return [1 if ilin and s.mission.has("delai") and _pres(ilin, lieu_de(s, o), o.get("rayon", 3)) else 0, 1]
+		"tenir", "copier": return [mini(n, s.mission["tenus"].get(str(o["ou"]), 0) / 10), n]
 		"guerriers": return [mini(n, s.unites[0].filter(func(u): return s.est_militaire(u)).size()), n]
 		"tuer":
 			var total := 0

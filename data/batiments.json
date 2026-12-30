@@ -351,13 +351,13 @@
   "abri": 5,
   "age": 1,
   "bonus": {
-   "ballon": 140,
-   "cargo": 140,
-   "chasseur": 140,
-   "bombardier": 140,
-   "helico": 140,
-   "drone": 140,
-   "aigle": 140
+   "ballon": 115,
+   "cargo": 115,
+   "chasseur": 115,
+   "bombardier": 115,
+   "helico": 115,
+   "drone": 115,
+   "aigle": 115
   },
   "pluriels": [
    [
@@ -371,6 +371,29 @@
    [
     12,
     "Tours à fusion"
+   ]
+  ],
+  "cout_ages": [
+   [
+    5,
+    {
+     "bois": 60,
+     "pierre": 110
+    }
+   ],
+   [
+    7,
+    {
+     "pierre": 120,
+     "metal": 50
+    }
+   ],
+   [
+    9,
+    {
+     "pierre": 130,
+     "metal": 80
+    }
    ]
   ]
  },
@@ -559,8 +582,8 @@
   "pv": 2400,
   "taille": 4,
   "vision": 10,
-  "attaque": 14,
-  "portee": 7000,
+  "attaque": 13,
+  "portee": 6500,
   "cadence": 7,
   "armure": 20,
   "abri": 20,
@@ -829,7 +852,7 @@
     "Silo orbital"
    ]
   ],
-  "role": "Lance un missile n'importe où sur la carte. Tout le monde voit la cible 10 secondes avant l'impact.",
+  "role": "Lance un missile n'importe où sur la carte, et en garde trois prêts à partir. La cible est visible 10 secondes avant l'impact.",
   "cout": {
    "pierre": 300,
    "metal": 400,
@@ -912,6 +935,32 @@
   "armure": 0,
   "limite": 3,
   "antiaerien": true
+ },
+ "iem": {
+  "age": 8,
+  "noms": [
+   [
+    8,
+    "Tour IEM"
+   ],
+   [
+    9,
+    "Générateur d'impulsion"
+   ]
+  ],
+  "role": "Se décharge toute seule : paralyse drones, robots, chars, avions et navires électroniques à 8 cases, et bloque le piratage alentour.",
+  "cout": {
+   "pierre": 120,
+   "metal": 280,
+   "energie": 200
+  },
+  "temps": 380,
+  "pv": 600,
+  "taille": 2,
+  "vision": 9,
+  "armure": 0,
+  "limite": 3,
+  "attente": 200
  },
  "pont": {
   "noms": [

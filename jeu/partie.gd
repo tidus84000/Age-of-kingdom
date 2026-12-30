@@ -73,6 +73,8 @@ func _ready() -> void:
 	hud.partie = self
 	c.add_child(hud)
 	_cadrer()
+	if Hud.recits and sim.tour == 0 and reseau == null and (sim.mission.get("id", -1) >= 0 or (sim.planete != "" and not depuis_galaxie)):
+		hud.carnet.call_deferred()
 
 func ordre(c: Dictionary) -> void:
 	if reseau:
@@ -241,20 +243,33 @@ func _evenements() -> void:
 					Son.jouer("age")
 					hud.message("Ton peuple entre dans une nouvelle ère : %s !" % a, Style.OCRE)
 					if Donnees.ressources["vedette"][ev["age"]] != Donnees.ressources["vedette"][ev["age"] - 1]:
-						hud.message("Nouvelle ressource clé : " + Donnees.ressources["noms"][sim.vedette(moi)].to_lower(), Style.OCRE)
+						hud.message("Ressource clé de cet âge : " + Donnees.ressources["noms"][sim.vedette(moi)].to_lower(), Style.OCRE)
 					monde.celebrer()
 				else:
 					hud.message("%s : %s" % [nom(ev["j"]), a], Style.GRIS)
+			"stade":
+				var st: String = Donnees.colonie[ev["stade"]]["nom"]
+				if ev["j"] == moi:
+					Son.jouer("age")
+					hud.message("Ta colonie grandit : %s ! De nouveaux bâtiments sont ouverts" % st, Style.OCRE)
+					monde.celebrer()
+				else:
+					hud.message("%s : %s" % [nom(ev["j"]), st], Style.GRIS)
 			"renfort":
 				if ev["j"] == moi:
 					var noms: Array = Donnees.ressources["noms"]
 					hud.valider_ressource(ev["vers"], ev["de"])
 					hud.message("%s%s" % ["Un villageois part chasser" if ev.get("chasse", false) else "Un villageois part pour : " + noms[ev["vers"]].to_lower(), "" if ev["de"] < 0 else " (il quitte : %s)" % noms[ev["de"]].to_lower()])
+					if ev.get("loin", false):
+						hud.message("C'est loin de tes dépôts : en bâtir un là-bas ferait gagner du temps", Style.OCRE)
 					Son.villageois(ev["u"], Donnees.ressources["ordre"][ev["vers"]], 4000)
 			"renfort_non":
 				if ev["j"] == moi:
 					var r: String = Donnees.ressources["noms"][ev["vers"]].to_lower()
-					hud.message("Aucun villageois disponible" if ev["plein"] else "Aucun gisement accessible (%s) : construis un dépôt plus près" % r, Style.ROUGE)
+					hud.message("Aucun villageois disponible" if ev["plein"] else {
+						"complet": "%s : tous les gisements et les mines proches ont déjà leurs ouvriers. Bâtis une mine ou un dépôt ailleurs" % Donnees.ressources["noms"][ev["vers"]],
+						"bloque": "%s : il y en a, mais un mur, une forêt ou l'eau barre la route" % Donnees.ressources["noms"][ev["vers"]],
+						"aucun": "Plus de gisement (%s) à moins de %d cases d'un dépôt : explore plus loin" % [r, Simulation.LOIN]}[ev.get("raison", "aucun")], Style.ROUGE)
 			"texte":
 				hud.dialogue(ev["qui"], ev["texte"])
 			"objectif":
@@ -263,6 +278,9 @@ func _evenements() -> void:
 			"bonus":
 				if not ev["fin"]:  # à la victoire, c'est l'écran de fin qui le montre
 					hud.fete_bonus(Mission.fiche(sim)["bonus"]["texte"])
+			"irradie":
+				Son.jouer("compte", -4, 700)
+				hud.message("Nuage radioactif : %d des tiens sont touchés, sors-les de là !" % ev["n"], Style.ROUGE)
 			"bonus_voie":
 				hud.message("Bonus en bonne voie : à tenir jusqu'à la fin" if ev["tenu"] else "Bonus en danger : " + Mission.fiche(sim)["bonus"]["texte"].to_lower(), Style.OCRE if ev["tenu"] else Style.ROUGE)
 			"vague":
@@ -329,6 +347,15 @@ func _evenements() -> void:
 					hud.alerte_t = 10.0
 			"intercepte":
 				hud.message("Missile intercepté par ton dôme !" if ev["cj"] == moi else "Un dôme de %s a arrêté le missile" % nom(ev["cj"]), Style.VERT if ev["cj"] == moi else Style.OCRE)
+			"iem":
+				if ev["j"] == moi:
+					hud.message("Impulsion : %d machine%s paralysée%s" % [ev["ids"].size(), "s" if ev["ids"].size() > 1 else "", "s" if ev["ids"].size() > 1 else ""], Style.VERT)
+				elif ev["ids"].any(func(i): return sim.ents.has(i) and sim.ents[i].joueur == moi):
+					hud.message("Impulsion ennemie : tes machines sont paralysées !", Style.ROUGE)
+			"charge":
+				if ev["j"] == moi:
+					Son.jouer("fini", -6)
+					hud.message("Missile chargé : %d sur %d" % [ev["n"], Simulation.SOUTE_SILO], Style.OCRE)
 			"pirate":
 				if ev["j"] == moi:
 					Son.jouer("fini", -4)
@@ -338,9 +365,9 @@ func _evenements() -> void:
 					hud.message("%s : piraté par %s, 25 secondes de panne !" % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"])], Style.ROUGE)
 			"parefeu":
 				if ev["j"] == moi:
-					hud.message("Piratage repoussé : %s a un pare-feu" % nom(ev["cj"]), Style.ROUGE)
+					hud.message("Piratage repoussé : %s a %s" % [nom(ev["cj"]), "une tour IEM tout près" if ev.has("iem") else "un pare-feu"], Style.ROUGE)
 				elif ev["cj"] == moi:
-					hud.message("Ton pare-feu a repoussé un piratage", Style.VERT)
+					hud.message("%s a repoussé un piratage" % ("Ta tour IEM" if ev.has("iem") else "Ton pare-feu"), Style.VERT)
 			"champion":
 				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
 				Son.jouer("cor_attaque")
@@ -456,7 +483,7 @@ func selectionner(ids: Array) -> void:
 	hud.rafraichir()
 
 func guerriers() -> Array:
-	return sim.unites[moi].filter(func(u): return sim.est_militaire(u)).map(func(u): return u.id)
+	return sim.unites[moi].filter(func(u): return sim.est_militaire(u) and u.id != sim.mission.get("vip", 0)).map(func(u): return u.id)
 
 func consigne(quoi: String, but := Vector2.ZERO, cible := 0) -> void:
 	ordre({"t": "consigne", "ids": choix_militaires(), "m": quoi, "x": int(but.x), "y": int(but.y), "cible": cible})

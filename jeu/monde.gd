@@ -62,6 +62,7 @@ var _sur := Node2D.new()
 var _fumees := Node2D.new()
 var _feux: Node2D
 var _souffles: Array = []  # explosions de missiles
+var _impulsions: Array = []  # ondes des tours IEM
 var _eclairs: Array = []  # tirs des dômes
 var _mouettes: Array = []
 var _mouches: Array = []  # carcasses qui attirent les mouches
@@ -556,7 +557,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"aerodrome": return "aerodrome_%d" % (4 if age < 6 else (6 if age < 9 else 9))
 		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
 		"centrale", "silo": return "%s_%d" % [type, 7 if age < 9 else 9]
-		"serveur", "dome", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
+		"serveur", "dome", "iem", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
 		"cargo": return "cargo_%d" % (6 if age < 8 else mini(age, 9))
 		"helico": return "helico_%d" % clampi(age, 7, 9)
 		"chateau": return "chateau_%d" % maxi(age, 2)
@@ -1139,6 +1140,14 @@ func evenement(ev: Dictionary) -> void:
 				Son.frapper("choc_explosion", 5.0, _cote(ou), 0)
 				Son.jouer("ecroulement", 2, 0)
 				Son.vibrer(300)
+		"iem":
+			var o := vers_ecran(ev["x"], ev["y"])
+			_impulsions.append({"p": o, "t": 0.0})
+			for i in ev["ids"].slice(0, 12):
+				if sim.ents.has(i):
+					_eclairs.append({"a": o + Vector2(0, -120), "b": pos(sim.ents[i]) + hauteur(sim.ents[i]) + Vector2(0, -24), "t": 0.0, "fin": true})
+			if ecran.has_point(o):
+				Son.frapper("choc_explosion", -7.0, 0.0, 0)
 		"intercepte":
 			_eclairs.append({"a": vers_ecran(ev["x0"], ev["y0"]) + Vector2(0, -60), "b": vers_ecran(ev["x"], ev["y"]) + Vector2(0, -330), "t": 0.0})
 			if ecran.has_point(vers_ecran(ev["x"], ev["y"])):
@@ -1270,6 +1279,9 @@ func _avancer_effets(dt: float) -> void:
 	for x in _eclairs:
 		x["t"] += dt / 1.6
 	_souffles = _souffles.filter(func(x): return x["t"] < 1.0)
+	for x in _impulsions:
+		x["t"] += dt * 1.3
+	_impulsions = _impulsions.filter(func(x): return x["t"] < 1.0)
 	_eclairs = _eclairs.filter(func(x): return x["t"] < 1.0)
 	for p in _particules:
 		p["t"] -= dt
@@ -1484,6 +1496,8 @@ func _dessiner_dessous() -> void:
 			_ellipse(_sous, pos(e) + (hauteur(e) if not e.type in Simulation.AVIATION else Vector2.ZERO), 56 if e.type in ["mammouth", "rhinolaineux"] or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type in LOURDS else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
+			if e.type in ["iem", "dome"]:
+				_ellipse(_sous, vers_ecran(e.x, e.y), 68.0 * (Simulation.RAYON_IEM if e.type == "iem" else Simulation.ABRI_DOME) / 1000.0, Color(0.4, 0.85, 1, 0.6), 4)
 			if e.ralliement.x >= 0 and e.joueur == moi:
 				_sous.draw_dashed_line(vers_ecran(e.x, e.y), vers_ecran(e.ralliement.x, e.ralliement.y), Color(1, 1, 1, 0.6), 2, 10)
 	_dessiner_consignes()
@@ -1504,8 +1518,8 @@ func _dessiner_dessous() -> void:
 		losange(_sous, c.x, c.y, 1, Color(Style.OCRE, 0.6), true)
 	_dessiner_mer()
 	_dessiner_cibles()
-	var lieu: Vector2i = sim.mission.get("lieu", Vector2i(-1, -1))
-	if lieu.x >= 0:
+	_dessiner_decor()
+	for lieu in Mission.lieux(sim):
 		var c := vers_ecran(lieu.x * 1000 + 500, lieu.y * 1000 + 500)
 		for k in 3:
 			var t := fposmod(temps * 0.4 + k / 3.0, 1.0)
@@ -1517,6 +1531,58 @@ func _dessiner_dessous() -> void:
 				if g.type in Economie.EXPLOITATIONS[fantome["type"]] and a_explore(Vector2i(g.cx, g.cy)) and ecran.has_point(vers_ecran(g.x, g.y)):
 					losange(_sous, g.cx, g.cy, 1, Color(Style.OCRE, 0.35 + 0.2 * sin(temps * 4.0)), true)
 		losange(_sous, fantome["x"], fantome["y"], fantome["taille"], Color(Style.VERT if ok else Style.ROUGE, 0.45), true)
+
+func _dessiner_decor() -> void:
+	## Ce que raconte la mission : l'étoile tombée, les pierres levées, la capsule.
+	if sim.mission.is_empty():
+		return
+	for x in Mission.fiche(sim).get("decor", []):
+		var c := Mission.lieu_de(sim, x)
+		if not a_explore(c):
+			continue
+		var p := vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500)
+		var f: Array = fiches()["decor_" + x["quoi"]]
+		_sous.draw_texture_rect(Style.image("decor_" + x["quoi"]), Rect2(p - Vector2(f[2], f[3]), Vector2(f[0], f[1])), false)
+		if x["quoi"] == "etoile":
+			for k in 5:
+				_sous.draw_circle(p + Vector2(0, -14), 26.0 + 24.0 * k + 6.0 * sin(temps * 2.0 + k), Color(0.6, 0.9, 1.0, 0.10), true, -1, true)
+
+var _brumes: Array = []  # nuages radioactifs, là où on les dessine
+
+func _dessiner_nuages(dt: float) -> void:
+	## Brouillard vert qui se promène : on voit son bord au sol, pour l'éviter.
+	var l := Mission.nuages(sim)
+	if _brumes.size() != l.size() or l.is_empty():
+		_brumes = l.map(func(q): return vers_ecran(q[0], q[1]))
+	var tex := Style.image("fumee")
+	for i in l.size():
+		_brumes[i] = _brumes[i].lerp(vers_ecran(l[i][0], l[i][1]), minf(1.0, dt * 4.0))
+		var r: float = 68.0 * l[i][2] / 1000.0
+		_sur.draw_set_transform(_brumes[i], 0, Vector2(1, 0.5))
+		_sur.draw_circle(Vector2.ZERO, r, Color(0.5, 0.85, 0.15, 0.10))
+		for k in 24:
+			_sur.draw_arc(Vector2.ZERO, r, k * TAU / 24 + temps * 0.15, (k + 0.55) * TAU / 24 + temps * 0.15, 5, Color(0.75, 1, 0.3, 0.75), 5)
+		_sur.draw_set_transform(Vector2.ZERO)
+		for k in 26:
+			var a := k * 2.4 + temps * (0.10 + 0.03 * (k % 3))
+			var d: float = r * sqrt((k + 0.5) / 26.0) * 0.92
+			var p: Vector2 = _brumes[i] + Vector2(cos(a) * d, sin(a) * d * 0.5 - 22.0 - 10.0 * sin(temps * 0.7 + k))
+			var t := 120.0 + 34.0 * sin(k * 1.7 + temps * 0.5)
+			_sur.draw_texture_rect_region(tex, Rect2(p - Vector2(t, t * 0.7), Vector2(t * 2, t * 1.4)), Rect2((k % 4) * 96, 0, 96, 96), Color(0.66, 1.0, 0.25, 0.62))
+
+func _dessiner_vip() -> void:
+	## L'experte à protéger se repère de loin.
+	var u := Mission.vip(sim)
+	if u == null or u.pv <= 0 or not est_visible(u):
+		return
+	var p := pos(u) + hauteur(u)
+	_sur.draw_set_transform(p, 0, Vector2(1, 0.5))
+	_sur.draw_arc(Vector2.ZERO, 24 + 3 * sin(temps * 3.0), 0, TAU, 28, Style.OCRE, 4, true)
+	_sur.draw_set_transform(Vector2.ZERO)
+	var h := p + Vector2(0, -84 + 4 * sin(temps * 3.0))
+	_sur.draw_colored_polygon(PackedVector2Array([h + Vector2(-11, -12), h + Vector2(11, -12), h + Vector2(0, 5)]), Style.OCRE)
+	if u.pv >= u.pv_max and not u.id in selection:
+		_barre(p + Vector2(0, -54), 34.0, 1.0, u.joueur)
 
 func _dessiner_cibles() -> void:
 	## Là où va tomber un missile : tout le monde le voit.
@@ -1557,8 +1623,23 @@ func _dessiner_frappes() -> void:
 		var a: float = 1.0 - x["t"]
 		_sur.draw_line(x["a"], x["b"], Color(0.35, 0.85, 1, 0.45 * a), 16)
 		_sur.draw_line(x["a"], x["b"], Color(0.9, 1, 1, a), 4)
-		_sur.draw_circle(x["b"], 30 + 90 * x["t"], Color(1, 0.75, 0.35, 0.5 * a))
-		_sur.draw_circle(x["b"], 16 + 40 * x["t"], Color(1, 0.97, 0.85, 0.8 * a))
+		if not x.has("fin"):
+			_sur.draw_circle(x["b"], 30 + 90 * x["t"], Color(1, 0.75, 0.35, 0.5 * a))
+			_sur.draw_circle(x["b"], 16 + 40 * x["t"], Color(1, 0.97, 0.85, 0.8 * a))
+	var portee: float = 68.0 * Simulation.RAYON_IEM / 1000.0
+	for x in _impulsions:
+		_sur.draw_set_transform(x["p"], 0, Vector2(1, 0.5))
+		_sur.draw_circle(Vector2.ZERO, portee * x["t"], Color(0.3, 0.8, 1, 0.22 * (1.0 - x["t"])))
+		_sur.draw_arc(Vector2.ZERO, portee * x["t"], 0, TAU, 64, Color(0.7, 0.97, 1, 1.0 - x["t"]), 10, true)
+		_sur.draw_set_transform(Vector2.ZERO)
+	for l in sim.unites:  # les machines paralysées crépitent
+		for u in l:
+			if u.brouille > sim.tour and u.abri == 0 and est_visible(u):
+				var p := pos(u) + hauteur(u) + Vector2(0, -26)
+				for k in 3:
+					var g: int = int(temps * 14.0) * 7 + k * 13 + u.id
+					var q := p + Vector2(sin(g * 1.3) * 16, cos(g * 2.1) * 14)
+					_sur.draw_polyline(PackedVector2Array([q, q + Vector2(7, -6), q + Vector2(5, 4), q + Vector2(14, -3)]), Color(0.6, 0.95, 1, 0.95), 2.5)
 	var fumee := Style.image("fumee")
 	for x in _souffles:
 		var t: float = x["t"]
@@ -1623,6 +1704,8 @@ func _dessiner_consignes() -> void:
 
 func _dessiner_dessus() -> void:
 	nature.dessiner_ciel(_sur)
+	_dessiner_nuages(get_process_delta_time())
+	_dessiner_vip()
 	var choisis := {}
 	for i in selection:
 		choisis[i] = true

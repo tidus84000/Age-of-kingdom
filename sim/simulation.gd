@@ -38,7 +38,14 @@ const VOL_MISSILE := 100  # tours entre le tir et l'impact : le temps de fuir
 const SOUFFLE := 4500
 const ABRI_DOME := 12000
 const RECHARGE_DOME := 600
+const LOIN := 45  # cases entre un gisement et le dépôt, quand le joueur insiste
+const SERRES := 8  # récolteurs par gisement, dans le même cas
 const PANNE := 250
+const RAYON_IEM := 8000
+const CHOC_IEM := 60  # tours de paralysie ; drones et robots restent plus longtemps à terre
+const BESTIAIRE := ["ours", "dragon", "tigre", "renard", "aigle", "tortue"]  # champions sans la moindre puce
+const SOUTE_SILO := 3
+const SALVE := 30  # entre deux missiles déjà chargés
 const AGE_REPARER := 2  # âge du fer
 const ATTENTE_MAX := 40
 const FILE_MAX := 15  # unités ou recherches par bâtiment
@@ -114,15 +121,16 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		var g := s._creer(Entite.GISEMENT, c.gisements[p], NEUTRE)
 		s._poser_gisement(g, p, Donnees.ressources["gisements"][g.type]["quantite"])
 	for j in camps.size():
+		var neuve: bool = options.get("colonie", false)  # on repart de presque rien, avec le savoir de l'époque
 		var stock := [250, 200, 120, 0, 0, 0]
 		for i in NB_RES:
 			if Donnees.ressources["age"][i] <= age:
-				stock[i] += age * 90 + (100 if i > 2 else 0)
+				stock[i] += (age * 90 if not neuve else 0) + (100 if i > 2 else 40)
 		var voies := []
 		for i in age:
-			voies.append("a" if (p_graine + i + j) % 2 == 0 else "b")
+			voies.append("" if neuve else ("a" if (p_graine + i + j) % 2 == 0 else "b"))
 		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
-			"voies": voies, "age": age, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "envol": s.apres and (age > FUSEE or s.planete != ""), "attente": [], "techs": [],
+			"voies": voies, "age": age, "stade": 0 if neuve else -1, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "envol": s.apres and (age > FUSEE or s.planete != ""), "attente": [], "techs": [],
 			"extra": options.get("regles", []) + camps[j].get("acquis", []),
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
 		s.stats.append(s._calculer(j))
@@ -130,7 +138,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 			continue
 		var d: Vector2i = s.departs[j]
 		var f := s._creer_batiment("foyer", j, d.x, d.y, true)
-		for i in 5 + mini(age, 5):
+		for i in (5 + mini(age, 5) if not neuve else 5):
 			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
 	s.faune = options.get("faune", 0)
 	for i in (0 if s.planete != "" else c.mammouths.size()):
@@ -460,7 +468,22 @@ func debloque(j: int, type: String) -> bool:
 		return false
 	if type in mission.get("permis", []):
 		return true
-	return stats[j][type].get("age", 0) <= joueurs[j]["age"]
+	return stats[j][type].get("age", 0) <= age_vecu(j)
+
+func age_vecu(j: int) -> int:
+	## Ce que l'on sait bâtir : l'âge du peuple, ou bien moins quand sa colonie vient de se poser.
+	var stade: int = joueurs[j].get("stade", -1)
+	return joueurs[j]["age"] if stade < 0 else mini(joueurs[j]["age"], Donnees.colonie[stade]["age"])
+
+func colonie_en_cours(j: int) -> bool:
+	return joueurs[j].get("stade", -1) >= 0 and joueurs[j]["stade"] < Donnees.colonie.size() - 1
+
+func peut_evoluer(j: int) -> bool:
+	return colonie_en_cours(j) or joueurs[j]["age"] < age_max(j)
+
+func suivant(j: int) -> Dictionary:
+	## L'étape d'après : un stade de la colonie, puis les âges.
+	return Donnees.colonie[joueurs[j]["stade"] + 1] if colonie_en_cours(j) else (Donnees.ages[joueurs[j]["age"] + 1] if joueurs[j]["age"] < age_max(j) else {})
 
 func age_max(j: int) -> int:
 	if not mission.is_empty():
@@ -526,7 +549,7 @@ func techs_de(j: int, type: String) -> Array:
 	## Améliorations que ce bâtiment peut encore rechercher aujourd'hui.
 	return Donnees.technologies.keys().filter(func(x):
 		var d: Dictionary = Donnees.technologies[x]
-		return d["batiment"] == type and d["age"] <= joueurs[j]["age"] and not x in joueurs[j]["techs"] and not en_recherche(j, x))
+		return d["batiment"] == type and d["age"] <= age_vecu(j) and not x in joueurs[j]["techs"] and not en_recherche(j, x))
 
 func peut_payer(j: int, c: Dictionary) -> bool:
 	for i in NB_RES:
@@ -534,8 +557,33 @@ func peut_payer(j: int, c: Dictionary) -> bool:
 			return false
 	return true
 
-func _payer(j: int, c: Dictionary, sens := -1) -> void:
+func utile(j: int, actuelle := -1) -> int:
+	## La ressource dont ce joueur a le plus besoin : ce qui attend en file compte double, puis ses dépenses récentes, face à son stock.
+	var besoin := [0, 0, 0, 0, 0, 0]
+	var d: Array = joueurs[j].get("depenses", [])
+	for i in d.size():
+		besoin[i] += d[i]
+	for x in joueurs[j]["attente"]:
+		var c := cout(j, x[0])
+		for r in c:
+			besoin[Donnees.ressources["ordre"].find(r)] += 2 * c[r]
+	var mieux := -1
+	var note := 20  # presque rien dépensé : on garde la ressource clé de l'âge
 	for i in NB_RES:
+		if ressource_ouverte(j, i):
+			var k: int = besoin[i] * 100 / (joueurs[j]["stock"][i] + 100)
+			if i == actuelle:
+				k = k * 130 / 100  # pour ne pas clignoter d'une ressource à l'autre
+			if k > note:
+				note = k
+				mieux = i
+	return mieux if mieux >= 0 else vedette(j)
+
+func _payer(j: int, c: Dictionary, sens := -1) -> void:
+	if not joueurs[j].has("depenses"):
+		joueurs[j]["depenses"] = [0, 0, 0, 0, 0, 0]
+	for i in NB_RES:
+		joueurs[j]["depenses"][i] = maxi(0, joueurs[j]["depenses"][i] - sens * c.get(Donnees.ressources["ordre"][i], 0))
 		joueurs[j]["stock"][i] += sens * c.get(Donnees.ressources["ordre"][i], 0)
 
 func distance(a: Entite, b: Entite) -> int:
@@ -855,11 +903,13 @@ func _executer(c: Dictionary) -> void:
 				joueurs[j]["stock"][vers] += 55 + stats[j]["special"]["echange"]
 		"evoluer":
 			var s: Dictionary = joueurs[j]
-			if s["age"] >= age_max(j) or s["evolution"] > 0:
+			if not peut_evoluer(j) or s["evolution"] > 0:
 				return
-			var a: Dictionary = Donnees.ages[s["age"] + 1]
+			var a := suivant(j)
 			if a["voies"].has(c["voie"]) and peut_payer(j, a["cout"]):
+				var courantes: Array = s.get("depenses", [0, 0, 0, 0, 0, 0]).duplicate()
 				_payer(j, a["cout"])
+				s["depenses"] = courantes  # une dépense unique : elle ne dit rien des besoins de tous les jours
 				s["evolution"] = a["temps"]
 				s["voie_en_cours"] = c["voie"]
 		"detruire":
@@ -870,6 +920,11 @@ func _executer(c: Dictionary) -> void:
 				_morts = true
 		"tirer":  # missile du silo, ou piratage du centre de données
 			_tirer(j, ents.get(c["batiment"]), Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1)), ents.get(c["cible"]))
+		"charger":
+			var b: Entite = ents.get(c["batiment"])
+			if peut_charger(j, b) and peut_payer(j, carac(b)["tir"]):
+				_payer(j, carac(b)["tir"])
+				b.a_charger += 1
 		"abandonner":
 			for l in [unites[j], batiments[j]]:
 				for e in l:
@@ -951,23 +1006,42 @@ func _renforcer(j: int, but: int, g: Entite) -> void:
 	for i in NB_RES:
 		if i != but and nb[i] > 0 and (source < 0 or joueurs[j]["stock"][i] > joueurs[j]["stock"][source]):
 			source = i
-	var choisi: Entite = null
-	for u in unites[j]:
-		if u.type == "villageois" and u.metier == source and u.etat != Entite.VERS_CHANTIER and u.etat != Entite.CONSTRUIT:
-			if choisi == null or (g != null and distance(u, g) < distance(choisi, g)):
-				choisi = u
+	# Le plus proche de l'endroit d'abord ; s'il est coincé, un autre ira
+	var repere := g
+	if repere == null:
+		if _proches[j].is_empty():
+			_lister_proches(j)
+		for x in _proches[j][but]:
+			repere = ents.get(x[1]) if repere == null else repere
+	var libres: Array = unites[j].filter(func(u): return u.type == "villageois" and u.metier == source and u.etat != Entite.VERS_CHANTIER and u.etat != Entite.CONSTRUIT and not a_bord(u))
+	if repere:
+		libres.sort_custom(func(a, b):
+			var da := distance(a, repere)
+			var db := distance(b, repere)
+			return da < db or (da == db and a.id < b.id))
+	var choisi: Entite = libres[0] if not libres.is_empty() else null
 	if choisi == null:
 		evenements.append({"t": "renfort_non", "j": j, "vers": but, "plein": true})
 		return
-	if not (_envoyer_recolter(choisi, g) if g else _chercher(choisi, but)):
-		# Rien à récolter par là : il retourne à ce qu'il faisait
-		if source >= 0:
-			_chercher(choisi, source)
-		evenements.append({"t": "renfort_non", "j": j, "vers": but, "plein": false})
-		return
+	var raison := "" if (_envoyer_recolter(choisi, g) if g else _chercher(choisi, but)) else "bloque"
+	if raison != "":
+		var refus := raison
+		for u in libres.slice(0, 5):
+			raison = _chercher_partout(u, but, g)
+			if raison in ["", "loin"]:
+				choisi = u
+				break
+			refus = raison
+			if source >= 0:  # rien pour lui par là : il retourne à ce qu'il faisait
+				_chercher(u, source)
+			if raison in ["aucun", "complet"]:
+				break  # un autre villageois n'y changerait rien
+		if not raison in ["", "loin"]:
+			evenements.append({"t": "renfort_non", "j": j, "vers": but, "plein": false, "raison": refus})
+			return
 	# Les priorités suivent ce choix, sinon il serait aussitôt rappelé
 	joueurs[j]["poids"] = par_metier(j).slice(0, NB_RES)
-	evenements.append({"t": "renfort", "j": j, "de": source, "vers": but, "u": choisi.id, "chasse": choisi.etat == Entite.ATTAQUE})
+	evenements.append({"t": "renfort", "j": j, "de": source, "vers": but, "u": choisi.id, "chasse": choisi.etat == Entite.ATTAQUE, "loin": raison == "loin"})
 	evenements.append({"t": "recolte_ok", "j": j, "u": choisi.id, "g": choisi.gisement})
 
 func _mes_unites(j: int, ids: Array) -> Array:
@@ -1457,6 +1531,8 @@ func avancer() -> void:
 				continue
 			if u.recharge > 0:
 				u.recharge -= 1
+			if u.brouille > tour and u.abri == 0:
+				continue  # circuits grillés : ni geste, ni tir
 			if a_bord(u):
 				u.x = ents[u.abri].x
 				u.y = ents[u.abri].y
@@ -1540,7 +1616,12 @@ func _evoluer() -> void:
 		var s: Dictionary = joueurs[j]
 		if s["evolution"] > 0:
 			s["evolution"] -= 1
-			if s["evolution"] == 0:
+			if s["evolution"] == 0 and colonie_en_cours(j):
+				s["extra"] = s["extra"] + [suivant(j)["voies"][s["voie_en_cours"]]["effets"]]
+				s["stade"] += 1
+				_recalculer(j)
+				evenements.append({"t": "stade", "j": j, "stade": s["stade"]})
+			elif s["evolution"] == 0:
 				s["age"] += 1
 				s["voies"].append(s["voie_en_cours"])
 				_recalculer(j)
@@ -1563,12 +1644,16 @@ func _recalculer(j: int) -> void:
 func _revenus() -> void:
 	## Or des marchés et compte à rebours des fusées.
 	for j in joueurs.size():
+		if tour % 60 == 0 and joueurs[j].has("depenses"):  # les vieilles dépenses s'oublient : moitié moins en deux minutes
+			for i in NB_RES:
+				joueurs[j]["depenses"][i] = joueurs[j]["depenses"][i] * 966 / 1000
 		if tour % 20 == 0 and joueurs[j]["age"] >= 7:
 			for b in batiments[j]:
 				if b.type == "centrale" and b.fini and b.panne <= tour:
 					joueurs[j]["stock"][5] += stats[j]["centrale"]["produit"] * (100 + stats[j]["special"]["centrale"]) / 100
 		if tour % 20 == 0 and ressource_ouverte(j, 4):
-			joueurs[j]["stock"][4] += mini(3, nombre(j, "marche", true)) * (1 + stats[j]["special"]["or_marche"])
+			var part: int = mini(3, nombre(j, "marche", true)) * (100 + stats[j]["special"]["or_marche"])
+			joueurs[j]["stock"][4] += part * (tour / 20 + 1) / 100 - part * (tour / 20) / 100
 		if tour % 200 == 0:
 			for b in batiments[j]:
 				if b.type == "enclos" and b.fini and b.pv > 0:
@@ -1941,6 +2026,35 @@ func _chercher(u: Entite, metier: int) -> bool:
 		u.etat = Entite.REPOS
 		return false
 	return _envoyer_recolter(u, mieux, false)
+
+func _chercher_partout(u: Entite, metier: int, seul: Entite = null) -> String:
+	## Le joueur insiste : on serre les rangs, on va plus loin, et on essaie plusieurs gisements avant de renoncer.
+	## Rend "" ou "loin" si c'est trouvé, sinon ce qui bloque.
+	var occupes := {}
+	for v in unites[u.joueur]:
+		if v.gisement > 0 and v != u and v.metier >= 0:
+			occupes[v.gisement] = occupes.get(v.gisement, 0) + 1
+	var l := []
+	var complets := 0
+	for g in ([seul] if seul else gisements):
+		if g.quantite <= 0 or g.type in Economie.SANS_BRAS or g.genre != Entite.GISEMENT or _metier_de(g) != metier:
+			continue
+		var dep := depot_proche(u.joueur, g)
+		var dd := distance(g, dep) if dep else 0
+		if dd > LOIN * CASE:
+			continue
+		var pris: int = occupes.get(g.id, 0)
+		if pris >= SERRES:
+			complets += 1
+			continue
+		l.append([distance(u, g) + dd * 3 + pris * 900, g.id, dd])
+	l.sort()
+	for x in l.slice(0, 10):
+		var g: Entite = ents[x[1]]
+		if _aller_vers(u, g) and _envoyer_recolter(u, g, false):
+			inaccessibles.erase(g.id)
+			return "loin" if x[2] > 14 * CASE else ""
+	return "bloque" if not l.is_empty() else ("complet" if complets > 0 or batiments[u.joueur].any(func(b): return b.type == "mine" and b.fini and Economie.metier(b) == metier) else "aucun")
 
 func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 	if u.type == "peche":
@@ -2726,8 +2840,48 @@ func _avion_proche(b: Entite, rayon: int) -> Entite:
 # ---------------------------------------------------------------- missiles et piratage
 
 func peut_tirer(j: int, b: Entite) -> bool:
-	return b != null and b.joueur == j and b.genre == Entite.BATIMENT and b.fini and b.pv > 0 and b.recharge == 0 and b.panne <= tour \
-		and carac(b).has("pouvoir") and peut_payer(j, carac(b)["tir"])
+	return b != null and b.joueur == j and b.genre == Entite.BATIMENT and b.fini and b.pv > 0 and b.panne <= tour and carac(b).has("pouvoir") \
+		and ((b.charges > 0 and b.brouille <= tour) or (b.charges == 0 and b.recharge == 0 and peut_payer(j, carac(b)["tir"])))
+
+func peut_charger(j: int, b: Entite) -> bool:
+	## Mettre un missile de côté : on le paie tout de suite, il partira quand on voudra.
+	return b != null and b.joueur == j and b.type == "silo" and b.fini and b.pv > 0 and b.panne <= tour and b.charges + b.a_charger < SOUTE_SILO
+
+func electronique(e: Entite) -> bool:
+	## Ce qu'une impulsion met à terre : tout ce qui porte une puce, donc presque toutes les machines à partir de l'âge numérique.
+	if e.type in ["drone", "robot", "titan", "vaisseau"]:
+		return true
+	return e.joueur >= 0 and joueurs[e.joueur]["age"] >= 8 and not e.type in BESTIAIRE \
+		and (carac(e).get("famille", "") in ["engins", "montes", "aviation", "marine"] or e.type in ["charrette", "peche"])
+
+func brouilleur(j: int, x: int, y: int) -> Entite:
+	## La tour IEM du joueur j qui couvre cet endroit, s'il y en a une en marche.
+	for b in batiments[j]:
+		if b.type == "iem" and b.fini and b.pv > 0 and b.panne <= tour and maxi(absi(b.x - x), absi(b.y - y)) <= RAYON_IEM:
+			return b
+	return null
+
+func _impulsion(b: Entite) -> void:
+	var touches := []
+	for j in _adversaires[b.joueur]:
+		for u in unites[j]:
+			if u.pv > 0 and u.abri == 0 and distance(b, u) <= RAYON_IEM and electronique(u):
+				touches.append(u)
+	if touches.is_empty():
+		return
+	b.recharge = carac(b)["attente"]
+	var ids := []
+	for u in touches:
+		var puce: bool = u.type in ["drone", "robot"]
+		u.brouille = tour + (CHOC_IEM * 2 if puce else (CHOC_IEM / 2 if carac(u).get("champion", false) or u.type == "titan" else CHOC_IEM))
+		if puce:  # rien d'autre que de l'électronique : ils grillent en partie
+			u.pv -= u.pv_max * 35 / 100
+			u.vu_t = tour
+			if u.pv <= 0:
+				_morts = true
+				joueurs[b.joueur]["bilan"]["tues"] += 1
+		ids.append(u.id)
+	evenements.append({"t": "iem", "j": b.joueur, "x": b.x, "y": b.y, "ids": ids})
 
 func piratable(j: int, v: Entite) -> bool:
 	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in PASSIFS and not v.type in ["fusee", "champ"]
@@ -2740,6 +2894,8 @@ func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 		evenements.append({"t": "missile", "j": j, "x": p.x, "y": p.y, "x0": b.x, "y0": b.y})
 	elif not piratable(j, v):
 		return
+	elif brouilleur(v.joueur, v.x, v.y) != null:
+		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "iem": true})
 	elif stats[v.joueur]["special"]["parefeu"] > 0:
 		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y})
 	else:
@@ -2747,6 +2903,10 @@ func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 		if j == 0 and not mission.is_empty():
 			mission["pirates"] = mission.get("pirates", 0) + 1
 		evenements.append({"t": "pirate", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "type": v.type})
+	if b.charges > 0:  # celui-ci était déjà payé
+		b.charges -= 1
+		b.brouille = tour + SALVE
+		return
 	_payer(j, carac(b)["tir"])
 	b.recharge = carac(b)["attente"]
 
@@ -3213,6 +3373,13 @@ func _batiment(b: Entite) -> void:
 	if b.type in ["derrick", "plateforme", "fonderie"]:
 		Economie.produire(self, b)
 		return
+	if b.type == "silo" and b.recharge == 0 and b.a_charger > 0:
+		b.a_charger -= 1
+		b.charges += 1
+		b.recharge = carac(b)["attente"]
+		evenements.append({"t": "charge", "j": b.joueur, "n": b.charges})
+	elif b.type == "iem" and pret and (tour + b.id) % 5 == 0:
+		_impulsion(b)
 	if b.type == "mine":
 		Economie.forer(self, b)
 		if not ents.has(b.id):

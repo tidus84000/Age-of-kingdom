@@ -46,4 +46,4 @@ static func partie(id: String, civ: String) -> Array:
 	autres.shuffle()
 	for i in m["nombre"]:
 		camps.append({"civ": autres[i % autres.size()], "niveau": m["niveau"], "style": Menu.caractere(0), "equipe": 1})
-	return [camps, {"taille": m["taille"], "relief": m["relief"], "age": m["age"], "planete": id, "apres": true, "regles": [m["effets"]]}]
+	return [camps, {"taille": m["taille"], "relief": m["relief"], "age": m["age"], "planete": id, "apres": true, "colonie": true, "regles": [m["effets"]]}]

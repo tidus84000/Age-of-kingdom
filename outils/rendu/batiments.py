@@ -1138,12 +1138,27 @@ def dome(a):
     for t in range(3): q = .5 + t * 2.1; cylindre((.72 * math.cos(q), .72 * math.sin(q), .15), (.72 * math.cos(q), .72 * math.sin(q), .85), .035, c, .02, 10); boule(.72 * math.cos(q), .72 * math.sin(q), .92, .065, lu, n=3)
 
 
+def iem(a):
+    """Tour IEM : bobine géante, tore chargé et éclateurs, posée sur son bloc de condensateurs."""
+    terre(2)
+    c = mat("#4a5a66" if a == 8 else "#e4e8ec", .4, .08, 6, .08, .4, motif="panneau"); lu = mat("#46d6ff", lueur=10); cu = mat("#c9783a" if a == 8 else "#d8b25a", .28, .08, 9, .06, .9); f = mat("#8e979e", .35, .08, 6, .1, .7)
+    tour_de([(.86, 0), (.86, .1), (.72, .2), (.5, .24)], c, 0, 0, 0, 8, lisse=False); tour_de([(.73, .205), (.68, .22)], lu, 0, 0, 0, 40); tour_de([(.34, 0), (.3, .16), (.2, .2)], equipe(.7, .4), 0, 0, .23, 28)
+    cylindre((0, 0, .4), (0, 0, 1.42), .13, mat("#23282d", .6))
+    for k in range(13): tour_de([(.13, 0), (.185 - k * .003, .028), (.13, .056)], cu, 0, 0, .46 + k * .068, 28)
+    for z, r in ((1.46, .36), (1.66, .24)):
+        tour_de([(r - .1, .0), (r - .04, -.06), (r + .05, -.05), (r + .09, .02), (r + .04, .09), (r - .05, .09), (r - .1, .03)], f, 0, 0, z, 40)
+    tour_de([(.455, -.005), (.455, .03)], lu, 0, 0, 1.46, 40); boule(0, 0, 1.84, .1, lu, n=3); cylindre((0, 0, 1.4), (0, 0, 1.8), .06, f)
+    for t in range(4):
+        q = .4 + t * math.pi / 2; x, y = .62 * math.cos(q), .62 * math.sin(q)
+        cylindre((x, y, .12), (x, y, .62), .085, c, .085, 16); tour_de([(.09, 0), (.09, .05)], lu, x, y, .48, 20); cylindre((x, y, .62), (x * .82, y * .82, .92), .022, f, .012, 8); boule(x * .82, y * .82, .94, .04, lu, n=2)
+
+
 # largeur, hauteur, ancre x, ancre y, en pixels de jeu
 TAILLES = {"hutte": (240, 190, 104, 132), "foyer": (364, 330, 164, 238), "depot": (240, 180, 104, 124), "camp": (360, 256, 164, 166),
            "atelier": (360, 266, 164, 176), "marche": (360, 256, 164, 166), "champ": (200, 124, 100, 66), "enclos": (330, 216, 158, 126), "tour": (120, 190, 52, 158), "fusee": (420, 400, 206, 290),
            "chateau": (460, 420, 206, 300), "port": (360, 290, 164, 200),
            "eglise": (360, 380, 164, 290), "universite": (360, 330, 164, 240), "aerodrome": (360, 330, 164, 240),
-           "centrale": (360, 330, 164, 240), "serveur": (360, 330, 164, 240), "silo": (240, 230, 104, 172), "dome": (240, 220, 104, 162),
+           "centrale": (360, 330, 164, 240), "serveur": (360, 330, 164, 240), "silo": (240, 230, 104, 172), "dome": (240, 220, 104, 162), "iem": (240, 270, 104, 212),
            "mur_x": (140, 124, 62, 82), "mur_y": (140, 124, 62, 82), "mur_t": (110, 130, 46, 92), "porte_x": (150, 142, 66, 98), "porte_y": (150, 142, 66, 98)}
 
 SOLS = ("chantier", "fondations", "charpente", "echafaudage", "pilotis", "ruine")
@@ -1160,7 +1175,7 @@ if __name__ == "__main__":
                 if a not in ((3,) if t == "pilotis" else (1, 2, 3, 4)): continue
                 nom, w = f"{t}_{a}", (a * 96 + 40, a * 48 + 80, a * 48 + 16, a * 24 + 56)
             else:
-                if (t in ("champ", "enclos") and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t in ("marche", "chateau") and a < 2) or (t == "port" and a not in (0, 3, 5, 8)) or (t in ("eglise", "universite") and a not in (3, 5, 8)) or (t == "aerodrome" and a not in (4, 6, 9)) or (t in ("centrale", "silo") and a not in (7, 9)) or (t in ("serveur", "dome") and a not in (8, 9)): continue
+                if (t in ("champ", "enclos") and a not in (0, 5, 8)) or (t == "fusee" and a != 9) or (t == "atelier" and a < 1) or (t in ("marche", "chateau") and a < 2) or (t == "port" and a not in (0, 3, 5, 8)) or (t in ("eglise", "universite") and a not in (3, 5, 8)) or (t == "aerodrome" and a not in (4, 6, 9)) or (t in ("centrale", "silo") and a not in (7, 9)) or (t in ("serveur", "dome", "iem") and a not in (8, 9)): continue
                 nom, w = f"{t}_{a}", TAILLES[t]
             random.seed(a * 7 + len(t))
             neuf(); bpy.context.scene.cycles.samples = 26

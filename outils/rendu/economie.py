@@ -297,9 +297,43 @@ def nappe():
     j = mat("#e0a021", .5, .1, 6, .1, .2); tour_de([(.02, 0), (.12, .03), (.12, .09), (.04, .13), (.03, .32)], j, -.42, -.36, 0, 18); boule(-.42, -.36, .37, .04, mat("#ff5a3c", lueur=8), n=2)
 
 
+def decor_etoile():
+    """L'étoile tombée : cratère fumant, terre soulevée et pierre qui brille."""
+    random.seed(12); t = mat("#4a3a2a", .98, .35, 8, .6); n = mat("#1d1815", .98, .3, 8, .5)
+    tour_de([(0, .02), (.62, .03), (.78, .13), (.95, .1), (1.15, .0)], t, n=40); tour_de([(0, .035), (.5, .04), (.66, .07)], n, n=40)
+    for k in range(34): a = random.uniform(0, 6.3); q = random.uniform(.72, 1.15); boule(q * math.cos(a), q * math.sin(a), .1, random.uniform(.05, .13), t, 1, 1, .8, 2, .5, k)
+    e = mat("#8fe6ff", lueur=5); f = mat("#5a6672", .5, .3, 9, .4, .7); boule(0, 0, .14, .24, f, 1.1, .9, .85, 3, .6, 3)
+    for k in range(9): a = k * .7; boule(.17 * math.cos(a), .15 * math.sin(a), .16 + .07 * math.sin(k * 2.1), .07, e, 1, 1, 1, 2, .5, k)
+
+
+def decor_menhirs():
+    """Un cercle de pierres levées et deux linteaux."""
+    random.seed(4); p = mat("#9a968a", .95, .3, 7, .6); v = mat("#6f8a45", .95, .4, 12, .4)
+    for k in range(9):
+        a = k * math.pi * 2 / 9 + .2; x, y = 1.05 * math.cos(a), 1.05 * math.sin(a); h = random.uniform(.55, .95); boite(x, y, 0, .26, .17, h, p, .05, a + math.pi / 2)
+        boule(x * 1.08, y * 1.08, .02, .1, v, 1.4, 1.2, .5, 2, .5, k)
+    boite(0, 0, 0, .5, .32, .16, p, .05, .5)
+
+
+def decor_capsule():
+    """Capsule de retour, roussie, avec son parachute étalé."""
+    random.seed(6); c = mat("#c9c4b8", .6, .25, 7, .4, .3); n = mat("#2b2622", .9, .3, 9, .5); tour_de([(.02, 0), (.42, .02), (.46, .1), (.2, .62), (.14, .68), (0, .7)], c, -.1, -.1, .06, 32); tour_de([(.43, 0), (.475, .03), (.45, .13), (.4, .16)], n, -.1, -.1, .05, 32)
+    boite(.13, .14, .3, .13, .05, .16, mat("#8fd6ff", .1, .05, 5, 0, .3), .02, .785); boule(-.1, -.1, .02, .75, mat("#4a3a2a", .98, .35, 8, .6), 1.1, 1, .05, 3, .4, 2)
+    for k in range(7): boule(.75 + .1 * math.cos(k * 1.3), .35 + .3 * math.sin(k * .9) , .03, .34, tissu("#d8602f" if k % 2 else "#f1ece0"), 1.2, .8, .22, 3, .5, k)
+    for k in range(4): segments([(-.05, 0, .72), (.3 + .1 * k, .15, .35), (.6 + .06 * k, .3 + .08 * k, .12)], [.008] * 3, mat("#e8e2d0"), None)
+
+
+def decor_antenne():
+    """Station d'écoute : cabane blindée, mât et grande parabole."""
+    c = mat("#59646b", .5, .15, 7, .15, .4, motif="panneau"); f = fer(); lu = mat("#ffb347", lueur=8)
+    boite(0, 0, 0, 1.5, 1.3, .05, mat("#8d8a82", .95, .25, 7, .4), .02); boite(-.35, -.2, .05, .6, .6, .5, c, .03); boite(-.35, .11, .22, .3, .02, .14, lu, 0)
+    for s, t in ((-1, -1), (1, -1), (0, 1)): cylindre((.35 + s * .2, .1 + t * .2, .05), (.35, .1, .95), .028, f)
+    parabole(.35, .1, .8, .48); cylindre((-.5, -.35, .55), (-.5, -.35, 1.25), .016, f); boule(-.5, -.35, 1.27, .035, mat("#ff5a3c", lueur=8), n=2); [boite(.1 + k * .18, .5, .05, .14, .2, .16, c, .02) for k in range(3)]
+
+
 BATS = {"mine": ((1, 3, 5, 8), (250, 250, 109, 192)), "derrick": ((5, 8), (250, 320, 109, 262)), "plateforme": ((6, 8), (270, 330, 124, 262)), "fonderie": ((2, 5, 8), (250, 260, 109, 202))}
 UNITES = {"charrette": ((2, 5, 8), (180, 130, 90, 88)), "marchand": ((3, 5, 8), (240, 196, 118, 142))}
-SOL = {"epave_0": (110, 120, 52, 84), "epave_1": (120, 116, 56, 80), "debris_0": (110, 96, 52, 64), "debris_1": (110, 96, 52, 64), "flottant_0": (110, 86, 52, 54), "flottant_1": (110, 86, 52, 54), "coffre": (90, 90, 43, 60), "ruines": (110, 116, 50, 80), "nappe": (130, 90, 62, 50)}
+SOL = {"epave_0": (110, 120, 52, 84), "epave_1": (120, 116, 56, 80), "debris_0": (110, 96, 52, 64), "debris_1": (110, 96, 52, 64), "flottant_0": (110, 86, 52, 54), "flottant_1": (110, 86, 52, 54), "coffre": (90, 90, 43, 60), "ruines": (110, 116, 50, 80), "nappe": (130, 90, 62, 50), "decor_etoile": (250, 170, 121, 96), "decor_menhirs": (260, 200, 126, 122), "decor_capsule": (240, 170, 104, 102), "decor_antenne": (220, 210, 100, 146)}
 
 if __name__ == "__main__":
     qui = sys.argv[1].split(",") if len(sys.argv) > 1 else [*BATS, *UNITES, *SOL]

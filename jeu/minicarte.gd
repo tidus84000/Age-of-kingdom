@@ -64,8 +64,15 @@ func _draw() -> void:
 	var t := partie.taille_ecran() / partie.zoom
 	var rect := Rect2(_pt(partie.centre - t / 2), t * _k())
 	draw_rect(rect.intersection(Rect2(Vector2.ZERO, size)), Color.WHITE, false, 2)
-	var lieu: Vector2i = s.mission.get("lieu", Vector2i(-1, -1))
-	if lieu.x >= 0:
+	for q in Mission.nuages(s):
+		draw_set_transform(_pt(Monde.vers_ecran(q[0], q[1])), 0, Vector2(1, 0.5))
+		draw_circle(Vector2.ZERO, q[2] / 1000.0 * 68.0 * _k(), Color(0.55, 0.9, 0.2, 0.45))
+		draw_set_transform(Vector2.ZERO)
+	var ilin := Mission.vip(s)
+	if ilin:
+		draw_circle(_pt(Monde.vers_ecran(ilin.x, ilin.y)), 4.5, Color.WHITE)
+		draw_circle(_pt(Monde.vers_ecran(ilin.x, ilin.y)), 3, Style.OCRE)
+	for lieu in Mission.lieux(s):
 		var l := _pt(Monde.vers_ecran(lieu.x * 1000, lieu.y * 1000))
 		if not s.unites[partie.moi].is_empty():
 			var u: Entite = s.unites[partie.moi][0]

@@ -1,6 +1,6 @@
 {
- "titre": "La Flamme et la Cendre",
- "intro": "Un feu, allumé il y a dix mille ans, ne doit jamais s'éteindre. Le Clan de la Cendre, lui, veut tout voir brûler.",
+ "titre": "La Flamme et l'Étoile",
+ "intro": "La nuit du premier feu, une étoile est tombée. Le clan a promis de la ramener là-haut. Il lui faudra dix mille ans. Le Clan de la Cendre, lui, veut un ciel noir et des yeux baissés.",
  "missions": [
   {
    "cle": "premier_feu",
@@ -60,12 +60,12 @@
     {
      "t": 3,
      "qui": "Ama",
-     "texte": "La braise tient bon. Forme des villageois, il nous faut des bras."
+     "texte": "La braise tient bon. Forme des villageois, il nous faut des bras. L'étoile attendra : elle a l'air patiente."
     },
     {
      "apres": 1,
      "qui": "Ama",
-     "texte": "Un toit pour chacun. Le clan respire enfin."
+     "texte": "Un toit pour chacun. Le clan respire enfin. La nuit, tout le monde regarde vers les collines."
     },
     {
      "apres": 2,
@@ -73,9 +73,11 @@
      "texte": "Six lanciers viendront à bout d'un mammouth. À quatre, c'est lui qui mange."
     }
    ],
-   "fin": "Le mammouth a nourri tout le clan. Ama garde une défense : elle dit qu'on y gravera notre histoire.",
+   "fin": "Le mammouth a nourri tout le clan. Sur sa défense, Ama grave la première image de notre histoire : un feu, et une étoile qui tombe.",
    "rang": 0,
-   "apprend": "Récolter, former et construire"
+   "apprend": "Récolter, former et construire",
+   "recit": "Cette nuit, le clan a gardé son feu jusqu'au matin. Et au moment où la flamme a pris, une étoile est tombée derrière les collines. Ama veut aller voir. Mais on ne part pas le ventre vide.",
+   "heritage": "Le feu : sans lui, rien ne monte."
   },
   {
    "cle": "mains_habiles",
@@ -133,7 +135,7 @@
     {
      "t": 3,
      "qui": "Ama",
-     "texte": "Pose un dépôt tout près des baies. Moins de marche, plus de confiture."
+     "texte": "Pose un dépôt tout près des baies. Moins de marche, plus de confiture pour la route."
     },
     {
      "apres": 0,
@@ -146,11 +148,13 @@
      "texte": "Tu vois ? La même main, mais mieux outillée. Chaque bâtiment a ses secrets : pense à les toucher."
     }
    ],
-   "fin": "Le clan mange deux fois mieux sans courir deux fois plus. Ama appelle ça la paresse intelligente."
+   "fin": "Les sacs sont prêts. Ama appelle ça la paresse intelligente : réfléchir une fois pour porter moins longtemps.",
+   "recit": "L'étoile est tombée loin. Pour marcher plusieurs jours, il faut des paniers, des couteaux et des réserves. Ama dit qu'on n'attrape pas une étoile à mains nues.",
+   "heritage": "Les outils : une fusée, c'est un silex très amélioré."
   },
   {
    "cle": "grande_chasse",
-   "nom": "La grande chasse",
+   "nom": "L'étoile tombée",
    "age": 0,
    "age_max": 0,
    "taille": 64,
@@ -179,20 +183,31 @@
       "cerf",
       "biche"
      ],
-     "n": 6,
-     "texte": "Chasser 6 cerfs ou biches"
+     "n": 4,
+     "texte": "Chasser 4 cerfs ou biches pour la route"
     },
     {
-     "type": "tuer",
-     "quoi": "bison",
-     "n": 2,
-     "texte": "Chasser 2 bisons"
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 3,
+     "ou": [
+      70,
+      30
+     ],
+     "rayon": 5,
+     "texte": "Mener 3 villageois à l'étoile tombée"
+    },
+    {
+     "type": "nombre",
+     "quoi": "depot",
+     "n": 1,
+     "texte": "Bâtir un dépôt près des proies"
     },
     {
      "type": "stock",
      "quoi": "nourriture",
-     "n": 900,
-     "texte": "Mettre 900 de nourriture de côté"
+     "n": 800,
+     "texte": "Réunir 800 de nourriture avant la neige"
     }
    ],
    "echecs": [
@@ -216,14 +231,19 @@
      "texte": "Les cerfs détalent au premier bruit. Envoie deux ou trois chasseurs, pas un seul."
     },
     {
-     "t": 45,
+     "apres": 0,
      "qui": "Toma, chasseur",
-     "texte": "Construis un dépôt près des troupeaux : la viande est lourde, et mes jambes aussi."
+     "texte": "De quoi marcher. Choisis trois villageois et suis le trait doré. Prends des lances : je ne suis pas le seul curieux, il y a des loups."
+    },
+    {
+     "apres": 1,
+     "qui": "Ama",
+     "texte": "Une pierre. Elle est chaude, et elle brille… Elle est tombée de là-haut. Alors, il y a un là-haut."
     },
     {
      "apres": 1,
      "qui": "Toma, chasseur",
-     "texte": "Deux bisons ! Ce soir, personne ne mangera de racines."
+     "texte": "On la porte à tour de rôle. Maintenant, un dépôt près des troupeaux : la viande est lourde, et mes jambes aussi."
     },
     {
      "t": 600,
@@ -231,9 +251,20 @@
      "texte": "Je sens la neige. Il ne reste plus beaucoup de temps."
     }
    ],
-   "fin": "La neige tombe enfin, sur des réserves pleines. Cet hiver-là, le clan n'a perdu personne.",
+   "fin": "La neige tombe sur des réserves pleines. Au milieu de la hutte, la pierre éclaire les visages. Ama promet : « Un jour, quelqu'un la ramènera chez elle. »",
    "rang": 2,
-   "apprend": "Chasser, et poser un dépôt près des proies"
+   "apprend": "Explorer, chasser, et poser un dépôt près des proies",
+   "recit": "Trois jours de marche, et la voilà : une fumée droite, au milieu d'une clairière où rien ne bouge. Toma guide les chasseurs. La neige arrive aussi. Il faudra faire vite, et garder de quoi manger.",
+   "decor": [
+    {
+     "quoi": "etoile",
+     "ou": [
+      70,
+      30
+     ]
+    }
+   ],
+   "heritage": "L'Éclat : une pierre du ciel, et une promesse."
   },
   {
    "cle": "nuit_cendre",
@@ -319,7 +350,7 @@
     {
      "t": 3,
      "qui": "Ama",
-     "texte": "Ils viendront de l'autre rive. Trace une palissade, et n'oublie pas la porte !"
+     "texte": "Ils viennent pour la pierre. Trace une palissade, et n'oublie pas la porte !"
     },
     {
      "t": 140,
@@ -329,7 +360,7 @@
     {
      "apres": 0,
      "qui": "Ama",
-     "texte": "Le métal coule comme de l'eau. Plus rien ne sera comme avant."
+     "texte": "La pierre était pleine de métal, et il coule comme de l'eau. Plus rien ne sera comme avant."
     }
    ],
    "permis": [
@@ -337,9 +368,11 @@
     "porte",
     "tour"
    ],
-   "fin": "L'aube se lève sur des torches éteintes. La Cendre repart, mais elle connaît maintenant le chemin.",
+   "fin": "L'aube se lève sur des torches éteintes. La Cendre repart, mais elle sait où dort l'étoile.",
    "rang": 1,
-   "apprend": "Changer d'âge et tenir derrière un mur"
+   "apprend": "Changer d'âge et tenir derrière un mur",
+   "recit": "La pierre du ciel brille quand la nuit est claire. Un autre clan l'a vue aussi. Pour ceux de la Cendre, une étoile qui tombe est un avertissement : il faut l'éteindre, et tous ceux qui la regardent avec.",
+   "heritage": "Le métal : tombé du ciel, il y retournera."
   },
   {
    "cle": "gens_du_lac",
@@ -420,26 +453,28 @@
     {
      "t": 3,
      "qui": "Nalo, pêcheuse",
-     "texte": "Un port, des radeaux, et le lac te nourrira mieux que dix champs. Il ne demande même pas merci."
+     "texte": "Un port, des radeaux, et le lac te nourrira mieux que dix champs. La nuit, je t'apprendrai à lire l'eau."
     },
     {
      "apres": 0,
      "qui": "Nalo, pêcheuse",
-     "texte": "Beau ponton. Il penche, mais c'est un beau ponton."
+     "texte": "Beau ponton. Il penche, mais c'est un beau ponton. L'étoile du nord est juste au bout."
     },
     {
      "t": 200,
      "qui": "Nalo, pêcheuse",
-     "texte": "De la fumée au bout du lac ! Rappelle tes guerriers près du village."
+     "texte": "De la fumée au bout du lac ! La Cendre trouble l'eau pour cacher les étoiles. Rappelle tes guerriers."
     }
    ],
-   "fin": "Nalo t'offre une barque et un proverbe : la Cendre flotte, mais elle ne sait pas nager.",
+   "fin": "Nalo t'offre une barque et un secret : une étoile ne bouge jamais. Avec celle-là, on ne se perd plus.",
    "rang": 4,
-   "apprend": "Le port et la pêche"
+   "apprend": "Le port et la pêche",
+   "recit": "Au bord du lac, Nalo connaît les étoiles par leur reflet. Certaines se couchent toujours au même endroit : en les suivant, elle rentre au port en pleine nuit.",
+   "heritage": "L'étoile du nord : toute fusée doit savoir où elle va."
   },
   {
    "cle": "moutons",
-   "nom": "Le mouton noir",
+   "nom": "Le berger qui comptait",
    "age": 1,
    "age_max": 1,
    "taille": 64,
@@ -528,7 +563,7 @@
     {
      "apres": 0,
      "qui": "Nalo, pêcheuse",
-     "texte": "Le noir me regarde bizarrement. Bâtis une tour : elle voit loin, et on peut s'y cacher."
+     "texte": "Le berger veut sa tour. Elle voit loin, on peut s'y cacher, et de là-haut le ciel paraît plus près. De peu."
     },
     {
      "t": 165,
@@ -538,14 +573,16 @@
     {
      "apres": 2,
      "qui": "Nalo, pêcheuse",
-     "texte": "Tout le monde est au chaud. Et ceux de la tour l'aident à tirer."
+     "texte": "Tout le monde est au chaud. Le berger continue de compter. Il en est à deux mille."
     }
    ],
-   "fin": "Le compte est bon, et même un peu plus : le mouton noir a ramené une amie."
+   "fin": "Le compte est bon : trois cent soixante-cinq nuits, et tout recommence. Le berger vient d'inventer l'année. Le mouton noir a ramené une amie.",
+   "recit": "Un berger compte ses moutons le soir, puis il compte les étoiles pour s'endormir. À force, il a remarqué qu'elles tournent. Il voudrait une tour pour mieux voir. Et un enclos, parce que les moutons s'en fichent.",
+   "heritage": "Le calendrier : on ne décolle pas n'importe quel jour."
   },
   {
    "cle": "caravane",
-   "nom": "La dernière caravane",
+   "nom": "La caravane du verre",
    "age": 2,
    "age_max": 2,
    "taille": 84,
@@ -713,12 +750,12 @@
     {
      "t": 25,
      "qui": "Karo, marchande",
-     "texte": "Envoie quelqu'un en éclaireur avant de faire avancer mes porteurs. Ils portent des vases."
+     "texte": "Envoie quelqu'un en éclaireur avant de faire avancer mes porteurs. Ils portent du verre. Du verre !"
     },
     {
      "apres": 0,
      "qui": "Karo, marchande",
-     "texte": "De l'eau fraîche ! On repart, j'entends des chevaux derrière nous."
+     "texte": "De l'eau fraîche ! À travers mon vase, j'ai vu des chevaux derrière nous. Très gros. Enfin, non : très près."
     },
     {
      "apres": 1,
@@ -726,20 +763,22 @@
      "texte": "Le gué ! Attends… ces buissons n'étaient pas là tout à l'heure."
     }
    ],
-   "fin": "Les vases sont arrivés, sauf un. Karo le vend deux fois plus cher : il est unique, maintenant.",
+   "fin": "Le savant a posé deux verres l'un devant l'autre, puis il s'est tu longtemps. « Il y a des montagnes, là-haut. »",
    "rang": 5,
-   "apprend": "Escorter un groupe fragile"
+   "apprend": "Escorter un groupe fragile",
+   "recit": "Karo transporte cinq vases d'un verre si pur qu'il grossit ce qu'on regarde à travers. Un savant de la ville alliée en donnerait une fortune : il veut voir la Lune de près.",
+   "heritage": "La lentille : la Lune est un endroit, pas une lampe."
   },
   {
    "cle": "cavaliers",
-   "nom": "Les cavaliers du gué",
+   "nom": "Les pierres levées",
    "age": 2,
    "age_max": 2,
    "taille": 64,
    "graine": 179,
    "rang": 23,
-   "apprend": "Les consignes : patrouiller, garder une zone, protéger",
-   "temps_or": 660,
+   "apprend": "Les cavaliers, les consignes, et tenir une position",
+   "temps_or": 600,
    "camps": [
     {
      "equipe": 0,
@@ -768,7 +807,40 @@
     },
     {
      "equipe": 1,
-     "base": "aucune"
+     "base": "aucune",
+     "groupes": [
+      {
+       "ou": [
+        42,
+        42
+       ],
+       "unites": {
+        "lance": 2,
+        "tir": 2
+       }
+      },
+      {
+       "ou": [
+        72,
+        55
+       ],
+       "unites": {
+        "melee": 3,
+        "tir": 3
+       }
+      },
+      {
+       "ou": [
+        55,
+        24
+       ],
+       "unites": {
+        "melee": 3,
+        "tir": 3,
+        "monte": 2
+       }
+      }
+     ]
     }
    ],
    "objectifs": [
@@ -785,21 +857,37 @@
      "texte": "Former 5 cavaliers"
     },
     {
+     "type": "tenir",
+     "ou": [
+      42,
+      42
+     ],
+     "n": 20,
+     "texte": "Reprendre le cercle de l'été"
+    },
+    {
      "type": "consigne",
      "quoi": "patrouille",
      "n": 4,
      "texte": "Mettre 4 guerriers en patrouille"
     },
     {
-     "type": "tuer",
-     "quoi": [
-      "melee_1",
-      "tir_1",
-      "lance_1",
-      "monte_1"
+     "type": "tenir",
+     "ou": [
+      72,
+      55
      ],
-     "n": 14,
-     "texte": "Repousser 14 pillards"
+     "n": 25,
+     "texte": "Reprendre le cercle de l'hiver"
+    },
+    {
+     "type": "tenir",
+     "ou": [
+      55,
+      24
+     ],
+     "n": 30,
+     "texte": "Tenir le cercle de l'éclipse"
     }
    ],
    "bonus": {
@@ -811,7 +899,7 @@
    "vagues": [
     {
      "t": 150,
-     "chaque": 90,
+     "chaque": 100,
      "de": 1,
      "unites": {
       "melee": 2,
@@ -819,11 +907,20 @@
      }
     },
     {
-     "t": 330,
-     "chaque": 140,
+     "apres": 2,
+     "t": 15,
      "de": 1,
      "unites": {
-      "monte": 2
+      "monte": 3
+     }
+    },
+    {
+     "apres": 4,
+     "t": 10,
+     "de": 1,
+     "unites": {
+      "monte": 3,
+      "tir": 3
      }
     }
    ],
@@ -831,24 +928,54 @@
     {
      "t": 3,
      "qui": "Karo, marchande",
-     "texte": "Les pillards passent par le gué, vite et peu nombreux. Il te faut plus rapide qu'eux : des cavaliers, à l'atelier."
+     "texte": "Je vends des amulettes d'éclipse. Pour les vendre, il me faut une éclipse. Il te faut des cavaliers, à l'atelier : les cercles sont loin."
     },
     {
      "apres": 1,
      "qui": "Karo, marchande",
-     "texte": "Choisis quatre cavaliers, Consignes, Patrouiller, puis touche l'autre bout du chemin. Ils feront l'aller-retour tout seuls."
+     "texte": "Au galop ! Chasse-les du premier cercle et restes-y un moment. Le temps ne compte que si l'endroit est vide d'ennemis."
     },
     {
      "apres": 2,
      "qui": "Karo, marchande",
-     "texte": "Magnifique. Ils attaqueront ce qu'ils croisent sans te demander. Ne traverse pas devant."
+     "texte": "Un cercle ! Pour ne pas courir partout, choisis quatre cavaliers, Consignes, Patrouiller, et touche l'autre bout du chemin."
+    },
+    {
+     "apres": 4,
+     "qui": "Karo, marchande",
+     "texte": "Il ne reste que le cercle de l'éclipse. Regarde les ombres : elles ont une drôle de forme."
     }
    ],
-   "fin": "Le gué est sûr. Karo a déjà installé un péage, « pour l'entretien des cailloux »."
+   "fin": "Le jour devient nuit, puis redevient jour, à l'heure exacte. La Cendre s'est enfuie. Karo a tout vendu.",
+   "recit": "Trois cercles de pierres disent quand vient l'été, quand vient l'hiver, et quand la Lune mangera le Soleil. C'est ce soir. La Cendre veut les abattre avant. Elles sont loin les unes des autres : il faudra des chevaux.",
+   "decor": [
+    {
+     "quoi": "menhirs",
+     "ou": [
+      42,
+      42
+     ]
+    },
+    {
+     "quoi": "menhirs",
+     "ou": [
+      72,
+      55
+     ]
+    },
+    {
+     "quoi": "menhirs",
+     "ou": [
+      55,
+      24
+     ]
+    }
+   ],
+   "heritage": "L'éclipse : le ciel est une horloge, on sait la lire."
   },
   {
    "cle": "route_or",
-   "nom": "La route de l'or",
+   "nom": "Le miroir d'or",
    "age": 2,
    "age_max": 3,
    "taille": 64,
@@ -939,16 +1066,18 @@
     {
      "apres": 0,
      "qui": "Karo, marchande",
-     "texte": "Les mines sont à nous ! Bâtis un marché, il rapporte même quand on dort."
+     "texte": "Les mines sont à nous ! Bâtis un marché, il rapporte même quand on dort. Le savant, lui, ne dort plus du tout."
     }
    ],
-   "fin": "Les caravanes passent sans payer personne. Karo prétend que c'est la plus belle chanson du monde.",
+   "fin": "Le miroir est poli. On y voit Saturne, et on dirait qu'elle porte un chapeau. Karo demande si on peut le vendre.",
    "rang": 2,
-   "apprend": "Le marché et l'or"
+   "apprend": "Le marché et l'or",
+   "recit": "Pour voir plus loin que la Lune, il faut un miroir qui ne rouille jamais. Il n'y a que l'or pour ça. Il en faut beaucoup, et Karo connaît justement quelqu'un : Karo.",
+   "heritage": "L'or : on en couvrira les visières des casques, contre le soleil."
   },
   {
    "cle": "siege",
-   "nom": "Le siège",
+   "nom": "Le siège de l'abbaye",
    "age": 3,
    "age_max": 3,
    "taille": 64,
@@ -1075,7 +1204,7 @@
     {
      "t": 3,
      "qui": "Capitaine Aude",
-     "texte": "Archers aux murs ! Et que quelqu'un répare cette porte."
+     "texte": "Archers aux murs ! Et que quelqu'un répare cette porte. Derrière nous, il y a tout ce qu'on sait du ciel."
     },
     {
      "t": 160,
@@ -1093,13 +1222,15 @@
      "texte": "Des béliers ! Les flèches rebondissent dessus : envoie les hommes d'armes."
     }
    ],
-   "fin": "Les renforts sont là. Aude compte les pierres du mur : il en manque, mais il tient.",
+   "fin": "Les renforts sont là. Aude a mesuré la courbe des boulets du trébuchet : lancés assez fort, dit-elle, ils ne retomberaient jamais.",
    "rang": 3,
-   "apprend": "Défendre un rempart et le réparer"
+   "apprend": "Défendre un rempart et le réparer",
+   "recit": "Les moines gardent la pierre du ciel et mille ans de carnets d'étoiles. La Cendre est au pied du mur avec des torches. Les renforts sont à douze minutes. C'est long, douze minutes.",
+   "heritage": "La trajectoire : tomber sans jamais toucher le sol, c'est ça, une orbite."
   },
   {
    "cle": "pont_levis",
-   "nom": "Le pont qui se lève",
+   "nom": "L'île aux comètes",
    "age": 3,
    "age_max": 3,
    "taille": 84,
@@ -1208,7 +1339,7 @@
     {
      "apres": 0,
      "qui": "Capitaine Aude",
-     "texte": "Du bon rocher. Ouvre Construire, Défense, Pont. Touche l'eau au plus étroit, et active Pont-levis avant de valider."
+     "texte": "Du bon rocher, et un ciel immense. Ouvre Construire, Défense, Pont. Touche l'eau au plus étroit, et active Pont-levis avant de valider."
     },
     {
      "apres": 1,
@@ -1221,11 +1352,13 @@
      "texte": "Regarde leur tête. Tes archers tirent par-dessus l'eau. Baisse le pont quand tu voudras en finir."
     }
    ],
-   "fin": "Le pont se baisse au matin et se lève au soir. Les enfants viennent exprès pour le voir faire."
+   "fin": "La comète est passée. Aude a calculé son retour : dans soixante-seize ans. « On l'attendra. Ou alors, on ira la voir. »",
+   "recit": "Une comète traverse le ciel, et le meilleur endroit pour l'observer est une île sans fumée ni torches. Aude veut y monter une lunette. La Cendre veut que personne ne lève la tête.",
+   "heritage": "Les comètes : le ciel a des horaires, et il les respecte."
   },
   {
    "cle": "convertis",
-   "nom": "Les mots et les épées",
+   "nom": "Les mots interdits",
    "age": 3,
    "age_max": 3,
    "taille": 84,
@@ -1315,7 +1448,7 @@
     {
      "t": 3,
      "qui": "Frère Anselme",
-     "texte": "Il me faut une église, deux collègues, et surtout quelqu'un de costaud devant moi."
+     "texte": "Il me faut une église, deux collègues, et surtout quelqu'un de costaud devant moi pendant que je parle d'astronomie."
     },
     {
      "t": 110,
@@ -1325,16 +1458,18 @@
     {
      "apres": 2,
      "qui": "Frère Anselme",
-     "texte": "Cinq ! Je n'avais jamais eu autant de monde à l'office."
+     "texte": "Cinq ! Le dernier a demandé si la Terre donne le tournis. Excellente question."
     }
    ],
-   "fin": "Les convertis chantent faux, mais fort. La Cendre découvre qu'on peut perdre une armée sans combat.",
+   "fin": "Les convertis regardent le ciel et chantent faux, mais fort. La Cendre découvre qu'une idée traverse les murs.",
    "rang": 8,
-   "apprend": "L'église : soigner et convertir"
+   "apprend": "L'église : soigner et convertir",
+   "recit": "Frère Anselme a écrit que la Terre tourne autour du Soleil. La Cendre a mis sa tête à prix. Il propose de leur expliquer. Calmement. Avec des schémas.",
+   "heritage": "L'idée : nous vivons déjà sur un vaisseau, il fait le tour du Soleil."
   },
   {
    "cle": "carte_perdue",
-   "nom": "La carte perdue",
+   "nom": "La carte du ciel",
    "age": 4,
    "age_max": 4,
    "taille": 84,
@@ -1482,17 +1617,19 @@
     {
      "apres": 0,
      "qui": "Lena",
-     "texte": "Une moitié ! Il manque évidemment celle où est écrit le trésor."
+     "texte": "Une moitié ! Il manque évidemment celle où se trouve notre étoile."
     },
     {
      "apres": 1,
      "qui": "Lena",
-     "texte": "Les deux morceaux s'emboîtent. Cap sur le port !"
+     "texte": "Les deux morceaux s'emboîtent. Regarde : il y a un trou, juste là. C'est de là qu'elle est tombée !"
     }
    ],
-   "fin": "La carte est entière, le navire est prêt. Lena regarde l'horizon comme on regarde un cadeau.",
+   "fin": "La carte est entière, et le trou aussi. Lena pose la pierre du ciel dessus : elle s'y ajuste parfaitement.",
    "rang": 4,
-   "apprend": "Guider une héroïne, éclairer le chemin"
+   "apprend": "Guider une héroïne, éclairer le chemin",
+   "recit": "Il existe une carte de toutes les étoiles, dessinée par des marins de l'autre bout du monde. Elle a été déchirée en deux. Lena veut les deux moitiés, et surtout ce qu'il y a au milieu.",
+   "heritage": "La destination : on sait maintenant d'où vient l'étoile."
   },
   {
    "cle": "serment",
@@ -1628,7 +1765,9 @@
      "texte": "Garde les canons derrière et les épées devant. Jamais l'inverse. J'ai vu l'inverse."
     }
    ],
-   "fin": "La porte est tombée, le serment a tenu. Lena dessine le château sur sa carte, un peu plus grand qu'en vrai."
+   "fin": "Les observatoires rouvrent leurs volets. Le serment tient toujours : ses héritiers garderont un jour un pas de tir.",
+   "recit": "Un seigneur de la Cendre mure les observatoires un par un. Lena rassemble les meilleurs guerriers de chaque peuple et leur fait jurer une chose étrange : protéger des gens qui regardent en l'air.",
+   "heritage": "La Garde : ceux qui protègent les rêveurs."
   },
   {
    "cle": "archipel",
@@ -1751,12 +1890,14 @@
     {
      "apres": 0,
      "qui": "Lena",
-     "texte": "Du sable ! De l'ennemi aussi, mais surtout du sable."
+     "texte": "Du sable ! De l'ennemi aussi, mais surtout du sable. Ici, les pommes tombent un tout petit peu moins vite."
     }
    ],
-   "fin": "Lena ajoute la dernière île à sa carte. Elle lui donne ton nom, avec une faute d'orthographe.",
+   "fin": "Lena ajoute l'île à sa carte et y plante un drapeau. Dans trois siècles, on y bâtira une rampe de lancement.",
    "rang": 10,
-   "apprend": "Embarquer et débarquer une armée"
+   "apprend": "Embarquer et débarquer une armée",
+   "recit": "L'équateur est la meilleure ligne de départ du monde : la Terre y tourne plus vite et donne de l'élan. Lena ne sait pas encore à quoi ça servira. Mais elle veut une île dessus, et la Cendre y est déjà.",
+   "heritage": "L'île de l'équateur : la Terre pousse avec nous."
   },
   {
    "cle": "vapeur",
@@ -1881,9 +2022,11 @@
     }
    ],
    "relief": "lac",
-   "fin": "Les cheminées se taisent. On revoit le ciel de la vallée, et personne ne se souvenait qu'il était si bleu.",
+   "fin": "Les cheminées se taisent. Cette nuit-là, des enfants voient la Voie lactée pour la première fois. Sol garde l'acier.",
    "rang": 5,
-   "apprend": "Ouvrir un rempart avec l'artillerie"
+   "apprend": "Ouvrir un rempart avec l'artillerie",
+   "recit": "Sol a compris une chose : une bouilloire bien fermée finit toujours par partir quelque part. Il lui faut de l'acier pour des moteurs. Les deux usines de la Cendre, elles, fabriquent de la fumée pour cacher les étoiles.",
+   "heritage": "Le moteur : de la chaleur enfermée qui veut sortir."
   },
   {
    "cle": "ballons",
@@ -2018,7 +2161,7 @@
     {
      "apres": 1,
      "qui": "Ingénieure Sol",
-     "texte": "Choisis tes soldats, Embarquer. Puis touche le ballon, Débarquer, et l'île alliée."
+     "texte": "On VOLE ! Pardon. Choisis tes soldats, Embarquer. Puis touche le ballon, Débarquer, et l'île alliée."
     },
     {
      "apres": 2,
@@ -2026,11 +2169,13 @@
      "texte": "Terre ! Et des ennemis juste à côté. Un second voyage ne serait pas de trop."
     }
    ],
-   "fin": "Les enfants de l'île courent sous les ballons. Sol note : « Prévoir plus de places. Et moins de vent. »"
+   "fin": "Sol est montée si haut que l'encre a gelé. Dernière note du carnet : « Là-haut, le ciel est noir en plein jour. »",
+   "recit": "Personne n'a jamais quitté le sol plus longtemps qu'un saut. Sol a cousu un sac géant et allumé un feu dessous. Nos alliés attendent sur l'autre île : c'est l'excuse parfaite pour essayer.",
+   "heritage": "L'altitude : l'air s'arrête, il faudra emporter le nôtre."
   },
   {
    "cle": "lumieres",
-   "nom": "Les lumières de la ville",
+   "nom": "L'observatoire",
    "age": 5,
    "age_max": 5,
    "taille": 84,
@@ -2129,12 +2274,12 @@
     {
      "t": 3,
      "qui": "Ingénieure Sol",
-     "texte": "Touche un bâtiment pour voir ses améliorations. Le camp, la tour, le foyer, l'université : chacun a ses recherches."
+     "texte": "Touche un bâtiment pour voir ses améliorations. Le camp, la tour, le foyer, l'université : chacun a ses recherches. Il m'en faut six pour finir le calcul."
     },
     {
      "t": 120,
      "qui": "Ingénieure Sol",
-     "texte": "Des pillards avec des torches. Dans une bibliothèque. Vraiment."
+     "texte": "Des pillards avec des torches. Dans un observatoire. Vraiment."
     },
     {
      "t": 310,
@@ -2144,12 +2289,14 @@
     {
      "apres": 0,
      "qui": "Ingénieure Sol",
-     "texte": "Six découvertes ! Et une seule explosion. Un record."
+     "texte": "Six découvertes ! Et une seule explosion. Un record. Le calcul est juste : c'est faisable."
     }
    ],
-   "fin": "Les fenêtres de l'université restent allumées toute la nuit. Depuis la colline, on dirait un feu qui ne brûle rien.",
+   "fin": "Les fenêtres restent allumées toute la nuit. Au tableau, une phrase que personne n'ose effacer : « 11 km/s. On peut. »",
    "rang": 12,
-   "apprend": "L'université et ses recherches"
+   "apprend": "L'université et ses recherches",
+   "recit": "L'université a la plus grande lunette du monde et une jeune chercheuse a fait le calcul : pour quitter la Terre, il faut aller à onze kilomètres par seconde. Tout le monde a ri. Sauf la Cendre, qui arrive avec des torches.",
+   "heritage": "Le calcul : onze kilomètres par seconde, pas un de moins."
   },
   {
    "cle": "ailes",
@@ -2274,12 +2421,14 @@
     {
      "apres": 1,
      "qui": "Lieutenante Iris",
-     "texte": "Trois avions dans le ciel, et toutes leurs ailes. Belle journée."
+     "texte": "Trois avions dans le ciel, et toutes leurs ailes. Belle journée. J'ai demandé à monter plus haut, ils ont dit non."
     }
    ],
-   "fin": "Au matin, il ne reste dans le ciel que des oiseaux. Ils ont l'air un peu vexés.",
+   "fin": "Iris a grimpé jusqu'à ce que son moteur s'étouffe. Une hélice brasse de l'air ; plus haut, il faudra autre chose.",
    "rang": 13,
-   "apprend": "L'aviation et la défense du ciel"
+   "apprend": "L'aviation et la défense du ciel",
+   "recit": "Iris pilote des avions et regrette qu'ils redescendent. La Cendre bombarde les villes où travaillent les savants. Pour que quelqu'un aille un jour au-dessus du ciel, il faut d'abord garder celui-ci.",
+   "heritage": "Les pilotes : des gens qui trouvent le ciel trop bas."
   },
   {
    "cle": "parachutes",
@@ -2411,11 +2560,13 @@
      "texte": "Parachutes ouverts ! Tous les dix. Enfin, le dixième est dans un arbre, mais il va bien."
     }
    ],
-   "fin": "Les entrepôts brûlent, les murs sont intacts. Iris trouve que ça résume bien la guerre moderne."
+   "fin": "Les ingénieurs sont libres. Le plus vieux serre un rouleau de plans : « On les a dessinées pour les étoiles. On s'est juste trompés de maître. »",
+   "recit": "Derrière un rempart, la Cendre force des ingénieurs à construire des fusées pour bombarder. Leurs plans dorment dans les entrepôts. Iris veut les ingénieurs, les plans, et tout faire sauter en partant.",
+   "heritage": "Les plans : une fusée va où on la pointe."
   },
   {
    "cle": "ligne",
-   "nom": "La ligne",
+   "nom": "Le banc d'essai",
    "age": 6,
    "age_max": 6,
    "taille": 84,
@@ -2448,6 +2599,10 @@
       [
        "tour",
        2
+      ],
+      [
+       "aerodrome",
+       1
       ]
      ],
      "unites": {
@@ -2501,6 +2656,11 @@
    ],
    "objectifs": [
     {
+     "type": "survivre",
+     "n": 420,
+     "texte": "Protéger l'aérodrome pendant l'essai"
+    },
+    {
      "type": "vaincre",
      "texte": "Vaincre les deux armées de la Cendre"
     }
@@ -2515,12 +2675,36 @@
     {
      "t": 3,
      "qui": "Général Brun",
-     "texte": "Nos grands-pères se tapaient dessus. Les tiens frappaient fort. Content de t'avoir de ce côté."
+     "texte": "Nos grands-pères se tapaient dessus. Les tiens frappaient fort. Content de t'avoir de ce côté. Garde l'aérodrome, je garde le reste."
+    },
+    {
+     "t": 60,
+     "qui": "Lieutenante Iris",
+     "texte": "Le moteur chauffe. Il fait un bruit terrible. C'est le plus beau bruit du monde."
+    },
+    {
+     "t": 240,
+     "qui": "Lieutenante Iris",
+     "texte": "Ils ont entendu aussi. Mets des tours et des soldats autour de l'aérodrome : s'il tombe, on recommence tout."
+    },
+    {
+     "apres": 0,
+     "qui": "Lieutenante Iris",
+     "texte": "Une flamme droite, bleue, et pas une vis par terre ! L'essai est réussi. Maintenant, on s'occupe d'eux."
     }
    ],
-   "fin": "La ligne a tenu. Brun te serre la main un peu trop fort, et un peu trop longtemps.",
+   "fin": "Le moteur a tenu soixante secondes, le front aussi. Brun a regardé la flamme bleue sans rien dire. Puis il a demandé une photo.",
    "rang": 6,
-   "apprend": "Combattre avec un allié"
+   "apprend": "Protéger un point vital, combattre avec un allié",
+   "recit": "Dans un hangar de l'aérodrome, un moteur attend son premier essai. Il lui faut sept minutes pour chauffer. À l'est et au sud, deux armées de la Cendre se mettent en marche. Le général Brun tient l'autre flanc.",
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "aerodrome",
+     "texte": "L'aérodrome est détruit, et le moteur avec lui."
+    }
+   ],
+   "heritage": "Le moteur-fusée : il marche même là où il n'y a plus d'air."
   },
   {
    "cle": "zone",
@@ -2529,7 +2713,82 @@
    "age_max": 7,
    "taille": 84,
    "graine": 163,
-   "temps_or": 480,
+   "temps_or": 420,
+   "rang": 15,
+   "apprend": "Protéger une experte, choisir son ordre d'attaque et lire le terrain",
+   "vip": {
+    "type": "soin",
+    "nom": "Professeure Ilin",
+    "pv": 250
+   },
+   "nuages": [
+    {
+     "chemin": [
+      [
+       40,
+       28
+      ],
+      [
+       28,
+       42
+      ],
+      [
+       36,
+       62
+      ],
+      [
+       54,
+       50
+      ]
+     ],
+     "duree": 170,
+     "rayon": 6
+    },
+    {
+     "chemin": [
+      [
+       66,
+       66
+      ],
+      [
+       53,
+       56
+      ],
+      [
+       62,
+       42
+      ],
+      [
+       80,
+       58
+      ]
+     ],
+     "duree": 180,
+     "rayon": 6
+    },
+    {
+     "chemin": [
+      [
+       75,
+       45
+      ],
+      [
+       88,
+       34
+      ],
+      [
+       64,
+       26
+      ],
+      [
+       60,
+       40
+      ]
+     ],
+     "duree": 160,
+     "rayon": 6
+    }
+   ],
    "camps": [
     {
      "equipe": 0,
@@ -2537,45 +2796,133 @@
      "unites": {
       "melee": 7,
       "tir": 8,
-      "lance": 3,
+      "lance": 4,
       "monte": 3,
-      "siege": 1,
-      "soin": 3
+      "siege": 2,
+      "soin": 4
      }
     },
     {
      "equipe": 1,
      "base": "aucune",
+     "postes": [
+      {
+       "ou": [
+        28,
+        42
+       ],
+       "batiments": [
+        [
+         "tour",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        53,
+        56
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        75,
+        45
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        47,
+        19
+       ],
+       "batiments": [
+        [
+         "depot",
+         1
+        ],
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        84,
+        70
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      }
+     ],
      "groupes": [
       {
        "ou": [
-        30,
-        48
+        28,
+        42
        ],
        "unites": {
-        "tir": 3,
-        "melee": 2
+        "tir": 4,
+        "melee": 4
        }
       },
       {
        "ou": [
-        52,
-        52
+        53,
+        56
        ],
        "unites": {
-        "tir": 4,
-        "lance": 2
+        "tir": 6,
+        "lance": 4,
+        "monte": 2
        }
       },
       {
        "ou": [
-        66,
-        34
+        75,
+        45
        ],
        "unites": {
-        "tir": 4,
-        "monte": 2,
-        "melee": 2
+        "tir": 5,
+        "monte": 3,
+        "melee": 4
+       }
+      },
+      {
+       "ou": [
+        47,
+        19
+       ],
+       "unites": {
+        "melee": 5,
+        "tir": 4
+       }
+      },
+      {
+       "ou": [
+        84,
+        70
+       ],
+       "unites": {
+        "lance": 4,
+        "monte": 3,
+        "tir": 5
        }
       }
      ]
@@ -2583,77 +2930,151 @@
    ],
    "objectifs": [
     {
-     "type": "tenir",
+     "type": "copier",
      "ou": [
-      30,
-      48
+      28,
+      42
      ],
-     "n": 60,
-     "texte": "Tenir l'antenne ouest"
+     "n": 30,
+     "effet": "renfort",
+     "unites": {
+      "lance": 4,
+      "tir": 4,
+      "melee": 2
+     },
+     "texte": "Antenne radio : appelle des renforts"
     },
     {
-     "type": "tenir",
+     "type": "copier",
      "ou": [
-      52,
-      52
+      53,
+      56
      ],
-     "n": 75,
-     "texte": "Tenir l'antenne centrale"
+     "n": 40,
+     "effet": "tourelles",
+     "texte": "Poste de commande : éteint les tourelles"
     },
     {
-     "type": "tenir",
+     "type": "copier",
      "ou": [
-      66,
-      34
+      75,
+      45
      ],
-     "n": 90,
-     "texte": "Tenir l'antenne est"
+     "n": 40,
+     "effet": "vents",
+     "texte": "Station météo : chasse les nuages"
+    },
+    {
+     "type": "extraire",
+     "ou": [
+      86,
+      82
+     ],
+     "delai": 180,
+     "texte": "Ramener Ilin à l'hélicoptère",
+     "renfort": {
+      "helico": 1
+     }
     }
    ],
    "bonus": {
-    "type": "guerriers",
-    "n": 14,
-    "fin": true,
-    "texte": "Garder 14 équipiers en vie"
+    "type": "detruire",
+    "joueur": 1,
+    "quoi": "depot",
+    "texte": "Détruire le dépôt de la Cendre"
    },
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Ilin est tombée, et les plans avec elle."
+    },
+    {
+     "type": "delai",
+     "texte": "L'hélicoptère n'a pas pu attendre : la zone a été bombardée."
+    }
+   ],
    "vagues": [
     {
-     "apres": 0,
-     "t": 5,
+     "copie": 0,
+     "t": 8,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "tir": 4
+     }
+    },
+    {
+     "copie": 1,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "tir": 5,
+      "lance": 4
+     }
+    },
+    {
+     "copie": 1,
+     "t": 22,
      "de": 1,
      "ou": [
-      40,
-      30
+      50,
+      80
      ],
+     "unites": {
+      "monte": 4
+     }
+    },
+    {
+     "copie": 2,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4
+     }
+    },
+    {
+     "copie": 2,
+     "t": 24,
+     "de": 1,
+     "ou": [
+      92,
+      50
+     ],
+     "unites": {
+      "monte": 2,
+      "lance": 3
+     }
+    },
+    {
+     "t": 150,
+     "chaque": 140,
+     "de": 1,
      "unites": {
       "melee": 3,
       "tir": 3
      }
     },
     {
-     "apres": 1,
-     "t": 5,
+     "active": 3,
+     "t": 4,
      "de": 1,
-     "ou": [
-      75,
-      55
-     ],
      "unites": {
-      "monte": 2,
-      "tir": 4
+      "monte": 4,
+      "tir": 5
      }
     },
     {
-     "apres": 1,
-     "t": 60,
+     "active": 3,
+     "t": 45,
      "de": 1,
      "ou": [
-      75,
-      22
+      60,
+      84
      ],
      "unites": {
-      "melee": 4,
-      "tir": 3
+      "melee": 5,
+      "lance": 5
      }
     }
    ],
@@ -2661,22 +3082,65 @@
     {
      "t": 3,
      "qui": "Professeure Ilin",
-     "texte": "Le temps ne compte que si la zone est vide d'ennemis. J'ai besoin de silence pour écouter."
+     "texte": "Trois stations à copier, dans l'ordre que tu veux. Moi seule sais le faire : sans moi, c'est juste une jolie promenade."
+    },
+    {
+     "t": 12,
+     "qui": "Professeure Ilin",
+     "texte": "Le brouillard vert est radioactif et il se promène. Écarte-toi à son passage… ou attires-y les soldats de la Cendre."
+    },
+    {
+     "copie": 0,
+     "qui": "Professeure Ilin",
+     "texte": "Je copie ! Ils vont nous entendre : protège-moi le temps que ça finisse."
     },
     {
      "apres": 0,
      "qui": "Professeure Ilin",
-     "texte": "Première antenne copiée ! C'est surtout la météo. À la suivante."
+     "texte": "La radio marche. Des parachutistes ! J'avais demandé du thé, mais c'est bien aussi."
     },
     {
      "apres": 1,
      "qui": "Professeure Ilin",
-     "texte": "Leurs plans de laboratoire ! Il manque la dernière page, évidemment."
+     "texte": "J'ai trouvé l'interrupteur des tourelles. Il était derrière la porte, comme chez ma grand-mère."
+    },
+    {
+     "apres": 2,
+     "qui": "Professeure Ilin",
+     "texte": "Les souffleries tournent : plus un nuage. On respire. Enfin, respire doucement quand même."
+    },
+    {
+     "active": 3,
+     "qui": "Professeure Ilin",
+     "texte": "J'ai tout ! Ils préfèrent bombarder la zone que nous la laisser : à l'hélicoptère, trois minutes !"
     }
    ],
-   "fin": "Ilin a tout copié, y compris une recette de tarte. La course à l'atome peut commencer.",
-   "rang": 15,
-   "apprend": "Prendre et tenir une position"
+   "fin": "Ilin a tout copié, y compris une recette de tarte. « Avec ça, on ne va pas seulement en haut. On va loin. »",
+   "recit": "Une station de la Cendre a brûlé, et son nuage vert se promène encore. À l'intérieur dorment les mesures du premier moteur atomique : de quoi voyager entre les planètes. Une seule personne sait les lire.",
+   "heritage": "Le moteur atomique : pour aller plus loin que la Lune.",
+   "decor": [
+    {
+     "quoi": "antenne",
+     "ou": [
+      28,
+      42
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      53,
+      56
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      75,
+      45
+     ]
+    }
+   ]
   },
   {
    "cle": "missile",
@@ -2819,7 +3283,7 @@
     {
      "apres": 1,
      "qui": "Professeure Ilin",
-     "texte": "Touche le silo, puis Lancer, puis leur silo. Un missile l'abîme beaucoup. Il en faudra plusieurs, ou une armée pour finir."
+     "texte": "Touche le silo. Lancer tire tout de suite, Charger met jusqu'à trois missiles de côté pour une salve. Il en faudra plusieurs, ou une armée pour finir."
     },
     {
      "t": 700,
@@ -2827,11 +3291,13 @@
      "texte": "Dépêche-toi, leurs voyants passent du orange au rouge. Je n'aime pas le rouge."
     }
    ],
-   "fin": "Il n'y a plus de bouton rouge en face. Ilin a posé une tasse à café sur le nôtre, pour être sûre."
+   "fin": "Plus de bouton rouge en face. Ilin fait retirer la bombe de notre dernier missile et mesure la place libre : « Une personne. Petite. »",
+   "recit": "La même fusée peut porter une bombe ou quelqu'un. La Cendre a choisi. Ilin a besoin de sa centrale pour l'électricité, et d'un silo pour que l'autre se taise. Elle n'aime pas ça. Toi non plus.",
+   "heritage": "Le lanceur : on a remplacé la bombe par un siège."
   },
   {
    "cle": "atome",
-   "nom": "La course à l'atome",
+   "nom": "La course à la Lune",
    "age": 7,
    "age_max": 8,
    "taille": 64,
@@ -2917,67 +3383,155 @@
     {
      "apres": 0,
      "qui": "Professeure Ilin",
-     "texte": "Les ordinateurs s'allument. Ils demandent déjà une mise à jour."
+     "texte": "Les ordinateurs s'allument. Ils calculent une orbite en une seconde, puis demandent une mise à jour."
     }
    ],
-   "fin": "La découverte est à toi. Ilin éteint la lumière, puis la rallume, juste pour vérifier.",
+   "fin": "Le premier satellite est dans une caisse, gros comme un ballon. Il ne sait dire qu'une chose : bip. C'est bien assez.",
    "rang": 7,
-   "apprend": "Gérer l'énergie contre la montre"
+   "apprend": "Gérer l'énergie contre la montre",
+   "recit": "Qui posera le premier un calculateur dans une fusée gagnera le ciel. Avec une règle et un crayon, Ilin met trois jours à calculer une trajectoire. La fusée, elle, a besoin de la réponse en trois secondes.",
+   "heritage": "Le calculateur : trois jours de crayon en une seconde."
   },
   {
    "cle": "silence",
-   "nom": "Silence radio",
+   "nom": "Le chant du satellite",
    "age": 8,
    "age_max": 8,
    "taille": 64,
    "graine": 91,
-   "temps_or": 540,
+   "temps_or": 480,
+   "rang": 8,
+   "apprend": "Les tours IEM paralysent les machines : envoie l'infanterie d'abord",
+   "recit": "Bip. Bip. Bip. Notre premier satellite chante, et la Cendre brouille son signal avec deux tours IEM. Vega doit l'écouter depuis les deux paraboles de la vallée. Les machines n'aimeront pas l'endroit. Lui non plus.",
+   "vip": {
+    "type": "soin",
+    "nom": "Agent Vega",
+    "pv": 250
+   },
+   "decor": [
+    {
+     "quoi": "antenne",
+     "ou": [
+      40,
+      38
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      66,
+      62
+     ]
+    }
+   ],
    "camps": [
     {
      "equipe": 0,
      "base": "aucune",
      "unites": {
-      "melee": 6,
-      "tir": 6,
-      "lance": 3,
-      "monte": 2,
+      "melee": 8,
+      "tir": 7,
+      "lance": 4,
+      "monte": 3,
       "siege": 1,
       "soin": 3
      }
     },
     {
      "equipe": 1,
-     "batiments": [
-      [
-       "tour",
-       4
-      ],
-      [
-       "hutte",
-       3
-      ],
-      [
-       "camp",
-       1
-      ],
-      [
-       "atelier",
-       1
-      ]
+     "base": "aucune",
+     "postes": [
+      {
+       "ou": [
+        42,
+        46
+       ],
+       "batiments": [
+        [
+         "iem",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        60,
+        54
+       ],
+       "batiments": [
+        [
+         "iem",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        40,
+        34
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        68,
+        66
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      }
      ],
-     "unites": {
-      "melee": 4,
-      "tir": 4
-     },
      "groupes": [
       {
        "ou": [
-        50,
-        50
+        42,
+        44
        ],
        "unites": {
-        "tir": 3,
-        "monte": 1
+        "melee": 4,
+        "tir": 5
+       }
+      },
+      {
+       "ou": [
+        60,
+        52
+       ],
+       "unites": {
+        "tir": 6,
+        "lance": 3,
+        "drone": 3
+       }
+      },
+      {
+       "ou": [
+        40,
+        34
+       ],
+       "unites": {
+        "tir": 4,
+        "melee": 4,
+        "lance": 2
+       }
+      },
+      {
+       "ou": [
+        68,
+        66
+       ],
+       "unites": {
+        "tir": 6,
+        "melee": 4,
+        "monte": 2
        }
       }
      ]
@@ -2987,31 +3541,137 @@
     {
      "type": "detruire",
      "joueur": 1,
-     "quoi": "tour",
-     "texte": "Détruire toutes les tourelles"
+     "quoi": "iem",
+     "texte": "Détruire les 2 tours IEM"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      40,
+      38
+     ],
+     "n": 35,
+     "effet": "tourelles",
+     "texte": "Parabole nord : éteint les tourelles"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      66,
+      62
+     ],
+     "n": 35,
+     "effet": "renfort",
+     "unites": {
+      "drone": 4,
+      "robot": 2,
+      "melee": 3
+     },
+     "texte": "Parabole sud : appelle des drones"
+    },
+    {
+     "type": "extraire",
+     "ou": [
+      82,
+      30
+     ],
+     "delai": 150,
+     "renfort": {
+      "helico": 1
+     },
+     "texte": "Ramener Vega à la navette"
     }
    ],
    "bonus": {
     "type": "guerriers",
-    "n": 10,
+    "n": 14,
     "fin": true,
-    "texte": "Garder 10 équipiers en vie"
+    "texte": "Garder 14 équipiers en vie"
    },
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Vega est tombé. Le satellite chante dans le vide."
+    },
+    {
+     "type": "delai",
+     "texte": "La navette est repartie, et le satellite est passé derrière l'horizon."
+    }
+   ],
+   "vagues": [
+    {
+     "copie": 1,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "melee": 6,
+      "tir": 5
+     }
+    },
+    {
+     "copie": 2,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "drone": 6,
+      "tir": 4,
+      "melee": 3
+     }
+    },
+    {
+     "t": 120,
+     "chaque": 110,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    },
+    {
+     "active": 3,
+     "t": 4,
+     "de": 1,
+     "unites": {
+      "monte": 3,
+      "drone": 5,
+      "tir": 3
+     }
+    }
+   ],
    "textes": [
     {
      "t": 3,
      "qui": "Agent Vega",
-     "texte": "Le canon électrique tire plus loin que leurs tourelles. Laisse-le parler en premier."
+     "texte": "Leurs tours IEM grillent tout ce qui a une puce : laisse les chars derrière, envoie les soldats. Eux, ils démarrent à la main."
     },
     {
-     "t": 60,
+     "apres": 0,
      "qui": "Agent Vega",
-     "texte": "Les médecins soignent mieux quand on ne leur tire pas dessus. Garde-les derrière."
+     "texte": "Plus de brouillage. Les machines peuvent avancer. Et moi, je peux rallumer mon grille-pain."
+    },
+    {
+     "copie": 1,
+     "qui": "Agent Vega",
+     "texte": "J'écoute… Reste autour de moi. La Cendre aussi a des oreilles."
+    },
+    {
+     "apres": 1,
+     "qui": "Agent Vega",
+     "texte": "Bip ! Et j'ai trouvé la télécommande des tourelles. Elle était sous un coussin."
+    },
+    {
+     "apres": 2,
+     "qui": "Agent Vega",
+     "texte": "Bip bip ! Il va bien. Il voit la Terre, il dit qu'elle est bleue. Bon, c'est moi qui interprète."
+    },
+    {
+     "active": 3,
+     "qui": "Agent Vega",
+     "texte": "J'ai tout enregistré. À la navette, elle ne nous attendra pas !"
     }
    ],
-   "fin": "Le signal s'arrête. Dans les villes, des millions de gens se frottent les yeux.",
-   "rang": 8,
-   "apprend": "Attaquer de loin, soigner en route"
+   "fin": "Ce soir-là, toutes les radios du monde ont diffusé le même son : bip, bip, bip. Et tout le monde est sorti regarder en l'air.",
+   "heritage": "Le satellite : quelque chose à nous tourne là-haut."
   },
   {
    "cle": "piratage",
@@ -3142,7 +3802,7 @@
     {
      "t": 3,
      "qui": "Agent Vega",
-     "texte": "Leurs tourelles sont reliées au réseau. Et leur mot de passe, c'est « motdepasse ». Construis un centre de données."
+     "texte": "Leurs tourelles et notre satellite sont sur le même réseau. Et leur mot de passe, c'est « motdepasse ». Construis un centre de données."
     },
     {
      "apres": 0,
@@ -3152,7 +3812,7 @@
     {
      "apres": 1,
      "qui": "Agent Vega",
-     "texte": "Deux tourelles endormies. Forme des drones, ils harcèlent bien, mais ils n'aiment pas les murs."
+     "texte": "Deux tourelles endormies. Forme des drones, ils harcèlent bien, mais ils n'aiment pas les murs, et encore moins les tours IEM."
     },
     {
      "apres": 2,
@@ -3160,26 +3820,28 @@
      "texte": "Pirate une tourelle, puis attaque juste après avec les soldats. C'est presque de la triche. Presque."
     }
    ],
-   "fin": "Toutes les tourelles affichent le même message : « Merci de votre visite. » Vega jure que ce n'est pas lui."
+   "fin": "Le satellite remonte. Sur tous les écrans de la Cendre s'affiche : « Merci de votre visite. » Vega jure que ce n'est pas lui.",
+   "recit": "Notre satellite descend un peu à chaque tour : la Cendre a pris la main sur ses commandes. Vega propose de la reprendre, et au passage de leur emprunter leurs tourelles.",
+   "heritage": "Le pilotage à distance : on peut réparer une orbite depuis une chaise."
   },
   {
    "cle": "champion",
-   "nom": "Le réveil des légendes",
+   "nom": "La capsule perdue",
    "age": 8,
    "age_max": 8,
    "taille": 64,
    "graine": 157,
-   "temps_or": 900,
+   "temps_or": 780,
    "camps": [
     {
      "equipe": 0,
      "stock": [
-      1300,
+      1200,
+      900,
       1000,
-      1000,
-      1000,
-      800,
-      600
+      1100,
+      700,
+      650
      ],
      "batiments": [
       [
@@ -3200,9 +3862,10 @@
       ]
      ],
      "unites": {
-      "melee": 5,
-      "tir": 6,
-      "lance": 3,
+      "melee": 6,
+      "tir": 7,
+      "lance": 4,
+      "monte": 2,
       "soin": 2
      }
     },
@@ -3240,6 +3903,27 @@
         "tir": 4,
         "melee": 4
        }
+      },
+      {
+       "ou": [
+        24,
+        50
+       ],
+       "unites": {
+        "tir": 5,
+        "melee": 5,
+        "monte": 2
+       }
+      },
+      {
+       "ou": [
+        40,
+        20
+       ],
+       "unites": {
+        "tir": 4,
+        "lance": 3
+       }
       }
      ]
     }
@@ -3258,24 +3942,28 @@
      "texte": "Appeler ton champion au château"
     },
     {
-     "type": "tuer",
-     "quoi": "champion_1",
-     "n": 1,
-     "texte": "Abattre le champion de la Cendre"
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 5,
+     "ou": [
+      24,
+      24
+     ],
+     "rayon": 5,
+     "texte": "Rejoindre la capsule avec 5 guerriers"
     },
     {
-     "type": "detruire",
-     "joueur": 1,
-     "quoi": "foyer",
-     "texte": "Raser leur base"
+     "type": "extraire",
+     "camp": 0,
+     "rayon": 7,
+     "texte": "Ramener Timo à la base"
     }
    ],
    "bonus": {
-    "type": "nombre",
-    "quoi": "champion",
+    "type": "tuer",
+    "quoi": "champion_1",
     "n": 1,
-    "fin": true,
-    "texte": "Ton champion doit survivre"
+    "texte": "Abattre le champion de la Cendre"
    },
    "vagues": [
     {
@@ -3287,18 +3975,70 @@
       "tir": 3,
       "monte": 1
      }
+    },
+    {
+     "apres": 2,
+     "t": 4,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      46,
+      40
+     ],
+     "unites": {
+      "monte": 4,
+      "tir": 6
+     }
+    },
+    {
+     "apres": 2,
+     "t": 20,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      8,
+      44
+     ],
+     "unites": {
+      "melee": 7,
+      "lance": 4
+     }
+    },
+    {
+     "apres": 2,
+     "t": 45,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      40,
+      70
+     ],
+     "unites": {
+      "tir": 6,
+      "monte": 3
+     }
     }
    ],
    "textes": [
     {
      "t": 3,
      "qui": "Agent Vega",
-     "texte": "Mes capteurs indiquent une légende. J'ai redémarré deux fois, c'est bien une légende."
+     "texte": "Timo est vivant, il se plaint du froid. La Cendre fouille la forêt. Il nous faut du lourd : bâtis un château."
+    },
+    {
+     "apres": 0,
+     "qui": "Agent Vega",
+     "texte": "Mes capteurs indiquent une légende. J'ai redémarré deux fois, c'est bien une légende. Touche le château pour l'appeler."
     },
     {
      "apres": 1,
      "qui": "Agent Vega",
-     "texte": "Il est là ! Personne ne m'avait dit qu'il serait aussi grand. Ne l'envoie pas seul."
+     "texte": "Il est là ! Personne ne m'avait dit qu'il serait aussi grand. Ne l'envoie pas seul. Suis le trait doré jusqu'à la capsule."
+    },
+    {
+     "apres": 2,
+     "qui": "Timo, cosmonaute",
+     "texte": "Bonjour ! De là-haut, on ne voit aucune frontière. Je le raconterai mieux avec une soupe. Touche-moi, puis ta base : je te suis."
     },
     {
      "t": 170,
@@ -3306,9 +4046,41 @@
      "texte": "Leurs patrouilles nous cherchent. Garde des troupes au château."
     }
    ],
-   "fin": "Les deux légendes se sont battues, et une seule est rentrée. Les enfants dessinent déjà la scène.",
+   "fin": "Timo a mangé trois soupes et n'a parlé que d'une chose : la fine ligne bleue autour de la Terre. Le champion, lui, a signé des autographes avec une patte.",
    "rang": 18,
-   "apprend": "Appeler un champion au château"
+   "apprend": "Appeler un champion, et ramener quelqu'un",
+   "recit": "Timo est le premier humain à avoir fait le tour de la Terre. Une heure et quarante-huit minutes. Tout s'est bien passé, sauf l'atterrissage : du mauvais côté. Les gardiens du vieux serment se réveillent pour aller le chercher.",
+   "vip": {
+    "type": "soin",
+    "nom": "Timo, cosmonaute",
+    "pv": 300,
+    "ou": [
+     24,
+     24
+    ],
+    "cache": 2
+   },
+   "decor": [
+    {
+     "quoi": "capsule",
+     "ou": [
+      24,
+      24
+     ]
+    }
+   ],
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Timo a fait le tour du monde, mais il n'est pas rentré."
+    },
+    {
+     "type": "temps",
+     "n": 1200,
+     "texte": "La Cendre a trouvé la capsule avant nous."
+    }
+   ],
+   "heritage": "Le premier voyageur : c'est possible, et on en revient."
   },
   {
    "cle": "rebours",
@@ -3440,9 +4212,11 @@
      "texte": "Leurs moteurs chauffent. Cinq minutes, pas une de plus !"
     }
    ],
-   "fin": "Leur fusée s'est couchée comme un arbre. La tienne attend, et il ne reste plus qu'une étape.",
+   "fin": "Leur fusée s'est couchée comme un arbre. Au-dessus, le ciel n'a jamais été aussi clair. C'est notre tour.",
    "rang": 19,
-   "apprend": "Combiner siège et aviation"
+   "apprend": "Combiner siège et aviation",
+   "recit": "La Cendre a sa fusée, elle aussi. Elle ne va nulle part : elle doit répandre là-haut un nuage de suie qui cachera les étoiles pour mille ans. Le décollage est dans dix-huit minutes.",
+   "heritage": "Un ciel propre : la fenêtre de tir est ouverte."
   },
   {
    "cle": "convoi",
@@ -3607,7 +4381,9 @@
      "texte": "Encore un effort. Je vois les lumières de la piste… et d'autres lumières, qui bougent."
     }
    ],
-   "fin": "Les cinq colons sont arrivés. Le plus jeune demande si, là-haut, il y aura des moutons."
+   "fin": "Les cinq sont arrivés. Le plus jeune demande si, là-haut, il y aura des moutons. Ama pense au berger, et dit oui.",
+   "recit": "Cinq personnes au monde savent assembler la fusée. Elles sont dans le même convoi, ce qui est une très mauvaise idée. L'une d'elles porte une boîte en plomb. Dedans, une pierre qui brille quand la nuit est claire.",
+   "heritage": "L'équipage : cinq personnes et une très vieille pierre."
   },
   {
    "cle": "etoiles",
@@ -3700,7 +4476,7 @@
     {
      "t": 3,
      "qui": "Commandante Ama",
-     "texte": "Oui, comme la doyenne. C'est elle qu'on emmène là-haut. Commence par les réservoirs : il faut 700 d'énergie."
+     "texte": "Oui, comme la doyenne. C'est sa promesse qu'on tient aujourd'hui. Commence par les réservoirs : il faut 700 d'énergie."
     },
     {
      "apres": 0,
@@ -3710,7 +4486,7 @@
     {
      "apres": 1,
      "qui": "Commandante Ama",
-     "texte": "Elle est debout ! Choisis quatre villageois, touche la fusée, et ils montent à bord."
+     "texte": "Elle est debout ! Choisis quatre villageois, touche la fusée, et ils montent à bord. La pierre monte avec eux."
     },
     {
      "apres": 2,
@@ -3718,7 +4494,7 @@
      "texte": "Écoutilles fermées. Quatre-vingt-dix secondes. Personne ne s'approche du pas de tir !"
     }
    ],
-   "fin": "La Flamme brûle là où il n'y a pas de vent. Dix mille ans de marche, et le voyage commence.",
+   "fin": "La Flamme brûle là où il n'y a pas de vent, et l'étoile est rentrée chez elle. Dernière page du carnet : « Et maintenant, on continue. »",
    "rang": 9,
    "apprend": "Préparer un décollage : réservoirs, équipage, compte à rebours",
    "vagues": [
@@ -3762,29 +4538,31 @@
       "monte": 3
      }
     }
-   ]
+   ],
+   "recit": "Vingt-neuf pages de carnet, une défense de mammouth gravée, un feu qui ne s'est jamais éteint. Tout est là, au pied de la tour. Il ne manque qu'une page. La Cendre jette ses dernières armées dessus.",
+   "heritage": "La promesse, tenue. Dix mille ans après."
   }
  ],
  "actes": [
   {
-   "nom": "La braise",
-   "texte": "De la grotte au premier métal"
+   "nom": "L'étoile tombée",
+   "texte": "Un éclat de ciel, une promesse"
   },
   {
-   "nom": "Le glaive et le temple",
-   "texte": "Routes, remparts et prières"
+   "nom": "Ceux qui comptent les étoiles",
+   "texte": "Pierres levées, miroirs et livres interdits"
   },
   {
-   "nom": "Les nouveaux mondes",
-   "texte": "Voiles, vapeur et savoir"
+   "nom": "Quitter le sol",
+   "texte": "Cartes du ciel, vapeur et toile gonflée"
   },
   {
-   "nom": "Le grand incendie",
-   "texte": "Quand tout s'embrase"
+   "nom": "Le feu qui monte",
+   "texte": "Ailes, moteurs et bouton rouge"
   },
   {
    "nom": "Vers les étoiles",
-   "texte": "La dernière marche"
+   "texte": "Le premier signal, la dernière marche"
   }
  ],
  "didacticiel": {

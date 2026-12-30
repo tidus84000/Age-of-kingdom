@@ -7,6 +7,7 @@ const RELAIS := {"charrette": "marche", "marchand": "port"}  # entre quels bâti
 const SANS_BRAS := ["poisson", "nappe", "coffre", "flottant"]  # ce qu'aucun villageois ne récolte
 const MINEURS := 5  # par mine
 const BOISEE := 20  # une galerie bien tenue rend un peu mieux que la surface, en pour cent
+const FILON := 72  # l'or se creuse moins vite que le reste, en pour cent
 const GALERIE := 3000  # une fois son gisement épuisé, la mine gagne le voisin
 const ROUTE_MIN := 8000
 const PORTEE_COFFRE := 1600
@@ -160,7 +161,7 @@ static func ouvrir(s: Simulation, b: Entite) -> void:
 static func debit(s: Simulation, b: Entite) -> int:
 	## Ce que tire un mineur, en millièmes par tour.
 	var st: Dictionary = s.stats[b.joueur]
-	return Donnees.ressources["vitesse"][b.espece] * (st["recolte"][metier(b)] + BOISEE + st["special"]["mine"]) / 100
+	return Donnees.ressources["vitesse"][b.espece] * (st["recolte"][metier(b)] + BOISEE + st["special"]["mine"]) / 100 * (FILON if metier(b) == 4 else 100) / 100
 
 static func miner(s: Simulation, u: Entite, b: Entite) -> void:
 	if b.arret:
@@ -244,7 +245,7 @@ static func assembler(s: Simulation, b: Entite) -> void:
 static func rapport(d: int) -> int:
 	## L'or d'un trajet : la longue route paie mieux, même à la minute.
 	var c := mini(d / Simulation.CASE, 45)
-	return maxi(1, c * (250 + 20 * c) / 1000)
+	return maxi(1, c * (165 + 13 * c) / 1000)
 
 static func comptoirs(s: Simulation, j: int, type: String) -> Array:
 	## Les marchés (ou les ports) à soi et chez ses alliés.

@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.20.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.21.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -69,7 +69,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
-**Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et son compteur est doré. Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
+**Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et le compteur doré suit, lui, ce que le joueur dépense et met en attente (`utile`). Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
 
 **Nom et progression :** le jeu s'est d'abord appelé Age of Kingdom. L'identifiant Android (`io.github.tidus84000.ageofkingdom`) et la clé de signature ne doivent pas changer : c'est ce qui permet à une mise à jour de garder les parties et la campagne.
 
@@ -80,6 +80,14 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Repères :** un écusson au-dessus de chaque bâtiment dit à quoi il sert (`outils/rendu/reperes.py`) : vert pour la vie du peuple, ambre pour les récoltes, rouge pour l'armée, gris-bleu pour la défense, violet pour l'espace ; l'anneau porte la couleur du joueur. Réglable (aucun, les miens, tous).
 
 **Améliorations :** `noms` dans `data/technologies.json` change leur nom selon l'âge, et `{melee}`, `{tour}`… dans `texte` prennent le nom de l'unité (`pluriel`) ou du bâtiment (`pluriels`) de l'époque.
+
+**Campagne :** trente missions racontent une seule histoire, de l'étoile tombée la nuit du premier feu à la fusée qui la ramène. Dans `data/campagne.json`, `recit` est la page du « Carnet du ciel » lue avant la mission, `heritage` ce qu'elle apporte à la fusée, `decor` ce qu'on voit sur la carte, `vip` la personne à protéger, `nuages` les brouillards radioactifs, et les objectifs `copier` et `extraire` s'ajoutent aux autres.
+
+**Colonies :** sur les mondes du système solaire, chacun repart de cinq colons et d'un foyer. Les stades (`colonie` dans `data/ages.json`) rouvrent peu à peu ce que l'âge sait déjà bâtir.
+
+**Tour IEM et silo :** la tour (`_impulsion`) paralyse ce qui est électronique (`electronique`) et bloque le piratage autour d'elle ; le silo garde jusqu'à trois missiles chargés d'avance.
+
+**Progression :** `jeu/coffre.gd` range campagne, mondes, parties et réglages dans un fichier `.efk` vérifié, et les restaure.
 
 **Pièges :** deux lignes à tracer au doigt (`sim/pieges.gd`), modernisées d'elles-mêmes à chaque époque. Le piège caché : fosse (fer), puis mine (guerres mondiales), que seuls une tour, un ballon ou un drone proches repèrent. L'obstacle : chevaux de frise (médiéval), barbelés (industriel), hérissons antichars (guerres mondiales). Son propre camp passe partout. Images : `outils/rendu/pieges.py`.
 
@@ -95,7 +103,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 ## Contribuer
 
-Le jeu utilise [Godot 4.5](https://godotengine.org) et GDScript. Ouvre le dossier dans Godot, lance avec F5.
+Le jeu utilise [Godot 4.6](https://godotengine.org) et GDScript. Ouvre le dossier dans Godot, lance avec F5.
 
 | Dossier | Contenu |
 |---|---|

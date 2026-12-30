@@ -632,7 +632,7 @@
   "batiment": "marche",
   "age": 3,
   "nom": "Grandes foires",
-  "texte": "{marche} : deux fois plus d'or",
+  "texte": "{marche} : +50 % d'or",
   "icone": "i_or",
   "cout": {
    "nourriture": 150,
@@ -640,7 +640,7 @@
   },
   "temps": 1150,
   "effets": {
-   "or_marche": 1
+   "or_marche": 50
   },
   "noms": [
    [
@@ -1426,7 +1426,7 @@
   "batiment": "mine",
   "age": 5,
   "nom": "Foreuse automatique",
-  "texte": "Chaque mine creuse aussi toute seule, comme un mineur et demi",
+  "texte": "Chaque mine creuse aussi toute seule, comme un mineur de plus",
   "icone": "i_batir",
   "cout": {
    "metal": 220,
@@ -1434,7 +1434,7 @@
   },
   "temps": 1300,
   "effets": {
-   "mine_foreuse": 150
+   "mine_foreuse": 100
   }
  }
 }

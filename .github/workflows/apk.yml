@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  GODOT: 4.5-stable
+  GODOT: 4.6.3-stable
 
 jobs:
   apk:
@@ -48,8 +48,8 @@ jobs:
       - name: Installer
         run: |
           mkdir -p ~/.local/share/godot/export_templates ~/.config/godot
-          cp -r ~/godot/templates ~/.local/share/godot/export_templates/4.5.stable
-          cat > ~/.config/godot/editor_settings-4.5.tres <<FIN
+          cp -r ~/godot/templates ~/.local/share/godot/export_templates/4.6.3.stable
+          cat > ~/.config/godot/editor_settings-4.6.tres <<FIN
           [gd_resource type="EditorSettings" format=3]
 
           [resource]

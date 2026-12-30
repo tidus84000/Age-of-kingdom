@@ -83,6 +83,9 @@ def dome(p):  # bouclier
 def tour(p):  # viseur
     p.rond(0, 0, 10, e=3); p.rond(0, 0, 2.6)
     for k in range(4): p.tourner(k * math.pi / 2, lambda: p.trait([(0, -7), (0, -16)], 3))
+def iem(p):  # éclair au milieu de ses ondes
+    p.plein([(2, -11), (-6, 2), (-1, 2), (-2, 11), (6, -3), (1, -3)])
+    for r in (11, 16): [p.rond(0, 0, r, e=2.8, a0=m - .62, a1=m + .62) for m in (0, math.pi)]
 def station(p):  # astéroïde et anneau
     p.rond(0, 0, 8.5); p.c.save(); p.c.rotate(-.45); p.c.scale(1, .32); p.rond(0, 0, 17, e=3.4, a0=-.35 + math.pi * 0, a1=math.pi + .35); p.c.restore()
 def terraformeur(p):  # pousse
@@ -91,7 +94,7 @@ def portail(p): p.rond(0, 0, 13, e=3.6); p.rond(0, 0, 7.4, e=2.6, a0=.4, a1=5.2)
 
 
 FAMILLES = {VIE: [foyer, hutte, universite, eglise, marche, port], RECOLTE: [depot, champ, enclos, mine, fonderie, derrick, plateforme, centrale, station, terraformeur],
-            ARMEE: [camp, atelier, aerodrome, serveur, silo], DEFENSE: [tour, chateau, dome], ESPACE: [fusee, portail]}
+            ARMEE: [camp, atelier, aerodrome, serveur, silo], DEFENSE: [tour, chateau, dome, iem], ESPACE: [fusee, portail]}
 if __name__ == "__main__":
     os.makedirs("/tmp/fiches", exist_ok=True)
     for couleur, l in FAMILLES.items():

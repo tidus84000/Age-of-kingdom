@@ -42,6 +42,8 @@ func _init() -> void:
 		ok = _ponts()
 	elif a[0] == "pieges":
 		ok = _pieges()
+	elif a[0] == "lieux":
+		ok = _lieux()
 	elif a[0] == "etoiles":
 		ok = _etoiles()
 	elif a[0] == "recoltes":
@@ -424,11 +426,12 @@ func _verifier() -> bool:
 		var cs := [{"civ": "inde", "niveau": 0, "equipe": 0}]
 		for k in monde_["nombre"]:
 			cs.append({"civ": "russie", "niveau": monde_["niveau"], "equipe": 1})
-		var x := Simulation.nouvelle(5, cs, {"relief": monde_["relief"], "taille": monde_["taille"], "age": monde_["age"], "planete": monde_["id"], "regles": [monde_["effets"]]})
+		var x := Simulation.nouvelle(5, cs, {"relief": monde_["relief"], "taille": monde_["taille"], "age": monde_["age"], "planete": monde_["id"], "colonie": true, "regles": [monde_["effets"]]})
 		for k in 300:
 			x.avancer()
 		var y := Simulation.charger(bytes_to_var(var_to_bytes(x.sauver())))
 		ok = _dire("monde : " + monde_["nom"], y.empreinte() == x.empreinte() and not x.debloque(0, "fusee")) and ok
+	ok = _lieux() and ok
 	# 4 quinquies. Campagne : chaque mission démarre, se sauvegarde et se perd si le foyer tombe
 	var bonnes := 0
 	for i in Donnees.campagne["missions"].size():
@@ -473,6 +476,27 @@ func _verifier() -> bool:
 	ok = _carcasses() and ok
 	ok = _rempart() and ok
 	return _tardif() and ok
+
+func _lieux() -> bool:
+	var ok := true
+	# Chaque lieu de mission est accessible à pied depuis la base
+	var perdus := []
+	for i in Donnees.campagne["missions"].size():
+		var m: Dictionary = Donnees.campagne["missions"][i]
+		if m.get("relief", "") == "iles":
+			continue
+		var o := Mission.options(i, "japon", 1)
+		var c := Simulation.nouvelle(int(m["graine"]), o[0], o[1])
+		var lieux: Array = m["objectifs"].filter(func(x): return x.has("ou")).map(func(x): return Mission.lieu_de(c, x))
+		if Mission.vip(c):
+			lieux.append(c.case_de(Mission.vip(c)))
+		for l in lieux:
+			var de: Vector2i = c._places(c.departs[0] + Vector2i(4, 4), 1)[0]
+			var a: Vector2i = c._places(l, 1)[0]
+			if c.grille.get_id_path(de, a).is_empty() or maxi(absi(a.x - l.x), absi(a.y - l.y)) > 2:
+				perdus.append([m["cle"], l, a])
+	ok = _dire("tous les lieux de mission sont accessibles %s" % str(perdus), perdus.is_empty()) and ok
+	return ok
 
 func _dire(nom: String, ok: bool) -> bool:
 	print("OK     " if ok else "ÉCHEC  ", nom)
@@ -613,6 +637,92 @@ func _tardif() -> bool:
 	s._creer_unite("robot", 0, s.case_libre_autour(mien, Vector2i(32, 32)))
 	passer.call(200)
 	ok = _dire("robot : foyer remonté à %d %%" % (100 * mien.pv / mien.pv_max), mien.pv > mien.pv_max * 60 / 100) and ok
+	# Missiles chargés d'avance
+	var silo_: Entite = bat.call(0, "silo")
+	silo_.recharge = 0
+	s.joueurs[0]["stock"] = [5000, 5000, 5000, 5000, 5000, 5000]
+	for i in 4:
+		s.commander({"j": 0, "t": "charger", "batiment": silo_.id})
+	passer.call(2)
+	ok = _dire("silo : trois missiles payés, pas quatre (%d prêt, %d à venir)" % [silo_.charges, silo_.a_charger], silo_.charges == 1 and silo_.a_charger == 2 and s.joueurs[0]["stock"][3] == 5000 - 3 * 250) and ok
+	passer.call(2 * int(s.carac(silo_)["attente"]) + 5)
+	ok = _dire("silo : %d missiles prêts, aucun parti" % silo_.charges, silo_.charges == 3 and s.missiles.is_empty()) and ok
+	var metal: int = s.joueurs[0]["stock"][3]
+	tirer.call("silo", foyer)
+	passer.call(Simulation.SALVE + 1)
+	tirer.call("silo", foyer)
+	passer.call(2)
+	ok = _dire("salve : deux missiles en l'air, rien à repayer", s.missiles.size() == 2 and silo_.charges == 1 and s.joueurs[0]["stock"][3] >= metal) and ok
+	passer.call(120)
+	# Toucher une ressource : on trouve toujours un gisement tant qu'il en reste un d'accessible
+	var r_ := Simulation.nouvelle(44, camps(["inde", "japon"], [0, 0]), {"taille": 64, "age": 5})
+	r_.joueurs[0]["poids"] = [0, 1, 0, 0, 0, 0]
+	for i in 30:
+		r_._creer_unite("villageois", 0, r_.case_libre_autour(r_.batiments[0][0], Vector2i(32, 32)))
+	for i in 60:
+		r_.avancer()
+	var rocs := r_.gisements.filter(func(g): return g.type == "rocher")
+	rocs.sort_custom(func(a, b): return r_.distance(a, r_.batiments[0][0]) < r_.distance(b, r_.batiments[0][0]))
+	for g in rocs.slice(2):  # deux rochers seulement : trois places chacun d'ordinaire
+		g.quantite = 0
+	for i in 400:
+		r_.avancer()
+	r_.evenements.clear()
+	var suivis := 0
+	var refus := []
+	for i in 18:
+		r_.commander({"j": 0, "t": "renfort_ressource", "r": 2})
+		r_.avancer()
+		for ev in r_.evenements:
+			suivis += 1 if ev["t"] == "renfort" else 0
+			if ev["t"] == "renfort_non":
+				refus.append(ev.get("raison", ""))
+		r_.evenements.clear()
+	ok = _dire("ressource touchée 18 fois, 2 rochers : %d y vont, puis « %s »" % [suivis, refus[0] if not refus.is_empty() else ""], suivis >= 12 and (refus.is_empty() or refus[0] == "complet")) and ok
+	for g in rocs.slice(0, 2):
+		g.quantite = 0
+	r_.commander({"j": 0, "t": "renfort_ressource", "r": 2})
+	r_.evenements.clear()
+	r_.avancer()
+	ok = _dire("plus un rocher : le motif est juste", r_.evenements.any(func(ev): return ev["t"] == "renfort_non" and ev.get("raison", "") == "aucun")) and ok
+	# Compteur doré : la ressource la plus utile en ce moment
+	var u_ := Simulation.nouvelle(3, camps(["inde", "japon"], [0, 0]), {"taille": 48, "age": 6})
+	var u0 := u_.utile(0)
+	u_.joueurs[0]["stock"] = [500, 500, 500, 500, 500, 500]
+	Mission._poser(u_, 0, "camp", u_.departs[0] + Vector2i(1, 1), 5)
+	for i in 6:
+		u_.commander({"j": 0, "t": "former", "type": "lance", "batiments": [], "nombre": 1, "attendre": true})
+	u_.avancer()
+	var ordre: Array = Donnees.ressources["ordre"]
+	var u1 := u_.utile(0)
+	u_.joueurs[0]["stock"] = [5000, 5000, 5000, 5000, 5000, 5000]
+	u_.joueurs[0]["depenses"] = [0, 0, 0, 0, 0, 0]
+	u_.joueurs[0]["stock"][2] = 10
+	for i in 5:
+		u_.joueurs[0]["attente"].append(["tour", []])
+	var u2 := u_.utile(0, u1)
+	u_.joueurs[0]["attente"].clear()
+	ok = _dire("ressource utile : %s au repos, %s pour des antichars, %s pour des tours en attente" % [ordre[u0], ordre[u1], ordre[u2]], u0 == u_.vedette(0) and ordre[u1] in ["nourriture", "metal"] and ordre[u2] == "pierre" and u_.utile(0) == u_.vedette(0)) and ok
+	# Tour IEM
+	Mission._poser(s, 0, "iem", d[0] + Vector2i(1, 1), 5)
+	var iem: Entite = bat.call(0, "iem")
+	var pres := s._places(Vector2i(iem.cx + 5, iem.cy + 5), 4)
+	var vus := []
+	for x in ["drone", "monte", "melee", "drone"]:
+		vus.append(s._creer_unite(x, 1, pres[vus.size()]))
+	var ami := s._creer_unite("drone", 0, pres[0])
+	passer.call(6)
+	ok = _dire("impulsion : drones et char paralysés, ni le fantassin ni les miens", vus[0].brouille > s.tour and vus[1].brouille > s.tour and vus[2].brouille == 0 and ami.brouille == 0) and ok
+	ok = _dire("les drones grillent en partie", vus[0].pv < vus[0].pv_max * 70 / 100 and iem.recharge > 0) and ok
+	vus[1].pv = vus[1].pv_max
+	var ici := Vector2i(vus[1].x, vus[1].y)
+	s.commander({"j": 1, "t": "aller", "ids": [vus[1].id], "x": d[1].x * 1000, "y": d[1].y * 1000})
+	passer.call(20)
+	ok = _dire("un char paralysé ne bouge plus", Vector2i(vus[1].x, vus[1].y) == ici) and ok
+	Mission._poser(s, 1, "serveur", d[1] + Vector2i(1, 1), 5)
+	s.commander({"j": 1, "t": "tirer", "batiment": bat.call(1, "serveur").id, "x": iem.x, "y": iem.y, "cible": iem.id})
+	passer.call(2)
+	ok = _dire("la tour IEM bloque le piratage", iem.panne == 0) and ok
 	# Les bots s'en servent
 	var n := {}
 	var fins := []
@@ -621,12 +731,12 @@ func _tardif() -> bool:
 		while b.gagnant == -2 and b.tour < 18000:
 			b.avancer()
 			for ev in b.evenements:
-				if ev["t"] in ["missile", "pirate", "parefeu", "intercepte"]:
+				if ev["t"] in ["missile", "pirate", "parefeu", "intercepte", "iem", "charge"]:
 					n[ev["t"]] = n.get(ev["t"], 0) + 1
 			b.evenements.clear()
 		fins.append(b.tour / 600)
 		for j in 2:
-			for q in ["centrale", "silo", "serveur", "dome", "helico", "drone", "robot"]:
+			for q in ["centrale", "silo", "serveur", "dome", "iem", "helico", "drone", "robot"]:
 				n[q] = n.get(q, 0) + b.nombre(j, q)
 	return _dire("les bots tirent et piratent : %s, fins à %s min" % [n, fins], n.get("missile", 0) > 0) and ok
 
@@ -744,7 +854,7 @@ func _campagne(niveau: int, difficulte: int, seule := "") -> void:
 				if ev["t"] == "objectif":
 					etapes.append("%d:%02d" % [s.tour / 600, s.tour / 10 % 60])
 			s.evenements.clear()
-			if s.tour % 100 == 0:
+			if s.tour % (30 if m.has("vip") else 100) == 0:
 				_guider(s)
 		var l := []
 		for x in m["objectifs"]:
@@ -800,6 +910,38 @@ func _guider(s: Simulation) -> void:
 						if not t.is_empty():
 							s.commander({"j": 0, "t": "tirer", "batiment": b.id, "x": t[0].x, "y": t[0].y, "cible": t[0].id})
 				return
+			"copier", "extraire":
+				if not Mission.actif(s, i):
+					continue
+				var but := Mission.lieu_de(s, o)
+				var ilin := Mission.vip(s)
+				var garde := armee.filter(func(u): return u != ilin)
+				if o["type"] == "extraire" and not s.batiments[0].is_empty():  # l'escorte va le chercher et rentre dans ses pas
+					var proches := garde.filter(func(u): return s.distance(u, ilin) < 8000)
+					aller.call(garde.slice(0, 20), s.case_de(ilin), "assaut")
+					if proches.size() >= 2 or s.tour % 900 > 600:
+						aller.call([ilin], but, "aller")
+					return
+				var la := garde.filter(func(u): return Mission._pres(u, but, 7)).size()
+				var forme := 0
+				for u in garde:
+					forme += 100 * u.pv / u.pv_max
+				var menace: bool = s.unites[1].any(func(u): return garde.any(func(v): return s.distance(u, v) < 9000))
+				if not menace and o["type"] == "copier" and la == 0 and forme < 82 * garde.size():
+					return  # on souffle et on se soigne avant la station suivante
+				aller.call(garde, but, "assaut")
+				if ilin and not garde.is_empty():
+					var calme: bool = la * 2 >= garde.size() and Mission.etat_copie(s, o) != "ennemis"
+					var ou := but if calme or Mission._pres(ilin, but, 3) else s.case_de(garde[garde.size() / 2])
+					if maxi(absi(ilin.x / 1000 - ou.x), absi(ilin.y / 1000 - ou.y)) > 1:
+						aller.call([ilin], ou, "aller")
+				for q in Mission.nuages(s):  # on s'écarte des nuages
+					for u in s.unites[0]:
+						var v := Vector2(u.x - q[0], u.y - q[1])
+						if v.length() < q[2] + 1500 and u.abri == 0:
+							var p: Vector2 = Vector2(q[0], q[1]) + v.normalized() * (q[2] + 3500)
+							aller.call([u], Vector2i(clampi(int(p.x / 1000), 1, s.n - 2), clampi(int(p.y / 1000), 1, s.n - 2)), "aller")
+				return
 			"atteindre", "tenir":
 				if m["cle"] in ["pont_levis", "ballons", "parachutes"]:
 					_transporter(s, armee, s.mission["lieu"], {"pont_levis": "transport", "ballons": "ballon", "parachutes": "cargo"}[m["cle"]])
@@ -810,6 +952,8 @@ func _guider(s: Simulation) -> void:
 				var but: Vector2i = s.mission["lieu"]
 				aller.call(s.unites[0].filter(func(u): return s.est_militaire(u) and u.type != "heros"), but, "assaut")
 				var suite: Array = s.unites[0].filter(func(u): return u.type in ["villageois", "heros"])
+				if o.get("quoi", "") == "villageois" and not s.batiments[0].is_empty():
+					aller.call(suite.slice(0, o["n"] + 1), but, "aller")
 				var la := armee.filter(func(u): return absi(u.x / 1000 - but.x) + absi(u.y / 1000 - but.y) < 9).size()
 				if not suite.is_empty() and s.batiments[0].is_empty() and not armee.is_empty():
 					# Les protégés restent dans les pas de l'escorte
@@ -1715,7 +1859,7 @@ func _recoltes() -> bool:
 	var av: Array = s.joueurs[0]["stock"].duplicate()
 	tours.call(s, 600)
 	var fore: int = s.joueurs[0]["stock"][quoi] - av[quoi]
-	ok = _dire("foreuse : %d en une minute sans mineur, %d or trié" % [fore, s.joueurs[0]["stock"][4] - av[4]], s.abrites(mine) == 0 and fore > 60 and fore < 150 and s.joueurs[0]["stock"][4] - av[4] >= fore / 10 - 1) and ok
+	ok = _dire("foreuse : %d en une minute sans mineur, %d or trié" % [fore, s.joueurs[0]["stock"][4] - av[4]], s.abrites(mine) == 0 and fore > 40 and fore < 100 and s.joueurs[0]["stock"][4] - av[4] >= fore / 10 - 1) and ok
 	s.commander({"t": "arreter", "j": 0, "cible": mine.id})
 	tours.call(s, 2)
 	fore = s.joueurs[0]["stock"][quoi]

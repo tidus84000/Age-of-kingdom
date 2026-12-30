@@ -6,6 +6,7 @@ var p: Node
 var erreurs := 0
 
 func _ready() -> void:
+	Hud.recits = false  # la page du carnet arrêterait les gestes automatiques
 	p = get_parent()
 	seed(7)
 	get_tree().create_timer(1500).timeout.connect(func(): get_tree().quit(2))
@@ -720,6 +721,10 @@ func _derouler() -> void:
 	await recoltes()
 	await etoiles()
 	await ecussons()
+	await electronique()
+	await zone()
+	await progression()
+	await histoire()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
 	Campagne.etoiles = progres  # la campagne gagnée d'office pour ouvrir l'espace
@@ -1282,7 +1287,7 @@ func ponts() -> void:
 	e.centre = Monde.vers_ecran(milieu.x * 1000 + 500, milieu.y * 1000 + 500) + Vector2(0, 60)
 	e._cadrer()
 	e.hud.onglet = "batir"
-	e.hud.cat_batir = 3
+	e.hud.cat_batir = Hud.categorie("pont")
 	e.hud.rafraichir()
 	await attendre(0.2)
 	await bouton("Pont de pierre")
@@ -1423,7 +1428,7 @@ func pieges() -> void:
 	var ecran := func(q: Vector2i) -> Vector2: return Monde.vers_ecran(q.x * 1000 + 500, q.y * 1000 + 500) * e.zoom + e.monde.position
 	for x in [["Fosse cachée", "piege", 1], ["Chevaux de frise", "obstacle", 4]]:
 		e.hud.onglet = "batir"
-		e.hud.cat_batir = 3
+		e.hud.cat_batir = Hud.categorie("piege")
 		e.hud.rafraichir()
 		await attendre(0.2)
 		if x[1] == "piege":
@@ -1531,7 +1536,7 @@ func recoltes() -> void:
 	var c := Vector2i(f.cx, f.cy)
 	for x in [["Puits de mine", "mine"], ["Derrick", "derrick"], ["Haut-fourneau", "fonderie"]]:
 		e.hud.onglet = "batir"
-		e.hud.cat_batir = 1
+		e.hud.cat_batir = Hud.categorie(x[1])
 		e.hud.rafraichir()
 		await attendre(0.2)
 		if x[1] == "mine":
@@ -1551,6 +1556,7 @@ func recoltes() -> void:
 					port = s._creer_batiment("port", 0, c.x + x, c.y + y, true)
 	riche(e)
 	e.hud.onglet = "batir"
+	e.hud.cat_batir = Hud.categorie("plateforme")
 	e.hud.rafraichir()
 	await attendre(0.2)
 	await bouton("Plateforme en mer")
@@ -1811,6 +1817,112 @@ func ecussons() -> void:
 	e.hud.rafraichir()
 	await attendre(0.3)
 	await image("g3_batir")
+	var dit := func(x: String) -> bool: return is_instance_valid(e.hud._avis) and e.hud._avis.find_children("*", "Label", true, false).any(func(l): return x in l.text)
+	for i in Hud.AU_MAXIMUM:
+		e.hud.cat_batir = i
+		e.hud.rafraichir()
+		await attendre(0.2)
+		await image("g4_onglet%d" % i)
+	for k in 3:
+		s._creer_batiment("enclos", 0, 2, 2 + k * 4, true)
+	e.hud.cat_batir = Hud.AU_MAXIMUM
+	e.hud.rafraichir()
+	await attendre(0.2)
+	await bouton(s.stats[0]["enclos"]["nom"])
+	await attendre(0.3)
+	verifier("bâtiment au maximum : le motif s'affiche", dit.call("Limite atteinte"))
+	await image("g5_maximum")
+	s.joueurs[0]["stock"] = [10, 10, 10, 10, 10, 10]
+	e.hud.cat_batir = Hud.categorie("tour")
+	e.hud.rafraichir()
+	await attendre(0.2)
+	await bouton(s.stats[0]["tour"]["nom"])
+	await attendre(0.3)
+	verifier("sans ressources : ce qui manque s'affiche", dit.call("Il manque") and e.monde.fantome.is_empty())
+	await image("g6_manque")
+	e.hud.onglet = ""
+	e.selectionner([camp.id])
+	await attendre(0.3)
+	await bouton("Gilets pare-balles")
+	await attendre(0.3)
+	verifier("amélioration trop chère : pareil", dit.call("Gilets pare-balles") and dit.call("Il manque") and camp.etudes.is_empty())
+	e.quitter.emit()
+	await attendre(0.3)
+
+func electronique() -> void:
+	## Tour IEM en action, et silo que l'on remplit d'avance.
+	p.nouvelle([{"civ": "inde", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 8, "relief": "terres"})
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	var d: Vector2i = s.departs[0] + Vector2i(1, 1)
+	riche(e)
+	for x in ["silo", "iem"]:
+		Mission._poser(s, 0, x, d, 5)
+	e.monde.tout_reveler()
+	var silo: Entite = s.batiments[0].filter(func(b): return b.type == "silo")[0]
+	var iem: Entite = s.batiments[0].filter(func(b): return b.type == "iem")[0]
+	e.zoom = 1.0
+	e.centre = Monde.vers_ecran(silo.x, silo.y)
+	e.selectionner([silo.id])
+	await attendre(0.3)
+	await bouton("Charger")
+	avancer(2)
+	await attendre(0.3)
+	await bouton("Charger")
+	avancer(2)
+	await attendre(0.3)
+	verifier("silo : un missile prêt, un autre en route, aucun lancé", silo.charges == 1 and silo.a_charger == 1 and s.missiles.is_empty())
+	await image("h0_silo")
+	Mission._garnison(s, 1, Vector2i(iem.cx + 4, iem.cy + 4), {"drone": 4, "monte": 2, "robot": 1}, false)
+	e.selectionner([iem.id])
+	e.centre = Monde.vers_ecran(iem.x, iem.y)
+	avancer(6)
+	await attendre(0.25)
+	verifier("impulsion partie", iem.recharge > 0)
+	await image("h1_iem")
+	await attendre(0.8)
+	await image("h2_iem")
+	e.quitter.emit()
+	await attendre(0.3)
+
+func zone() -> void:
+	## Mission « Zone interdite » : nuages, stations et experte à protéger.
+	p.commencer(Mission.rang("zone"))
+	await attendre(0.5)
+	var e: Partie = p.ecran
+	var s: Simulation = e.sim
+	await image("i0_depart")
+	verifier("trois stations, une experte, des nuages", Mission.lieux(s).size() == 3 and Mission.vip(s) != null and Mission.nuages(s).size() == 3)
+	e.selectionner([Mission.vip(s).id])
+	await attendre(0.3)
+	await image("i1_ilin")
+	e.selectionner([])
+	e.monde.tout_reveler()
+	var q: Array = Mission.nuages(s)[0]
+	e.zoom = 0.6
+	e.centre = Monde.vers_ecran(q[0], q[1])
+	e._cadrer()
+	await attendre(0.8)
+	await image("i2_nuage")
+	for l in s.unites:
+		for u in l:
+			if u.joueur == 1:
+				u.pv = 0
+	for b in s.batiments[1]:
+		b.panne = Mission.PLUS_TARD
+	s._morts = true
+	var l := Mission.lieu_de(s, Mission.fiche(s)["objectifs"][1])
+	var ilin := Mission.vip(s)
+	s.mission["vagues"].fill(-1)
+	s.mission["vents"] = true
+	ilin.x = l.x * 1000
+	ilin.y = l.y * 1000
+	avancer(200)
+	e.centre = Monde.vers_ecran(ilin.x, ilin.y)
+	e._cadrer()
+	await attendre(0.5)
+	await image("i3_copie")
+	verifier("la copie avance", Mission.avancement(s, Mission.fiche(s)["objectifs"][1])[0] > 10)
 	e.quitter.emit()
 	await attendre(0.3)
 
@@ -1820,3 +1932,72 @@ func reglages() -> void:
 	await bouton("Réglages")
 	await attendre(0.4)
 	await image("01b_reglages")
+
+func progression() -> void:
+	## Sauvegarder, tout perdre, restaurer, annuler.
+	Campagne.charger()
+	var avant: Array = Campagne.etoiles.duplicate()
+	Campagne.etoiles[0] = 3
+	Campagne.etoiles[1] = 2
+	Campagne.enregistrer()
+	p.menu()
+	await bouton("Réglages")
+	await bouton("Ma progression")
+	await attendre(0.3)
+	await image("j0_progression")
+	verifier("sauvegarde écrite et relue", Coffre.ecrire("user://essai.efk"))
+	var b := FileAccess.get_file_as_bytes("user://essai.efk")
+	Campagne.etoiles.fill(0)
+	Campagne.enregistrer()
+	var d := Coffre.deballer(b)
+	p.ecran.confirmer_restauration(d)
+	await attendre(0.3)
+	await image("j1_confirmer")
+	await bouton("Restaurer")
+	await attendre(0.3)
+	verifier("progression restaurée", Campagne.etoiles[0] == 3 and Campagne.etoiles[1] == 2)
+	await image("j2_restauree")
+	await bouton("Annuler la dernière restauration")
+	verifier("restauration annulée", Campagne.etoiles[0] == 0 and not FileAccess.file_exists(Coffre.SECOURS))
+	b[b.size() - 9] = b[b.size() - 9] ^ 255
+	verifier("fichier abîmé ou étranger refusé", Coffre.deballer(b).is_empty() and Coffre.deballer("bonjour".to_utf8_buffer()).is_empty() and Coffre.deballer(PackedByteArray()).is_empty())
+	Campagne.etoiles = avant
+	Campagne.enregistrer()
+	DirAccess.remove_absolute("user://essai.efk")
+
+func histoire() -> void:
+	## La page du carnet, le décor des missions, une colonie qui se pose.
+	Hud.recits = true
+	p.commencer(Mission.rang("grande_chasse"))
+	await attendre(0.6)
+	verifier("la page du carnet arrête le temps", p.ecran.pause and p.ecran.hud._modale != null)
+	await image("k0_carnet")
+	await bouton("En route")
+	verifier("en route", not p.ecran.pause)
+	for x in ["grande_chasse", "cavaliers", "silence", "champion"]:
+		Hud.recits = false
+		p.commencer(Mission.rang(x))
+		var e: Partie = p.ecran
+		e.monde.tout_reveler()
+		var c := Mission.lieu_de(e.sim, Mission.fiche(e.sim)["decor"][0])
+		e.centre = Monde.vers_ecran(c.x * 1000, c.y * 1000)
+		e._cadrer()
+		await attendre(0.5)
+		await image("k1_" + x)
+	p.planete("mars", "japon")
+	var e: Partie = p.ecran
+	e.monde.tout_reveler()
+	await attendre(0.5)
+	verifier("une colonie neuve", e.sim.unites[0].size() == 5 and e.sim.batiments[0].size() == 1 and e.sim.joueurs[0]["techs"].is_empty())
+	await image("k2_colonie")
+	riche(e)
+	e.hud._basculer("evoluer")
+	await attendre(0.3)
+	await image("k3_stade")
+	e.ordre({"t": "evoluer", "voie": "a"})
+	avancer(360)
+	await attendre(0.3)
+	verifier("la colonie devient un avant-poste", e.sim.joueurs[0]["stade"] == 1 and e.sim.debloque(0, "tour") and not e.sim.debloque(0, "marche"))
+	await image("k4_avant_poste")
+	e.quitter.emit()
+	await attendre(0.3)

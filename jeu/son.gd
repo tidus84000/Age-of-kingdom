@@ -138,7 +138,7 @@ static var _variante := {}
 static func arme(type: String, age: int) -> String:
 	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
 	age = mini(age, 9)
-	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup"}.get(type, type)
+	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "iem": "tour", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup"}.get(type, type)
 	var cle := "%s_%d" % [type, age]
 	if not _armes.has(cle):
 		_armes[cle] = ""

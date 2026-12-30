@@ -42,7 +42,7 @@ func reflechir(s: Simulation) -> void:
 	_observer(s)
 	_economie(s)
 	_armee(s)
-	if s.joueurs[j]["age"] >= 7 and r["cadence"] < 40:
+	if s.age_vecu(j) >= 7 and r["cadence"] < 40:
 		_frapper_loin(s)
 	if s.port_possible():
 		_marine(s)
@@ -111,7 +111,7 @@ func _economie(s: Simulation) -> void:
 	var stock: Array = s.joueurs[j]["stock"]
 	var marins := s.nombre(j, "charrette") + s.nombre(j, "marchand") + s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde") + s.nombre(j, "transport")
 	var guerriers := s.population(j) - vill - marins
-	var age: int = s.joueurs[j]["age"]
+	var age: int = s.age_vecu(j)
 
 	_priorites(s, vill, stock, age)
 
@@ -141,7 +141,7 @@ func _economie(s: Simulation) -> void:
 		if _batir(s, "champ", foyer, 4):
 			return
 	# Quelques moutons, une fois les champs en place
-	if s.joueurs[j]["age"] >= 1 and champs >= 2 and s.joueurs[j]["niveau"] >= 3 and s.nombre(j, "enclos") < 2 and chantiers.get("enclos", 0) == 0:
+	if s.age_vecu(j) >= 1 and champs >= 2 and s.joueurs[j]["niveau"] >= 3 and s.nombre(j, "enclos") < 2 and chantiers.get("enclos", 0) == 0:
 		if _batir(s, "enclos", foyer, 5):
 			return
 	# Un dépôt près des récoltes lointaines
@@ -160,7 +160,7 @@ func _economie(s: Simulation) -> void:
 		if _batir(s, "marche", foyer, 6):
 			return
 	for x in ["fusee", "portail"]:
-		if age >= s.stats[j][x]["age"] and s.debloque(j, x) and s.nombre(j, x) == 0 and guerriers >= r["vague"] and r["cadence"] < 40:
+		if s.joueurs[j]["age"] >= s.stats[j][x]["age"] and s.debloque(j, x) and s.nombre(j, x) == 0 and guerriers >= r["vague"] and r["cadence"] < 40:
 			if _batir(s, x, foyer, 7):
 				return
 	for x in ["station", "terraformeur"]:
@@ -189,6 +189,8 @@ func _economie(s: Simulation) -> void:
 			return
 		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "dome") < (2 if style.has("tours+") and style["tours+"] > 0 else 1) and _batir(s, "dome", foyer, 4):
 			return
+		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "iem") == 0 and memoire["vus"].size() > 0 and _batir(s, "iem", foyer, 5):
+			return
 		if r["cadence"] < 40 and guerriers >= 12 and s.nombre(j, "silo") == 0 and _batir(s, "silo", foyer, 7):
 			return
 	if _exploiter(s, foyer, vill, chantiers):
@@ -196,8 +198,8 @@ func _economie(s: Simulation) -> void:
 	_pieger(s, foyer, guerriers)
 	var danger := _menace(s, foyer) != null
 	# Évolution : on économise dès que l'heure approche
-	if age < s.age_max(j) and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > r["evolue"]:
-		var prix: Dictionary = Donnees.ages[age + 1]["cout"]
+	if s.peut_evoluer(j) and s.joueurs[j]["evolution"] == 0 and s.tour - memoire["age_t"] > (r["evolue"] if not s.colonie_en_cours(j) else mini(r["evolue"], 900)):
+		var prix: Dictionary = s.suivant(j)["cout"]
 		if s.peut_payer(j, prix):
 			memoire["age_t"] = s.tour
 			_ordre(s, {"t": "evoluer", "voie": "a" if (s.graine + age + j) % 2 == 0 else "b"})
@@ -243,7 +245,7 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 		return false
 	for x in TECHS:
 		var d: Dictionary = Donnees.technologies[x]
-		if d["age"] > s.joueurs[j]["age"] or x in s.joueurs[j]["techs"]:
+		if d["age"] > s.age_vecu(j) or x in s.joueurs[j]["techs"]:
 			continue
 		for b in s.batiments[j]:
 			if b.type == d["batiment"] and b.fini and b.etudes.is_empty() and not s.en_recherche(j, x):
@@ -255,7 +257,7 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 	return false
 
 func _choisir(s: Simulation, atelier: String) -> String:
-	var age: int = s.joueurs[j]["age"]
+	var age: int = s.age_vecu(j)
 	if atelier == "atelier":
 		var engins := s.nombre(j, "siege") + s.nombre(j, "belier")
 		if s.debloque(j, "siege") and engins < (1 + s.unites[j].size() / 14) * style.get("siege", 1):
@@ -280,12 +282,12 @@ func _priorites(s: Simulation, vill: int, stock: Array, age: int) -> void:
 	var ordre: Array = Donnees.ressources["ordre"]
 	# La pierre ne sert plus à évoluer après la Renaissance, mais centrales, silos et tours en demandent
 	var besoin := [260, 340, 60 + 50 * age, 0, 0, 0]
-	if age < s.age_max(j):
+	if s.peut_evoluer(j):
 		for i in 6:
-			besoin[i] += Donnees.ages[age + 1]["cout"].get(ordre[i], 0)
+			besoin[i] += s.suivant(j)["cout"].get(ordre[i], 0)
 	else:
 		for i in 6:
-			besoin[i] += s.cout(j, "fusee" if age == 9 else "portail").get(ordre[i], 0)
+			besoin[i] += s.cout(j, "fusee" if s.joueurs[j]["age"] == 9 else "portail").get(ordre[i], 0)
 	for l in LIGNES:
 		if s.debloque(j, l):
 			for i in 6:
@@ -348,7 +350,7 @@ func _exploiter(s: Simulation, foyer: Entite, vill: int, chantiers: Dictionary) 
 	if r["cadence"] >= 60 or vill < 11 or s.tour < memoire["mine_t"]:
 		return false
 	memoire["mine_t"] = s.tour + 150
-	var age: int = s.joueurs[j]["age"]
+	var age: int = s.age_vecu(j)
 	var stock: Array = s.joueurs[j]["stock"]
 	for x in [["derrick", 2, 5], ["plateforme", 1, 6], ["mine", 1 + mini(2, age / 2), 1]]:
 		if age < x[2] or s.nombre(j, x[0]) >= mini(x[1], s.limite(j, x[0])) or chantiers.has(x[0]) or not s.peut_payer(j, s.cout(j, x[0])):
@@ -418,7 +420,7 @@ func _frapper_loin(s: Simulation) -> void:
 				continue
 			var k := 0
 			if b.type == "serveur":
-				if s.piratable(j, v) and v.panne <= s.tour:
+				if s.piratable(j, v) and v.panne <= s.tour and s.brouilleur(v.joueur, v.x, v.y) == null:
 					k = {"dome": 9, "silo": 7, "tour": 6, "chateau": 6, "aerodrome": 4, "camp": 3, "atelier": 3}.get(v.type, 1)
 					if not memoire["assaut"] and k < 7:
 						k = 0
@@ -438,6 +440,8 @@ func _frapper_loin(s: Simulation) -> void:
 			memoire["frappe"] = s.tour + 100
 			_ordre(s, {"t": "tirer", "batiment": b.id, "x": mieux.x, "y": mieux.y, "cible": mieux.id})
 			return
+		if mieux == null and s.peut_charger(j, b) and b.a_charger == 0 and b.charges < 2 and s.peut_payer(j, s.carac(b)["tir"]):
+			_ordre(s, {"t": "charger", "batiment": b.id})  # rien à viser : on prépare la suite
 
 # ---------------------------------------------------------------- armée
 
@@ -447,7 +451,7 @@ func _armee(s: Simulation) -> void:
 	var chasseurs := []
 	var somme := Vector2i.ZERO
 	for u in s.unites[j]:
-		if s.est_militaire(u) and not u.type in Simulation.MARINE and not u.type in Simulation.PAISIBLES and u.abri == 0:
+		if s.est_militaire(u) and not u.type in Simulation.MARINE and not u.type in Simulation.PAISIBLES and u.abri == 0 and u.id != s.mission.get("vip", 0):
 			tous.append(u.id)
 			somme += Vector2i(u.x, u.y)
 			var proie: Entite = s.ents.get(u.cible)

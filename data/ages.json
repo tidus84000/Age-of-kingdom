@@ -405,5 +405,120 @@
     }
    }
   }
+ ],
+ "colonie": [
+  {
+   "nom": "Site d'atterrissage",
+   "age": 0
+  },
+  {
+   "nom": "Avant-poste",
+   "age": 1,
+   "cout": {
+    "nourriture": 350,
+    "bois": 200
+   },
+   "temps": 350,
+   "voies": {
+    "a": {
+     "nom": "Pionniers",
+     "texte": "Récoltes : +15 %",
+     "effets": {
+      "recolte": 15
+     }
+    },
+    "b": {
+     "nom": "Sentinelles",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    }
+   }
+  },
+  {
+   "nom": "Comptoir",
+   "age": 3,
+   "cout": {
+    "nourriture": 550,
+    "pierre": 250,
+    "metal": 250
+   },
+   "temps": 400,
+   "voies": {
+    "a": {
+     "nom": "Géologues",
+     "texte": "Pierre, métal et or : +20 %",
+     "effets": {
+      "recolte.pierre": 20,
+      "recolte.metal": 20,
+      "recolte.or": 20
+     }
+    },
+    "b": {
+     "nom": "Bâtisseurs",
+     "texte": "Bâtiments : +25 % de vie, construction +30 %",
+     "effets": {
+      "batiment.pv": 25,
+      "construction": 30
+     }
+    }
+   }
+  },
+  {
+   "nom": "Cité sous dôme",
+   "age": 6,
+   "cout": {
+    "nourriture": 800,
+    "metal": 500,
+    "energie": 350
+   },
+   "temps": 450,
+   "voies": {
+    "a": {
+     "nom": "Académie",
+     "texte": "Améliorations : −25 % de coût",
+     "effets": {
+      "recherche": -25
+     }
+    },
+    "b": {
+     "nom": "Garnison",
+     "texte": "Guerriers formés 20 % plus vite",
+     "effets": {
+      "militaire.temps": -20
+     }
+    }
+   }
+  },
+  {
+   "nom": "Monde vivant",
+   "age": 99,
+   "cout": {
+    "nourriture": 1100,
+    "metal": 800,
+    "or": 300,
+    "energie": 600
+   },
+   "temps": 500,
+   "voies": {
+    "a": {
+     "nom": "Terre promise",
+     "texte": "Récoltes : +15 %",
+     "effets": {
+      "recolte": 15
+     }
+    },
+    "b": {
+     "nom": "Bastion de la Flamme",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    }
+   }
+  }
  ]
 }
