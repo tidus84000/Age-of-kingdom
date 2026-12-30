@@ -172,9 +172,11 @@ static func icone(nom: String, taille: float) -> TextureRect:
 	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return r
 
-static func portrait(type: String, taille: float, couleur: Color, age := 0) -> Control:
+static var peuple := "europe"  # architecture des vignettes de bâtiments
+
+static func portrait(type: String, taille: float, couleur: Color, age := 0, civ := "") -> Control:
 	## Image d'une unité ou d'un bâtiment, teintée à la couleur du joueur.
-	var nom := Monde.apparence(type, age)
+	var nom := Monde.demeure(Monde.apparence(type, age), civ if civ != "" else peuple)
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(taille, taille)
 	c.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -204,6 +206,19 @@ static func portrait(type: String, taille: float, couleur: Color, age := 0) -> C
 			r.modulate = couleur
 		c.add_child(r)
 	return c
+
+static func chef(civ: String, taille: float) -> Control:
+	## Portrait du dirigeant, sur un médaillon aux couleurs de son peuple.
+	var p := PanelContainer.new()
+	var c := Color(Donnees.civilisations[civ]["couleur"])
+	var b := boite(c.lerp(FOND, 0.55), c, 2, 14, 0)
+	p.add_theme_stylebox_override("panel", b)
+	p.custom_minimum_size = Vector2(taille, taille)
+	p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	p.clip_children = CanvasItem.CLIP_CHILDREN_AND_DRAW
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(icone("chef_" + civ, taille))
+	return p
 
 static func marges() -> Vector4:
 	## Encoches et coins arrondis : gauche, haut, droite, bas en unités d'interface.

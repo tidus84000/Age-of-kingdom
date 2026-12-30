@@ -142,6 +142,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		var f := s._creer_batiment("foyer", j, d.x, d.y, true)
 		for i in (5 + mini(age, 5) if not neuve else 5):
 			s._creer_unite("villageois", j, s.case_libre_autour(f, Vector2i(s.n / 2, s.n / 2) + Vector2i(i % 3, i / 3)))
+		if not neuve and not options.has("mission") and options.get("peuples", true):
+			Peuples.installer(s, j, f)
 	s.faune = options.get("faune", 0)
 	for i in (0 if s.planete != "" else c.mammouths.size()):
 		var gros := Faune.gros(Faune.epoque(age), i)
@@ -183,7 +185,7 @@ func _apres_joueurs() -> void:
 	_adversaires.clear()
 	for j in joueurs.size():
 		if joueurs[j]["niveau"] > 0:
-			bots.append(Bot.new(j, joueurs[j]["niveau"], joueurs[j].get("style", "equilibre")))
+			bots.append(Bot.new(j, joueurs[j]["niveau"], joueurs[j].get("style", "equilibre"), joueurs[j]["civ"]))
 		_adversaires.append(range(joueurs.size()).filter(func(k): return joueurs[k]["equipe"] != joueurs[j]["equipe"]))
 
 func adversaires(j: int) -> Array:
@@ -1587,6 +1589,7 @@ func avancer() -> void:
 	if tour % 10 == 0:
 		_decomposer()
 		Economie.ramasser(self)
+		Peuples.veiller(self)
 	if _morts:
 		_enterrer()
 	if tour % 10 == 0:
@@ -1645,6 +1648,8 @@ func _recalculer(j: int) -> void:
 		for e in l:
 			# Chacun garde sa proportion de vie
 			var pm: int = stats[j][e.type]["pv"] * 100 if e.type != "pont" else Ponts.pv_max(self, e)
+			if e.faits > 0:
+				pm = pm * (100 + Peuples.GRADE * Peuples.grade(e)) / 100
 			e.pv = maxi(1, e.pv * (pm / 100) / maxi(1, e.pv_max / 100))
 			e.pv_max = pm
 	Pieges.actualiser(self, j)
@@ -1791,7 +1796,7 @@ func _enterrer() -> void:
 					Ponts.tomber(self, e)
 				elif e.type in Pieges.TYPES:
 					Pieges.retirer(self, e)
-				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur})
+				evenements.append({"t": "ruine", "id": e.id, "x": e.x, "y": e.y, "taille": e.taille, "j": e.joueur, "par": e.assaillant})
 				Economie.rendre(self, e)
 				if e.type == "centrale" and e.fini and e.avance >= 0 and not joueurs[e.joueur]["elimine"]:
 					_souffler(-1, Vector2i(e.x, e.y), 3500, 45)
@@ -1993,7 +1998,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 				mieux = b
 	if metier == 0:
 		for b in batiments[u.joueur]:
-			if b.type == "champ" and b.fini and occupes.get(b.id, 0) < 2:
+			if b.type == "champ" and b.fini and occupes.get(b.id, 0) < carac(b)["places"]:
 				var dep := depot_proche(u.joueur, b)
 				var d := distance(u, b) + (distance(b, dep) * 3 if dep else 0) + 2500
 				if d < md:
@@ -2319,6 +2324,8 @@ func _villageois(u: Entite) -> void:
 			if b.fini:
 				b.pv = mini(b.pv_max, b.pv + b.pv_max * pas / (total * 2))
 				return
+			if b.type == "depot" and Peuples.de(self, b.joueur) == "etats_unis":
+				pas *= Peuples.PIONNIER
 			b.avance += pas
 			b.pv = mini(b.pv_max, b.pv + b.pv_max * 9 / 10 * pas / total)
 			if b.avance >= total:
@@ -3314,18 +3321,23 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 		v.recharge += stats[a.joueur]["special"]["hiver"] if a.joueur >= 0 else 0
 	if c.get("rage", false):
 		force += force * (a.pv_max - a.pv) / a.pv_max  # jusqu'au double, au bord de la mort
-	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100)
+	if a.faits > 0:
+		force = force * (100 + Peuples.GRADE * Peuples.grade(a)) / 100
+	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100 * (100 - v.aplomb) / 100)
 	var deja := v.pv <= 0
 	v.pv -= degats
 	if c.get("champion", false) or c.get("talent", false):
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
+	v.assaillant = a.joueur
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][mini(9, joueurs[maxi(0, a.joueur)]["age"])]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
 		_secourir(v, a)
 	if v.pv <= 0:
 		if not deja:
 			Economie.piller(self, a.joueur, v)
+			if a.joueur >= 0 and v.joueur >= 0 and v.genre == Entite.UNITE:
+				Peuples.honorer(self, a)
 		_morts = true
 		if a.joueur >= 0 and v.joueur >= 0:
 			joueurs[a.joueur]["bilan"]["tues"] += 1

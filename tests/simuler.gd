@@ -15,7 +15,7 @@ func _init() -> void:
 	if a.is_empty():
 		ok = _verifier()
 	elif a[0] == "duels":
-		_duels(int(a[1]))
+		_duels(int(a[1]), int(a[2]) if a.size() > 2 else 0, int(a[3]) if a.size() > 3 else 0)
 	elif a[0] == "niveaux":
 		_niveaux(int(a[1]))
 	elif a[0] == "styles":
@@ -54,6 +54,8 @@ func _init() -> void:
 		ok = _champions()
 	elif a[0] == "paliers":
 		ok = _paliers()
+	elif a[0] == "peuples":
+		ok = _peuples()
 	elif a[0] == "uniques":
 		ok = _uniques()
 	elif a[0] == "campagne":
@@ -65,7 +67,7 @@ func _init() -> void:
 func camps(civs: Array, niv: Array) -> Array:
 	var r := []
 	for i in civs.size():
-		r.append({"civ": civs[i], "niveau": niv[i], "equipe": i})
+		r.append({"civ": civs[i], "niveau": niv[i], "equipe": i, "style": "peuple"})
 	return r
 
 func _jouer(g: int, civs: Array, niv: Array, options := {}) -> Simulation:
@@ -464,6 +466,7 @@ func _verifier() -> bool:
 	ok = _consignes() and ok
 	ok = _champions() and ok
 	ok = _uniques() and ok
+	ok = _peuples() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -507,21 +510,25 @@ func _dire(nom: String, ok: bool) -> bool:
 	print("OK     " if ok else "ÉCHEC  ", nom)
 	return ok
 
-func _duels(n: int) -> void:
+func _duels(n: int, part := 0, age := 0) -> void:
+	## Tous contre tous. `part` : autre série de graines, pour lancer deux essais à la fois.
 	var civs: Array = Donnees.civilisations.keys()
 	var v := {}
 	var m := {}
 	var durees := []
 	for i in civs.size():
 		for k in range(i + 1, civs.size()):
+			var ici := [0, 0]
 			for g in n:
 				var paire := [civs[i], civs[k]] if g % 2 == 0 else [civs[k], civs[i]]
-				var s := _jouer(1000 + g * 31 + i * 7 + k, paire, [4, 4])
+				var s := _jouer(1000 + part * 7919 + g * 31 + i * 7 + k, paire, [4, 4], {"age": age})
 				for c in paire:
 					m[c] = m.get(c, 0) + 1
 				if s.gagnant >= 0:
 					v[paire[s.gagnant]] = v.get(paire[s.gagnant], 0) + 1
+					ici[0 if paire[s.gagnant] == civs[i] else 1] += 1
 				durees.append(s.tour / 600)
+			print("DUEL %s %s %d %d %d" % [civs[i], civs[k], ici[0], ici[1], n])
 	for c in civs:
 		print("%-12s %3d %%" % [c, 100 * v.get(c, 0) / m[c]])
 	durees.sort()
@@ -544,7 +551,7 @@ func _niveaux(n: int) -> void:
 
 func _styles(n: int) -> void:
 	## Chaque caractère contre l'équilibré, puis entre eux.
-	var noms: Array = Bot.STYLES.keys()
+	var noms: Array = Bot.STYLES.keys().filter(func(x): return x != "peuple")
 	var v := {}
 	var m := {}
 	for i in noms.size():
@@ -1118,6 +1125,63 @@ func _paliers() -> bool:
 	ok = _dire("améliorations nommées selon l'âge : %s, %s %s" % [Donnees.nom_tech("lames", 7), Donnees.texte_tech("lames", 7), "" if longs.is_empty() else str(longs)], longs.is_empty()) and ok
 	return _dire("nouveautés par âge %s" % str(detail), ok)
 
+func _peuples() -> bool:
+	## La règle propre et le départ de chaque peuple.
+	var ok := true
+	var partie := func(civ: String, autre: String) -> Simulation: return Simulation.nouvelle(44, [{"civ": civ, "niveau": 0}, {"civ": autre, "niveau": 0}], {"taille": 48, "age": 2, "relief": "terres"})
+	var foyer := func(s: Simulation, j: int) -> Entite: return s.batiments[j].filter(func(b): return b.type == "foyer")[0]
+	var e: Simulation = partie.call("europe", "japon")
+	var f: Entite = foyer.call(e, 0)
+	f.pv = f.pv_max / 2
+	for i in 100:
+		e.avancer()
+	ok = _dire("Europe : le forum se répare seul", f.pv > f.pv_max * 52 / 100) and ok
+	var u: Simulation = partie.call("etats_unis", "japon")
+	for i in 21:
+		u.avancer()
+	var avant: int = u.joueurs[0]["stock"].reduce(func(a, b): return a + b, 0)
+	for g in u.gisements:
+		if Simulation._metier_de(g) == 2 and not u.joueurs[0]["reperes"].has(g.id):
+			u._creer_unite("tir", 0, u._places(Vector2i(g.cx, g.cy), 1)[0])
+			break
+	for i in 20:
+		u.avancer()
+	ok = _dire("États-Unis : une découverte rapporte (%d)" % (u.joueurs[0]["stock"].reduce(func(a, b): return a + b, 0) - avant), u.joueurs[0]["stock"].reduce(func(a, b): return a + b, 0) - avant >= Peuples.DECOUVERTE and u.nombre(0, "tir") >= 1) and ok
+	var r: Simulation = partie.call("russie", "japon")
+	var chez := r._creer_unite("melee", 0, r._places(r.departs[0] + Vector2i(4, 0), 1)[0])
+	var loin := r._creer_unite("melee", 0, r._places(Vector2i(24, 24), 1)[0])
+	for i in 11:
+		r.avancer()
+	ok = _dire("Russie : protégée chez elle seulement", chez.aplomb == Peuples.TERRE_NATALE - 2 and loin.aplomb == 0) and ok
+	var c: Simulation = partie.call("chine", "japon")
+	var rang := []
+	for p in c._places(Vector2i(24, 24), 6):
+		rang.append(c._creer_unite("lance", 0, p))
+	var seul := c._creer_unite("lance", 0, c._places(Vector2i(34, 14), 1)[0])
+	for i in 11:
+		c.avancer()
+	ok = _dire("Chine : des rangs serrés protègent", rang[0].aplomb >= 8 and rang[0].aplomb <= Peuples.RANG_MAX and seul.aplomb == 0 and c.nombre(0, "villageois") == 8) and ok
+	var n: Simulation = partie.call("inde", "japon")
+	var champ: Array = n.batiments[0].filter(func(b): return b.type == "champ")
+	var blesse := n._creer_unite("melee", 0, n._places(n.case_de(champ[0]) + Vector2i(2, 0), 1)[0]) if not champ.is_empty() else null
+	if blesse:
+		blesse.pv = blesse.pv_max / 2
+		for i in 60:
+			n.avancer()
+	ok = _dire("Inde : un champ prêt, à trois places, qui soigne", blesse != null and blesse.pv > blesse.pv_max * 52 / 100 and n.stats[0]["champ"]["places"] == 3 and n.stats[1]["champ"]["places"] == 2) and ok
+	var j: Simulation = partie.call("japon", "europe")
+	var sabre := j._creer_unite("melee", 0, j._places(Vector2i(24, 24), 1)[0])
+	var pv := sabre.pv_max
+	for i in 3:
+		var v := j._creer_unite("villageois", 1, j._places(Vector2i(25, 24), 1)[0])
+		v.pv = 1
+		j._frapper(sabre, v, j.carac(sabre))
+	var grade := Peuples.grade(sabre)
+	j._recalculer(0)
+	var copie := Simulation.charger(bytes_to_var(var_to_bytes(j.sauver())))
+	ok = _dire("Japon : trois victoires, deux grades, gardés par la sauvegarde", grade == 2 and sabre.pv_max == pv * 110 / 100 and copie.empreinte() == j.empreinte()) and ok
+	return ok
+
 func _uniques() -> bool:
 	## Les secondes unités uniques et leurs talents, puis les deux savoirs de chaque château.
 	var ok := true
@@ -1439,7 +1503,7 @@ func _chasse() -> bool:
 	## Toucher la nourriture sans baies alentour : le villageois part chasser, et rapporte.
 	var ok := true
 	for loin in [false, true]:
-		var s := Simulation.nouvelle(5, camps(["inde", "europe"], [0, 0]))
+		var s := Simulation.nouvelle(5, camps(["russie", "europe"], [0, 0]))
 		var f: Entite = s.batiments[0][0]
 		for u in s.unites[Simulation.NEUTRE].duplicate():
 			s.unites[Simulation.NEUTRE].erase(u)
@@ -2058,6 +2122,7 @@ func _recoltes() -> bool:
 	# Butin
 	for tech in [[], ["butin"]]:
 		s = partie.call(3)
+		s.joueurs[1]["civ"] = "europe"  # les ruines russes ne laissent rien
 		s.joueurs[0]["techs"] = tech
 		s._recalculer(0)
 		var h: Vector2i = place.call(s, "camp", s.departs[1] + Vector2i(5, 5))
@@ -2067,6 +2132,11 @@ func _recoltes() -> bool:
 		var bois: int = s.joueurs[0]["stock"][1]
 		s._frapper(soldat, b, s.carac(soldat))
 		ok = _dire("butin %s : +%d bois" % ["avec l'amélioration" if tech else "sans amélioration", s.joueurs[0]["stock"][1] - bois], s.joueurs[0]["stock"][1] - bois == (s.cout(1, "camp")["bois"] * 30 / 100 if tech else 0)) and ok
+	s.joueurs[1]["civ"] = "russie"
+	var russe := s._creer_batiment("depot", 1, s.departs[1].x + 5, s.departs[1].y - 4, true)
+	var avant_r: int = s.joueurs[0]["stock"][1]
+	Economie.piller(s, 0, russe)
+	ok = _dire("aucun butin sur les bâtiments russes", s.joueurs[0]["stock"][1] == avant_r) and ok
 	# Épaves
 	s = partie.call(6)
 	var lieu: Vector2i = place.call(s, "camp", Vector2i(32, 32))

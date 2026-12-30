@@ -1494,7 +1494,7 @@
   "civ": "etats_unis",
   "age": 6,
   "nom": "Chaîne de montage",
-  "texte": "{monte}, engins : formés 20 % plus vite, −8 % de coût",
+  "texte": "{monte}, engins : formés 25 % plus vite, −12 % de coût",
   "icone": "i_batir",
   "cout": {
    "metal": 300,
@@ -1502,10 +1502,10 @@
   },
   "temps": 1200,
   "effets": {
-   "montes.temps": -20,
-   "engins.temps": -20,
-   "montes.cout": -8,
-   "engins.cout": -8
+   "montes.temps": -25,
+   "engins.temps": -25,
+   "montes.cout": -12,
+   "engins.cout": -12
   }
  },
  "hiver": {
@@ -1529,7 +1529,7 @@
   "civ": "russie",
   "age": 6,
   "nom": "Acier de l'Oural",
-  "texte": "{siege} : +15 % d'attaque. {guerriers} : armure +3",
+  "texte": "{siege} : +12 % d'attaque. {guerriers} : armure +2",
   "icone": "i_metal",
   "cout": {
    "metal": 350,
@@ -1537,8 +1537,8 @@
   },
   "temps": 1200,
   "effets": {
-   "engins.attaque": 15,
-   "militaire.armure": 3
+   "engins.attaque": 12,
+   "militaire.armure": 2
   }
  },
  "muraille": {

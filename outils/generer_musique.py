@@ -62,7 +62,7 @@ kick = lambda v=1: peau(50, .4, 9, v * 1.2, 2.2); clap = lambda v=1: filtre(brui
 
 # ------------------------------------------------------------------ écriture
 
-GAMMES = {"penta": [0, 3, 5, 7, 10], "hijaz": [0, 1, 4, 5, 7, 8, 10], "dorien": [0, 2, 3, 5, 7, 9, 10], "majeur": [0, 2, 4, 5, 7, 9, 11], "mineur": [0, 2, 3, 5, 7, 8, 10], "harmo": [0, 2, 3, 5, 7, 8, 11], "lydien": [0, 2, 4, 6, 7, 9, 11], "mixo": [0, 2, 4, 5, 7, 9, 10]}
+GAMMES = {"yo": [0, 2, 5, 7, 9], "in": [0, 1, 5, 7, 8], "gong": [0, 2, 4, 7, 9], "bhairav": [0, 1, 4, 5, 7, 8, 11], "blues": [0, 2, 4, 7, 9], "penta": [0, 3, 5, 7, 10], "hijaz": [0, 1, 4, 5, 7, 8, 10], "dorien": [0, 2, 3, 5, 7, 9, 10], "majeur": [0, 2, 4, 5, 7, 9, 11], "mineur": [0, 2, 3, 5, 7, 8, 10], "harmo": [0, 2, 3, 5, 7, 8, 11], "lydien": [0, 2, 4, 6, 7, 9, 11], "mixo": [0, 2, 4, 5, 7, 9, 10]}
 
 class Morceau:
     def __init__(s, bpm, temps, mesures, tonique, gamme, graine):
@@ -225,6 +225,77 @@ def bataille_2():
     m.finir("bataille_2", 1.4, .2, .7)
 
 
+# ------------------------------------------------------------------ un thème par peuple : autrefois, puis à l'ère des machines
+# L'Europe garde les morceaux par âge.
+
+koto = lambda m, d, v=1: corde(m, d, v, .8, .9965)
+def pipa(m, d, v=1): return corde(m, d, v, .9, .991) * 1.1
+def erhu(m, d, v=1): return filtre(cordes(m, d, v, 5000), 350) * 1.5
+def sitar(m, d, v=1):
+    x = corde(m, d + .6, v, .9, .9975); t = T(len(x) / R)[:len(x)]; y = np.tanh(x * 5) * .3 * np.exp(-t * 1.5); y[:len(t)] += .12 * np.sin(2 * np.pi * hz(m) * 4 * t) * np.exp(-t * 2.4) * v; return filtre(x * .55 + y, 180)
+def balalaika(m, d, v=1):  # la même note, répétée très vite
+    n = max(1, int(d * 11)); L = int(R / 11); r = np.zeros(int(R * (d + 1.6)))
+    for k in range(n): x = corde(m, .12, v * (1 if k % 2 == 0 else .75), .7, .993)[:len(r) - k * L]; r[k * L:k * L + len(x)] += x
+    return r * .55
+def banjo(m, d, v=1): return filtre(corde(m, d * .6, v, 1, .985), 300) * 1.2
+def accordeon(m, d, v=1): e = enveloppe(d, .06, .12); t = T(d + .12)[:len(e)]; return filtre(sum(((t * hz(m) * q) % 1 - .5) for q in (1, 1.006, .5)), 200, 3200) * e * v * .3
+def harmonica(m, d, v=1): e = enveloppe(d, .05, .12); t = T(d + .12)[:len(e)]; f = hz(m) * (1 + .012 * np.sin(2 * np.pi * 5.5 * t) * np.clip(t * 3 - .3, 0, 1)); p = np.cumsum(f) / R; return filtre((p % 1 - .5) + .6 * ((p * 1.004) % 1 - .5), 500, 3800) * e * v * .5
+def voix_basse(m, d, v=1): return choeur(m - 12, d, v) * .9 + choeur(m, d, v) * .5
+gong = lambda v=1: sum(np.sin(2 * np.pi * f * T(4)) * np.exp(-T(4) * k) for f, k in ((82, .9), (131, 1.2), (197, 1.6), (301, 2.4))) * v * .3
+claves = lambda v=1: np.sin(2 * np.pi * 1150 * T(.08)) * np.exp(-T(.08) * 60) * v * .5
+taiko = lambda v=1: peau(72, 1.0, 5, v * 1.1, 1.1)
+def tabla(f): return lambda v=1: peau(f, .35, 11, v * .8, .35)
+na, ge = tabla(330), tabla(98)
+stomp = lambda v=1: peau(75, .25, 16, v) ; balai = lambda v=1: filtre(bruit(.18, 9), 2500) * np.exp(-T(.18) * 16) * v * .3
+
+
+def _theme(nom, bpm, tm, nm, ton, gamme, graine, ac, motifs, forme, chant, haut, oct_, accomp, rythme, nappe=None, reverb=2.0, mix=.28, entree=0, moderne=False):
+    """accomp : [(temps, degré, instrument, durée, force, côté)] ; rythme : [(temps, son, force, côté)], joués à chaque mesure."""
+    m = Morceau(bpm, tm, nm, ton, gamme, graine)
+    for b in range(nm):
+        a = ac[b % len(ac)]
+        for q, o, inst, d, v, p in accomp: m.note(inst, m.deg(a + o) - 12, b * tm + q, d, v, p)
+        if b >= entree:
+            for q, f, v, p in rythme: m.note(f, None, b * tm + q, 0, v, p)
+        if nappe and b % 2 == 0: [m.note(nappe[0], m.deg(o) - 12 + nappe[2], b * tm, tm * 2 - .1, nappe[1], p) for o, p in ((a, -.3), (a + len(m.g) * 0 + 2, .3))]
+        if moderne and b >= entree: [m.note(basse, m.deg(a) - 24, b * tm + q, .45, .42) for q in np.arange(0, tm, 1) + (.5 if moderne == 2 else 0)]; [m.note(kick, None, b * tm + q, 0, .42) for q in range(0, tm, 2 if tm == 4 else 3)]; [m.note(hochet, None, b * tm + q, 0, .35, .4) for q in np.arange(.5, tm, 1)]
+    for q, l, d in m.melodie(ac, motifs, forme, haut): m.note(chant[int(q // (tm * 8)) % len(chant)], m.deg(d) + oct_, q, l * .95, .72, .12)
+    m.finir(nom, reverb, mix)
+
+
+def peuple(civ, ere):
+    o = ere == 1; n = f"{civ}_{ere}"; M = [[1.5, .5, 2], [1, 1, 2], [1, .5, .5, 1, 1], [3, 1], [.5, .5, 1, 2]]
+    if civ == "chine":
+        _theme(n, 72 if not o else 92, 4, 20, 50, "gong", 101 + ere, [0, 0, 3, 4, 0, 3, 2, 0], M, "--ABAC-DAB--AEAEFFB-", [erhu, flute] if not o else [erhu, onde], 7, 12, [(q / 2, d, pipa, .7, .42, -.3 + q * .06) for q, d in enumerate((0, 2, 4, 5, 4, 2, 3, 2))], [(0, taiko, .4, -.1), (2.5, claves, .25, .4), (3, claves, .3, .4)], (cordes, .28, 0), 2.6, .34, 2, 1 if o else False)
+    elif civ == "japon":
+        _theme(n, 60 if not o else 84, 4, 16, 50, "in" if not o else "yo", 111 + ere, [0, 0, 2, 0, 3, 3, 1, 0], [[3, -1], [2, 1, 1], [1.5, .5, 2], [4]], "-A-BAC-DAB-CEFA-", [flute, koto], 7, 12, [(0, 0, koto, 1.5, .55, -.3), (1, 2, koto, 1, .4, -.2), (1.5, 4, koto, 1, .38, .0), (2.75, 5, koto, 1, .4, .2), (3.25, 4, koto, 1, .34, .3)], [(0, taiko, .65, 0), (3, taiko, .3, .15), (3.5, taiko, .22, .15), (2, claves, .2, .5)], (onde, .14, 12) if o else (bourdon, .3, -12), 3.2, .4, 2, 2 if o else False)
+    elif civ == "inde":
+        _theme(n, 88 if not o else 104, 4, 20, 50, "bhairav" if not o else "mixo", 121 + ere, [0, 0, 1, 0, 3, 3, 4, 0], [[1, .5, .5, 1, 1], [.5, .5, .5, .5, 2], [1.5, .5, 1, 1], [3, 1]], "--ABAC-ABD-AEAEFFAB-", [sitar, flute], 8, 0, [(0, 0, sitar, 2, .3, -.4), (1, 4, sitar, 1.5, .24, -.4), (2, 7, sitar, 1.5, .26, -.35), (3, 7, sitar, 1.5, .22, -.35)], [(0, ge, .8, -.1), (.5, na, .4, .2), (1, na, .5, .2), (1.5, ge, .45, -.1), (2, na, .55, .2), (2.75, na, .3, .2), (3, ge, .55, -.1), (3.5, na, .45, .2), (3.75, na, .25, .2)], (bourdon, .34, -12), 2.0, .3, 2, 1 if o else False)
+    elif civ == "russie":
+        _theme(n, 76 if not o else 96, 4, 20, 45, "mineur" if not o else "harmo", 131 + ere, [0, 3, 0, 4, 5, 3, 4, 0], [[2, 1, 1], [1.5, .5, 1, 1], [1, 1, 2], [3, 1]], "--ABAC--ABAC-EFEFABAC"[:20], [voix_basse, balalaika] if not o else [accordeon, cuivre], 7, 12, [(0, 0, corde, 1, .55, -.2), (1, 4, balalaika, .4, .3, .3), (1.5, 7, balalaika, .4, .26, .3), (2, 4, corde, 1, .45, -.2), (3, 7, balalaika, .8, .3, .3)], [(0, grave, .55, 0), (2, tam, .35, .2), (3, tam, .28, .2)], (cordes, .4, 0), 2.6, .36, 4, 1 if o else False)
+    else:
+        _theme(n, 104 if not o else 112, 4, 24, 50, "blues", 141 + ere, [0, 0, 3, 0, 0, 4, 3, 0], [[1, .5, .5, 1, 1], [1.5, .5, 2], [.5, .5, 1, 2], [3, 1], [1, 1, 1, 1]], "--ABAC--ABADEFEC--ABADEC", [harmonica, banjo] if not o else [electrique, harmonica], 7, 12, [(q / 2, d, banjo if not o else piano, .5, .4, -.25 + q * .05) for q, d in enumerate((0, 2, 3, 5, 4, 3, 2, 3))], [(0, stomp, .7, 0), (1, clap, .25, .1), (2, stomp, .6, 0), (3, clap, .28, .1)] + [(q + .5, balai, .6, .3) for q in range(4)], (cordes, .2, 0), 1.6, .22, 2, 1 if o else False)
+
+
+PEUPLES = ("etats_unis", "russie", "chine", "inde", "japon")
+
+
+def cor(civ):
+    """L'appel aux armes de chaque peuple."""
+    m = Morceau(96, 4, 2, 45, "mineur", 5); joue = lambda i, *l: [m.note(i, n, q, d, v, p) for n, q, d, v, p in l]
+    if civ == "chine": m.note(gong, None, 0, 0, 1.3); joue(cuivre, (62, .5, .8, .6, -.2), (67, 1.3, .8, .7, .1), (69, 2.1, 2.2, .8, 0)); [m.note(taiko, None, q, 0, .7) for q in (0, 1.25, 2)]
+    elif civ == "japon": joue(cuivre, (50, 0, 1.6, .8, 0), (57, 1.6, 2.4, .9, 0)); joue(bourdon, (50, 0, 3, .4, 0)); [m.note(taiko, None, q, 0, v) for q, v in ((0, 1), (2, .5), (2.5, .6), (2.9, .75), (3.2, .9), (3.45, 1.1))]
+    elif civ == "inde": joue(harmonica, (62, 0, .6, .7, -.1), (63, .6, .4, .7, .1), (66, 1.0, .5, .8, -.1), (69, 1.5, 2.6, .9, 0)); joue(bourdon, (50, 0, 3, .5, 0)); [m.note(ge if k % 3 else grave, None, k * .33, 0, .8) for k in range(12)]
+    elif civ == "russie": joue(cuivre, (45, 0, .9, .8, -.2), (52, .9, .9, .8, .2), (57, 1.8, 2.6, .9, 0)); joue(voix_basse, (57, 1.8, 2.6, .8, 0), (60, 1.8, 2.6, .5, .2)); [m.note(grave, None, q, 0, 1) for q in (0, .9, 1.8)]
+    else: joue(cuivre, *[(n, q, d, .75, 0) for n, q, d in ((67, 0, .25), (67, .3, .25), (67, .6, .25), (72, .9, .6), (67, 1.6, .25), (72, 1.9, .3), (76, 2.25, 2.0))]); [m.note(caisse, None, k * .15, 0, .5) for k in range(18)]
+    o = m.son[:int(R * 4.2)].sum(1); o *= np.clip((4.2 - T(len(o) / R)[:len(o)]) / .8, 0, 1); ir = filtre(np.random.default_rng(1).standard_normal(R) * np.exp(-T(1) * 5), haut=4000); ir /= np.sqrt((ir ** 2).sum()); o = o * .8 + fftconvolve(o, ir)[:len(o)] * .25; o = np.tanh(o / np.percentile(abs(o), 99.5)) * .8
+    with wave.open("/tmp/cor.wav", "wb") as f: f.setnchannels(1); f.setsampwidth(2); f.setframerate(R); f.writeframes((o * 32767).astype("<i2").tobytes())
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", "/tmp/cor.wav", "-c:a", "libvorbis", "-q:a", "3", os.path.join(D, "..", f"cor_{civ}.ogg")], check=True); print("cor", civ)
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "peuples":
+        for c in (sys.argv[2].split(",") if len(sys.argv) > 2 else PEUPLES): cor(c); peuple(c, 0); peuple(c, 1)
+        sys.exit()
     noms = [f"age_{i}" for i in range(10)] + ["menu", "bataille_0", "bataille_1", "bataille_2"]
     for n in (sys.argv[1].split(",") if len(sys.argv) > 1 else noms): globals()[n]()

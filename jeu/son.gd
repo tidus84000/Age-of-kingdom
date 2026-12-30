@@ -180,28 +180,66 @@ static func varier(nom: String, volume := 0.0, ecart := 90) -> void:
 
 const NOMBRES := {"choisi": 5, "ordre": 5, "nourriture": 2, "bois": 2, "pierre": 2, "metal": 2, "or": 2, "energie": 2, "batir": 3, "fini": 3, "agace": 5}
 
+# Chaque peuple parle sa langue ; l'Europe garde les voix françaises.
+static var peuple := "europe"
+static var langues := true
+static var sous_titre := ""
+static var sous_titre_t := -10000
+static var _textes := {}
+
+static func _dire_etranger(voix: String, theme: String, ecart: int) -> bool:
+	if not langues or peuple == "europe":
+		return false
+	if _textes.is_empty():
+		_textes = Donnees._lire("voix")
+	if not _textes.has(peuple):
+		return false
+	if not _textes[peuple].has(theme):
+		theme = "travail"
+	var i := _dire("peuples/%s_%s_%s" % [peuple, voix, theme], _textes[peuple][theme].size(), ecart)
+	if i >= 0:
+		sous_titre = _textes[peuple][theme][i][1]
+		sous_titre_t = Time.get_ticks_msec()
+	return true
+
+static func cor(civ: String) -> void:
+	## Le cor de guerre de ce peuple.
+	jouer("cor_" + civ if civ != "europe" else "cor_attaque", 0.0, 3000)
+
+static func theme(civ: String, age: int, temps: float) -> String:
+	## Le thème du peuple et le morceau de l'époque se relaient, deux minutes chacun.
+	var epoque := "age_%d" % mini(age, 9)
+	return epoque if civ == "europe" or int(temps / 120.0) % 2 == 1 else "%s_%d" % [civ, 0 if age < 5 else 1]
+
 static func villageois(qui: int, theme: String, ecart := 2500) -> void:
+	if _dire_etranger("h" if qui % 2 == 0 else "f", theme, ecart):
+		return
 	_dire("%s_%s" % ["h" if qui % 2 == 0 else "f", theme], NOMBRES[theme], ecart)
 
 static func guerrier(ligne: String, age: int, attaque: bool) -> void:
 	if ligne == "peche":
 		villageois(randi(), "ordre")
 		return
+	if _dire_etranger("s", "attaque" if attaque else "pret", 1500):
+		return
 	var l: String = "blinde" if ligne == "monte" and age >= 6 else {"heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "cargo": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
 		"paladin": "monte" if age < 6 else "blinde", "trappeur": "tir", "droujinnik": "melee", "repetition": "tir", "elephant": "monte" if age < 6 else "blinde", "samourai": "melee", "hospitalier": "melee", "plaines": "monte" if age < 6 else "blinde", "orgue": "siege", "terrecuite": "melee", "chakram": "tir", "ninja": "melee", "tortue": "siege", "aigle": "tir", "ours": "monte", "dragon": "monte", "tigre": "monte", "renard": "melee"}.get(ligne, ligne)
 	_dire("%s_%s" % [l, "attaque" if attaque else "choisi"], 3 if attaque else 2, 1500)
 
-static func _dire(nom: String, nombre: int, ecart: int) -> void:
+static func _dire(nom: String, nombre: int, ecart: int) -> int:
+	## Renvoie le numéro de la réplique, ou -1 si l'on se tait.
 	var t := Time.get_ticks_msec()
 	if not actif or volumes["Voix"] == 0 or _voix.playing or t - _dernier.get("voix", -10000) < ecart * [4, 1, 0][bavardage]:
-		return
+		return -1
 	_dernier["voix"] = t
 	if _pile.get(nom, []).is_empty():
 		_pile[nom] = range(nombre)
 		_pile[nom].shuffle()
-	_voix.stream = load("res://assets/sons/voix/%s_%d.ogg" % [nom, _pile[nom].pop_back()])
+	var i: int = _pile[nom].pop_back()
+	_voix.stream = load("res://assets/sons/voix/%s_%d.ogg" % [nom, i])
 	_voix.volume_db = -1
 	_voix.play()
+	return i
 
 # ---------------------------------------------------------------- musique
 
@@ -263,6 +301,7 @@ static func charger_reglages() -> void:
 		effacer_musique = c.get_value("son", "effacer_musique", true)
 		tambours = c.get_value("son", "tambours", true)
 		bavardage = clampi(c.get_value("son", "bavardage", 1), 0, 2)
+		langues = c.get_value("son", "langues", true)
 		vibrations = c.get_value("jeu", "vibrations", true)
 		Monde.troupes = c.get_value("image", "troupes", true)
 		Meteo.active = c.get_value("image", "meteo", true)
@@ -277,6 +316,7 @@ static func enregistrer_reglages() -> void:
 	c.set_value("son", "effacer_musique", effacer_musique)
 	c.set_value("son", "tambours", tambours)
 	c.set_value("son", "bavardage", bavardage)
+	c.set_value("son", "langues", langues)
 	c.set_value("jeu", "vibrations", vibrations)
 	c.set_value("image", "troupes", Monde.troupes)
 	c.set_value("image", "meteo", Meteo.active)

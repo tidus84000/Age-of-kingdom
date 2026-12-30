@@ -18,7 +18,7 @@ const CARTES := ["lac", "baies", "terres", "iles", "lac"]
 const FAUNES := ["Paisible", "Sauvage"]  # les prédateurs attaquent-ils les villageois ?
 const CIELS := ["Toujours beau", "Changeant"]  # météo et nuit
 var choix := {"civ": "europe", "niveau": 2, "ennemis": 1, "taille": 0, "age": 0, "relief": 0, "allie": 0, "style": 0, "climat": 1, "faune": 1, "fin": 1}
-const CARACTERES := ["", "equilibre", "agressif", "batisseur", "savant"]
+const CARACTERES := ["peuple", "equilibre", "agressif", "batisseur", "savant", ""]
 var reseau: Reseau
 var pseudo := ""
 var _raison := ""
@@ -117,6 +117,8 @@ func accueil() -> void:
 	var suite := FileAccess.file_exists("user://partie.sav")
 	var faites := Campagne.etoiles.filter(func(x): return x > 0).size()
 	var civ := Color(Donnees.civilisations[choix["civ"]]["couleur"])
+	Style.peuple = choix["civ"]
+	Son.peuple = choix["civ"]
 	if suite:
 		h.add_child(_carte("Continuer la partie", "Reprendre là où tu t'es arrêté", Style.portrait("chateau", 150, civ, 3), func(): continuer.emit(), Vector2(380, 332), true))
 	elif not Campagne.forme:
@@ -820,6 +822,8 @@ func preparation() -> void:
 		g.add_child(b)
 	# Fiche
 	var d: Dictionary = Donnees.civilisations[choix["civ"]]
+	Style.peuple = choix["civ"]
+	Son.peuple = choix["civ"]
 	var p := PanelContainer.new()
 	p.size_flags_horizontal = SIZE_EXPAND_FILL
 	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 20))
@@ -827,19 +831,29 @@ func preparation() -> void:
 	var f := VBoxContainer.new()
 	f.add_theme_constant_override("separation", 7)
 	p.add_child(f)
-	f.add_child(Style.etiquette(d["nom"], 36, Style.OCRE, Style.titre))
+	var tete := HBoxContainer.new()
+	tete.add_theme_constant_override("separation", 14)
+	tete.add_child(Style.chef(choix["civ"], 104))
+	var tv := VBoxContainer.new()
+	tv.alignment = BoxContainer.ALIGNMENT_CENTER
+	tv.add_theme_constant_override("separation", 0)
+	tv.add_child(Style.etiquette(d["nom"], 34, Style.OCRE, Style.titre))
+	tv.add_child(Style.etiquette("%s, %s" % [d["chef"]["nom"], d["chef"]["titre"].to_lower()], 17, Style.GRIS))
+	tete.add_child(tv)
+	f.add_child(tete)
+	f.add_child(_texte("★  %s : %s" % [d["regle"]["nom"], d["regle"]["texte"]], 17, Style.CREME))
 	for x in d["forces"]:
-		f.add_child(_texte("+  " + x, 21, Style.VERT))
+		f.add_child(_texte("+  " + x, 18, Style.VERT))
 	for x in d["faiblesses"]:
-		f.add_child(_texte("−  " + x, 21, Style.ROUGE))
-	f.add_child(_texte(d["avenir"], 19, Style.CREME))
-	f.add_child(_texte(d["fiction"], 19, Style.GRIS))
+		f.add_child(_texte("−  " + x, 18, Style.ROUGE))
+	f.add_child(_texte("Au départ : " + d["regle"]["depart"][0].to_lower() + d["regle"]["depart"].substr(1), 17, Style.GRIS))
+	f.add_child(_texte("Ses bots : " + Bot.PEUPLES[choix["civ"]]["texte"], 17, Style.GRIS))
 	var ligne := HBoxContainer.new()
 	ligne.alignment = BoxContainer.ALIGNMENT_CENTER
 	ligne.size_flags_vertical = SIZE_EXPAND_FILL
 	ligne.add_theme_constant_override("separation", 14)
 	for t in ["melee", "tir", "monte", "foyer"]:
-		ligne.add_child(Style.portrait(t, 104 if t != "foyer" else 170, Color(d["couleur"]), choix["age"]))
+		ligne.add_child(Style.portrait(t, 104 if t != "foyer" else 170, Color(d["couleur"]), choix["age"] if t != "foyer" else maxi(choix["age"], 3)))
 	f.add_child(ligne)
 	# Réglages de la partie
 	var r := PanelContainer.new()
@@ -851,8 +865,8 @@ func preparation() -> void:
 	r.add_child(l)
 	_reglage(l, "Ennemis", "ennemis", 1, 5, str)
 	_reglage(l, "Niveau", "niveau", 1, 5, func(x): return NIVEAUX[x])
-	_reglage(l, "Style des rivaux", "style", 0, 4, nom_caractere)
-	l.add_child(_texte("Chaque rival tire son caractère au sort" if choix["style"] == 0 else Bot.STYLES[CARACTERES[choix["style"]]]["texte"], 15, Style.GRIS))
+	_reglage(l, "Style des rivaux", "style", 0, 5, nom_caractere)
+	l.add_child(_texte("Chaque rival tire son caractère au sort" if choix["style"] == 5 else Bot.STYLES[CARACTERES[choix["style"]]]["texte"], 15, Style.GRIS))
 	_reglage(l, "Carte", "taille", 0, 3, func(x): return TAILLES[x].capitalize())
 	_reglage(l, "Relief", "relief", 0, 4, func(x): return RELIEFS[x])
 	_reglage(l, "Âge de départ", "age", 0, Campagne.dernier_age(), nom_age)
@@ -881,11 +895,11 @@ func preparation() -> void:
 	a.add_child(go)
 
 static func caractere(i: int) -> String:
-	## 0 : au hasard, tiré à part pour chaque rival.
-	return Bot.STYLES.keys().pick_random() if i == 0 else CARACTERES[i]
+	## 0 : à la manière de son peuple ; 5 : au hasard, tiré à part pour chaque rival.
+	return Bot.STYLES.keys().pick_random() if i == 5 else CARACTERES[i]
 
 static func nom_caractere(i: int) -> String:
-	return "Au hasard" if i == 0 else Bot.STYLES[CARACTERES[i]]["nom"]
+	return "Au hasard" if i == 5 else Bot.STYLES[CARACTERES[i]]["nom"]
 
 static func nom_age(i: int) -> String:
 	## Nom court, pour tenir dans un réglage.

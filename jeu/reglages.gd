@@ -21,6 +21,7 @@ static func panneau(appliquer: Callable = Callable()) -> Control:
 	d.add_child(_bascule("Baisser la musique quand on parle", "", Son.effacer_musique, func(v): Son.effacer_musique = v))
 	d.add_child(_bascule("Tambours de bataille", "La musique s'emballe pendant les combats", Son.tambours, func(v): Son.tambours = v))
 	d.add_child(_segments("Bavardage des unités", ["Discret", "Normal", "Pipelette"], Son.bavardage, func(i): Son.bavardage = i))
+	d.add_child(_bascule("Langue de chaque peuple", "Villageois et soldats parlent la leur, sous-titrée", Son.langues, func(v): Son.langues = v))
 	d.add_child(_bascule("Vibrations", "", Son.vibrations, func(v): Son.vibrations = v))
 	d.add_child(_bascule("Météo et nuit à l'écran", "Pluie, neige et obscurité ; les règles du jeu ne changent pas", Meteo.active, func(v): Meteo.active = v))
 	d.add_child(_bascule("Troupes nombreuses", "Plusieurs soldats par unité ; à couper si le jeu ralentit", Monde.troupes, func(v):

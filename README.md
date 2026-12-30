@@ -2,13 +2,13 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.22.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.23.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
 ## Jouer
 
-Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.com/tidus84000/Age-of-kingdom/releases/tag/essai) et ouvre-le sur un téléphone Android 64 bits.
+Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.com/tidus84000/everflame-kingdom/releases/tag/essai) et ouvre-le sur un téléphone Android 64 bits.
 
 | Geste | Effet |
 |---|---|
@@ -71,7 +71,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et le compteur doré suit, lui, ce que le joueur dépense et met en attente (`utile`). Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
 
-**Nom et progression :** le jeu s'est d'abord appelé Age of Kingdom. L'identifiant Android (`io.github.tidus84000.ageofkingdom`) et la clé de signature ne doivent pas changer : c'est ce qui permet à une mise à jour de garder les parties et la campagne.
+**Nom et progression :** l'identifiant Android (`io.github.tidus84000.everflamekingdom`, depuis la 0.23) et la clé de signature ne doivent plus changer : c'est ce qui permet à une mise à jour de garder les parties et la campagne. Pour passer d'une version plus ancienne à la 0.23, sauvegarder sa progression dans un fichier depuis l'ancienne application (Réglages, « Ma progression »), installer la nouvelle, y restaurer le fichier, puis seulement désinstaller l'ancienne.
 
 **Après la fusée :** la dernière mission de la campagne prépare un décollage (réservoirs, fusée, équipage, compte à rebours), suivi du film `outils/films/fin.py`. Elle ouvre partout cinq âges de plus : Colonies orbitales, Terraformation, Fusion, Vaisseaux-mondes et Voyage interstellaire. En partie libre, la fusée n'est alors plus la fin mais le passage vers ces âges, et c'est la Porte galactique qui fait gagner ; un réglage permet de garder la fusée comme victoire. Images : `outils/rendu/espace.py`.
 
@@ -86,6 +86,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Colonies :** sur les mondes du système solaire, chacun repart de cinq colons et d'un foyer. Les stades (`colonie` dans `data/ages.json`) rouvrent peu à peu ce que l'âge sait déjà bâtir.
 
 **Impulsion IEM et silo :** le centre de données pirate un bâtiment ou lance une impulsion (`_impulsion`) sur un endroit de la carte : ce qui est électronique (`electronique`) est paralysé, les tourelles tombent en panne. Les deux pouvoirs partagent la même recharge ; le pare-feu adverse écourte la panne de 60 % (`duree_panne`). Le silo garde jusqu'à trois missiles chargés d'avance.
+
+**Peuples :** chacun a sa règle propre et son départ (`sim/peuples.gd`), son style d'adversaire (`Bot.PEUPLES`), son architecture (`outils/rendu/peuples.py`, images `type_age_peuple`), ses thèmes et son cor (`outils/generer_musique.py peuples`), sa langue (`data/voix.json`, `outils/generer_voix_peuples.py`) et un dirigeant de fiction (`outils/rendu/chefs.py`, répliques dans `data/civilisations.json`). L'Europe garde les dessins, les musiques et les voix d'origine. Avant de toucher à une règle : `simuler.gd -- duels 10`, chaque peuple doit rester entre 40 et 60 % de victoires.
 
 **Château :** chaque civilisation y forme deux unités uniques et un champion, et y étudie deux savoirs que les autres n'ont pas (champ `civ` dans `data/technologies.json`). Les talents se règlent dans `data/unites.json` : `aura` soigne, `releve` ressuscite une fois, `rebonds`, `zone`, `etourdit`, `furtif`.
 
@@ -201,7 +203,8 @@ Exceptions et crédits :
 
 - Modèles, textures, musiques et bruitages : créés pour ce projet par les scripts de `outils/`, sans élément repris d'un autre jeu.
 - Clameurs de bataille : voix de synthèse Piper entraînées sur les corpus UPMC « Pierre » et « Jessica », sous licence [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.fr), puis transformées.
-- Films, répliques et leçons : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
+- Films, répliques et leçons, en français, anglais, russe, hindi et japonais : voix Supertonic 3 (Supertone, licence OpenRAIL-M), par sherpa-onnx, sans transformation.
+- Répliques en chinois : voix Kokoro multi-langues v1.1 (licence Apache 2.0), par sherpa-onnx.
 - Films (`outils/films/`) : corps MakeHuman (CC0) générés avec MPFB, mouvements de la base CMU Motion Capture (mocap.cs.cmu.edu).
 - Polices Cinzel et Nunito : licence SIL Open Font (voir `assets/polices/`).
 - Moteur : [Godot](https://godotengine.org), licence MIT.

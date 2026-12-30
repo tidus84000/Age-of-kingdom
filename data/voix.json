@@ -1,0 +1,534 @@
+{
+ "etats_unis": {
+  "langue": "en",
+  "choisi": [
+   [
+    "Yep?",
+    "Ouais ?"
+   ],
+   [
+    "Howdy, boss!",
+    "Salut, chef !"
+   ],
+   [
+    "What's up?",
+    "Quoi de neuf ?"
+   ],
+   [
+    "I was on my break!",
+    "J'étais en pause !"
+   ]
+  ],
+  "ordre": [
+   [
+    "You got it.",
+    "C'est comme si c'était fait."
+   ],
+   [
+    "On my way!",
+    "J'y vais !"
+   ],
+   [
+    "Alright, alright.",
+    "D'accord, d'accord."
+   ],
+   [
+    "That's a long walk.",
+    "Ça fait une trotte."
+   ]
+  ],
+  "travail": [
+   [
+    "Let's get to work.",
+    "Au boulot."
+   ],
+   [
+    "Heavy stuff!",
+    "C'est du lourd !"
+   ],
+   [
+    "Easy money.",
+    "Facile."
+   ]
+  ],
+  "fini": [
+   [
+    "All done, boss!",
+    "Fini, chef !"
+   ],
+   [
+    "Good as new!",
+    "Comme neuf !"
+   ]
+  ],
+  "agace": [
+   [
+    "Quit poking me!",
+    "Arrête de me tapoter !"
+   ],
+   [
+    "What now?",
+    "Quoi encore ?"
+   ],
+   [
+    "I'm telling my mama.",
+    "Je vais le dire à maman."
+   ]
+  ],
+  "pret": [
+   [
+    "Ready to ride!",
+    "Prêt à partir !"
+   ],
+   [
+    "Yes, sir!",
+    "Oui, chef !"
+   ],
+   [
+    "Locked and loaded.",
+    "Armé et paré."
+   ]
+  ],
+  "attaque": [
+   [
+    "Charge!",
+    "Chargez !"
+   ],
+   [
+    "Let's go, boys!",
+    "Allez, les gars !"
+   ],
+   [
+    "Give them all you've got!",
+    "Donnez tout !"
+   ]
+  ]
+ },
+ "russie": {
+  "langue": "ru",
+  "choisi": [
+   [
+    "Да?",
+    "Oui ?"
+   ],
+   [
+    "Слушаю!",
+    "J'écoute !"
+   ],
+   [
+    "Что надо?",
+    "Qu'est-ce qu'il faut ?"
+   ],
+   [
+    "Я только сел!",
+    "Je viens de m'asseoir !"
+   ]
+  ],
+  "ordre": [
+   [
+    "Хорошо.",
+    "Bien."
+   ],
+   [
+    "Уже иду!",
+    "J'arrive !"
+   ],
+   [
+    "Сделаем.",
+    "On va le faire."
+   ],
+   [
+    "Далеко, однако.",
+    "C'est loin, quand même."
+   ]
+  ],
+  "travail": [
+   [
+    "За работу!",
+    "Au travail !"
+   ],
+   [
+    "Ох, тяжело!",
+    "Oh, que c'est lourd !"
+   ],
+   [
+    "Потихоньку, полегоньку.",
+    "Tout doux, tout doucement."
+   ]
+  ],
+  "fini": [
+   [
+    "Готово!",
+    "C'est prêt !"
+   ],
+   [
+    "Стоит крепко!",
+    "Ça tient solidement !"
+   ]
+  ],
+  "agace": [
+   [
+    "Хватит меня трогать!",
+    "Arrête de me toucher !"
+   ],
+   [
+    "Опять ты?",
+    "Encore toi ?"
+   ],
+   [
+    "Дай чаю попить!",
+    "Laisse-moi boire mon thé !"
+   ]
+  ],
+  "pret": [
+   [
+    "Готов!",
+    "Prêt !"
+   ],
+   [
+    "Так точно!",
+    "À vos ordres !"
+   ],
+   [
+    "Стоим насмерть.",
+    "On ne reculera pas."
+   ]
+  ],
+  "attaque": [
+   [
+    "Вперёд!",
+    "En avant !"
+   ],
+   [
+    "Ура! За мной!",
+    "Hourra ! Suivez-moi !"
+   ],
+   [
+    "Держать строй!",
+    "Gardez les rangs !"
+   ]
+  ],
+  "feminin": {
+   "Я только сел!": "Я только села!"
+  }
+ },
+ "chine": {
+  "langue": "zh",
+  "choisi": [
+   [
+    "什么事？",
+    "Qu'y a-t-il ?"
+   ],
+   [
+    "我在这儿！",
+    "Je suis là !"
+   ],
+   [
+    "请说。",
+    "Je vous écoute."
+   ],
+   [
+    "我刚坐下！",
+    "Je viens de m'asseoir !"
+   ]
+  ],
+  "ordre": [
+   [
+    "好的！",
+    "D'accord !"
+   ],
+   [
+    "马上去！",
+    "J'y vais tout de suite !"
+   ],
+   [
+    "没问题。",
+    "Pas de problème."
+   ],
+   [
+    "有点远啊。",
+    "C'est un peu loin."
+   ]
+  ],
+  "travail": [
+   [
+    "开始干活！",
+    "Au travail !"
+   ],
+   [
+    "真重啊！",
+    "Que c'est lourd !"
+   ],
+   [
+    "慢慢来。",
+    "Doucement."
+   ]
+  ],
+  "fini": [
+   [
+    "完成了！",
+    "C'est terminé !"
+   ],
+   [
+    "做得很好！",
+    "Du bon travail !"
+   ]
+  ],
+  "agace": [
+   [
+    "别碰我！",
+    "Ne me touche pas !"
+   ],
+   [
+    "又怎么了？",
+    "Quoi encore ?"
+   ],
+   [
+    "让我喝口茶吧！",
+    "Laisse-moi boire mon thé !"
+   ]
+  ],
+  "pret": [
+   [
+    "准备好了！",
+    "Prêt !"
+   ],
+   [
+    "听你指挥！",
+    "À tes ordres !"
+   ],
+   [
+    "大家站好！",
+    "En rangs, tout le monde !"
+   ]
+  ],
+  "attaque": [
+   [
+    "冲啊！",
+    "Chargez !"
+   ],
+   [
+    "跟我来！",
+    "Suivez-moi !"
+   ],
+   [
+    "一起上！",
+    "Tous ensemble !"
+   ]
+  ]
+ },
+ "inde": {
+  "langue": "hi",
+  "choisi": [
+   [
+    "हाँ जी?",
+    "Oui ?"
+   ],
+   [
+    "नमस्ते!",
+    "Bonjour !"
+   ],
+   [
+    "क्या हुआ?",
+    "Que se passe-t-il ?"
+   ],
+   [
+    "मैं आराम कर रहा था!",
+    "Je me reposais !"
+   ]
+  ],
+  "ordre": [
+   [
+    "जी, बिल्कुल ठीक है।",
+    "Oui, très bien."
+   ],
+   [
+    "अभी जाता हूँ!",
+    "J'y vais !"
+   ],
+   [
+    "हो जाएगा।",
+    "Ce sera fait."
+   ],
+   [
+    "बहुत दूर है।",
+    "C'est très loin."
+   ]
+  ],
+  "travail": [
+   [
+    "चलो, काम शुरू करो!",
+    "Allez, au travail !"
+   ],
+   [
+    "बहुत भारी है!",
+    "C'est très lourd !"
+   ],
+   [
+    "आराम से, धीरे धीरे।",
+    "Tranquillement, doucement."
+   ]
+  ],
+  "fini": [
+   [
+    "काम हो गया!",
+    "Le travail est fait !"
+   ],
+   [
+    "बहुत बढ़िया!",
+    "Magnifique !"
+   ]
+  ],
+  "agace": [
+   [
+    "मुझे तंग मत करो!",
+    "Ne m'embête pas !"
+   ],
+   [
+    "अब क्या है?",
+    "Quoi encore ?"
+   ],
+   [
+    "पहले चाय पीने दो!",
+    "Laisse-moi d'abord boire mon thé !"
+   ]
+  ],
+  "pret": [
+   [
+    "हम तैयार हैं!",
+    "Nous sommes prêts !"
+   ],
+   [
+    "आपका आदेश क्या है?",
+    "Quels sont vos ordres ?"
+   ],
+   [
+    "सब साथ हैं!",
+    "Nous sommes tous là !"
+   ]
+  ],
+  "attaque": [
+   [
+    "आगे बढ़ो!",
+    "En avant !"
+   ],
+   [
+    "हमला करो!",
+    "À l'attaque !"
+   ],
+   [
+    "मेरे साथ आओ!",
+    "Suivez-moi !"
+   ]
+  ],
+  "feminin": {
+   "मैं आराम कर रहा था!": "मैं आराम कर रही थी!",
+   "अभी जाता हूँ!": "अभी जाती हूँ!"
+  }
+ },
+ "japon": {
+  "langue": "ja",
+  "choisi": [
+   [
+    "はい？",
+    "Oui ?"
+   ],
+   [
+    "お呼びですか？",
+    "Vous m'avez appelé ?"
+   ],
+   [
+    "どうしました？",
+    "Que se passe-t-il ?"
+   ],
+   [
+    "休憩中でした。",
+    "J'étais en pause."
+   ]
+  ],
+  "ordre": [
+   [
+    "わかりました。",
+    "Compris."
+   ],
+   [
+    "すぐ行きます！",
+    "J'y vais tout de suite !"
+   ],
+   [
+    "お任せください。",
+    "Comptez sur moi."
+   ],
+   [
+    "少し遠いですね。",
+    "C'est un peu loin."
+   ]
+  ],
+  "travail": [
+   [
+    "さあ、始めましょう。",
+    "Allez, commençons."
+   ],
+   [
+    "重いですね！",
+    "C'est lourd !"
+   ],
+   [
+    "ゆっくり、丁寧に。",
+    "Lentement, avec soin."
+   ]
+  ],
+  "fini": [
+   [
+    "できました！",
+    "C'est fini !"
+   ],
+   [
+    "いい仕事でした。",
+    "C'était du bon travail."
+   ]
+  ],
+  "agace": [
+   [
+    "やめてください！",
+    "Arrêtez, s'il vous plaît !"
+   ],
+   [
+    "またですか？",
+    "Encore ?"
+   ],
+   [
+    "お茶を飲ませてください。",
+    "Laissez-moi boire mon thé."
+   ]
+  ],
+  "pret": [
+   [
+    "準備できました！",
+    "Je suis prêt !"
+   ],
+   [
+    "いつでも行けます。",
+    "Prêt à partir à tout moment."
+   ],
+   [
+    "命令をどうぞ。",
+    "Vos ordres."
+   ]
+  ],
+  "attaque": [
+   [
+    "行くぞ！",
+    "On y va !"
+   ],
+   [
+    "突撃！",
+    "Chargez !"
+   ],
+   [
+    "今だ！",
+    "Maintenant !"
+   ]
+  ]
+ }
+}

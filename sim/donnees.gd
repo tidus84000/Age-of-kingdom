@@ -142,7 +142,7 @@ static func lire_puissance() -> Array:
 	return _puissance
 
 static func _appliquer(d: Dictionary, familles: Array, effets: Dictionary) -> void:
-	for champ in ["armure", "vision", "charge"]:
+	for champ in ["armure", "vision", "charge", "places"]:
 		for f in familles:
 			if effets.has(f + "." + champ) and (d.has(champ) or champ == "armure"):
 				d[champ] = d.get(champ, 0) + effets[f + "." + champ]

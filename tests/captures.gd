@@ -7,6 +7,7 @@ var erreurs := 0
 
 func _ready() -> void:
 	Hud.recits = false  # la page du carnet arrêterait les gestes automatiques
+	Partie.dirigeants = false
 	p = get_parent()
 	seed(7)
 	get_tree().create_timer(1500).timeout.connect(func(): get_tree().quit(2))
@@ -728,6 +729,7 @@ func _derouler() -> void:
 	await ecussons()
 	await electronique()
 	await chateau_unique()
+	await peuples()
 	await zone()
 	await progression()
 	await histoire()
@@ -1854,6 +1856,49 @@ func ecussons() -> void:
 	verifier("amélioration trop chère : pareil", dit.call("Gilets pare-balles") and dit.call("Il manque") and camp.etudes.is_empty())
 	e.quitter.emit()
 	await attendre(0.3)
+
+func peuples() -> void:
+	## Architecture, dirigeants, langues et fiches de chaque peuple.
+	Partie.dirigeants = true
+	for civ in Donnees.civilisations:
+		p.menu()
+		var m: Menu = p.ecran
+		m.choix["civ"] = civ
+		m.preparation()
+		await attendre(0.25)
+		await image("j0_fiche_" + civ)
+	for civ in Donnees.civilisations:
+		p.nouvelle([{"civ": civ, "niveau": 0}, {"civ": "japon" if civ != "japon" else "russie", "niveau": 3}], {"taille": 48, "age": 3, "relief": "terres"})
+		var e: Partie = p.ecran
+		var s: Simulation = e.sim
+		riche(e)
+		e.monde.tout_reveler()
+		var d: Vector2i = s.departs[0]
+		for x in [["hutte", -4, 0], ["hutte", -4, 3], ["marche", 0, 5], ["eglise", 5, 0], ["tour", 5, 5], ["atelier", 0, -5], ["universite", 5, -5]]:
+			Mission._poser(s, 0, x[0], d + Vector2i(x[1], x[2]), 4)
+		e.centre = Monde.vers_ecran(d.x * 1000 + 1500, d.y * 1000 + 1500)
+		e.zoom = 0.8
+		avancer(100)
+		await attendre(0.5)
+		Son.sous_titre = "Je viens de m'asseoir !"
+		Son.sous_titre_t = Time.get_ticks_msec()
+		await attendre(0.2)
+		verifier("%s : le dirigeant adverse se présente" % civ, is_instance_valid(e.hud._chef))
+		await image("j1_ville_" + civ)
+		for g in ["h", "f"]:
+			if civ != "europe":
+				for t in ["choisi", "ordre", "travail", "fini", "agace"]:
+					for i in Donnees._lire("voix")[civ][t].size():
+						if not ResourceLoader.exists("res://assets/sons/voix/peuples/%s_%s_%s_%d.ogg" % [civ, g, t, i]):
+							verifier("voix %s %s %s %d" % [civ, g, t, i], false)
+		s.gagnant = 0 if civ == "chine" else 1
+		avancer(1)
+		await attendre(0.4)
+		if civ in ["chine", "inde"]:
+			await image("j2_fin_" + civ)
+		e.quitter.emit()
+		await attendre(0.2)
+	Partie.dirigeants = false
 
 func chateau_unique() -> void:
 	## Les six nouvelles unités uniques, et le château qui les forme.

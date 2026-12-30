@@ -51,6 +51,8 @@ var _agacement := 0
 var _dernier_cor := -20000
 
 func _ready() -> void:
+	Style.peuple = sim.joueurs[moi]["civ"]
+	Son.peuple = Style.peuple
 	monde.sim = sim
 	monde.moi = moi
 	add_child(monde)
@@ -110,7 +112,7 @@ func _process(dt: float) -> void:
 				Son.vibrer(25)
 			monde.lasso = Rect2(vers_monde(_depart), Vector2(1, 1))
 	var age: int = sim.joueurs[moi]["age"]
-	Son.musique("" if finie else "age_%d" % mini(age, 9))
+	Son.musique("" if finie else Son.theme(sim.joueurs[moi]["civ"], age, sim.tour * DT))
 	Son.doser(dt, (0 if age < 4 else (1 if age < 7 else 2)) if sim.tour - monde.dernier_choc < 70 and not finie else -1)
 	if _doigts.is_empty() and elan.length() > 8:
 		centre -= elan * dt / zoom
@@ -188,9 +190,54 @@ func _cadrer() -> void:
 func vers_monde(p: Vector2) -> Vector2:
 	return (p - monde.position) / zoom
 
+var _chefs := {}  # par rival : ce qu'il a déjà dit, et quand
+var _parole := -900  # tour de la dernière réplique d'un dirigeant
+
+func _declamer(j: int, cle: String, repos := 1800, urgent := false) -> void:
+	## Un dirigeant adverse réagit. Rarement, et jamais en campagne : l'histoire a ses propres voix.
+	if j < 0 or j == moi or not sim.ennemis(moi, j) or sim.joueurs[j]["niveau"] == 0 or not sim.mission.is_empty() or not Partie.dirigeants:
+		return
+	if not _chefs.has(j):
+		_chefs[j] = {}
+	if (_chefs[j].has(cle) and sim.tour - _chefs[j][cle] < repos) or (sim.tour - _parole < 150 and not urgent):
+		return
+	_chefs[j][cle] = sim.tour
+	_parole = sim.tour
+	hud.chef(sim.joueurs[j]["civ"], Donnees.civilisations[sim.joueurs[j]["civ"]]["chef"]["repliques"][cle].pick_random())
+
+func _ecouter(ev: Dictionary) -> void:
+	match ev["t"]:
+		"tir", "coup":
+			if ev["cj"] == moi and ev["j"] >= 0 and sim.ents.has(ev["de"]) and sim.ents[ev["de"]].genre == Entite.UNITE:
+				var v: Entite = sim.ents.get(ev["vers"])
+				if v and v.genre == Entite.BATIMENT:
+					_declamer(ev["j"], "attaque", 3600)
+		"ruine":
+			if ev["taille"] >= 3:
+				if ev["j"] == moi:
+					_declamer(ev.get("par", -1), "prend", 2400)
+				elif ev.get("par", -1) == moi:
+					_declamer(ev["j"], "perd", 2400)
+		"elimine":
+			_declamer(ev["j"], "vaincu", 100000, true)
+
+static var dirigeants := true
+
+func _saluer() -> void:
+	## Les présentations, une par rival, au tout début ; puis le respect, quand on leur tient tête.
+	if sim.tour % 50 != 0 or not sim.mission.is_empty():
+		return
+	for j in sim.joueurs.size():
+		if sim.tour >= 80 and sim.tour < 1200:
+			_declamer(j, "salut", 1000000)
+		if sim.joueurs[moi]["bilan"]["tues"] >= 25 and sim.tour - _chefs.get(j, {}).get("attaque", 1 << 30) > 300:
+			_declamer(j, "respect", 1000000)
+
 func _evenements() -> void:
+	_saluer()
 	for ev in sim.evenements:
 		monde.evenement(ev)
+		_ecouter(ev)
 		match ev["t"]:
 			"tir", "coup":
 				if ev["cj"] == moi and ev["j"] < 0 and sim.tour - _fauve > 300 and sim.ents.has(ev["de"]) and sim.ents.has(ev["vers"]) and sim.ents[ev["vers"]].type == "villageois" \
@@ -291,7 +338,7 @@ func _evenements() -> void:
 			"elimine":
 				hud.message("Peuple vaincu : %s" % nom(ev["j"]), Style.OCRE)
 			"fusee":
-				Son.jouer("cor_attaque")
+				Son.cor(sim.joueurs[ev["j"]]["civ"])
 				var quoi := "Porte galactique" if ev.get("porte", false) else "Fusée"
 				if sim.ennemis(moi, ev["j"]):
 					hud.message("%s ennemie prête (%s) : détruis-la avant 90 secondes !" % [quoi, nom(ev["j"])], Style.ROUGE)
@@ -365,7 +412,7 @@ func _evenements() -> void:
 					hud.message(("%s : piraté par %s, ton pare-feu limite la panne à %d secondes" if ev["parefeu"] else "%s : piraté par %s, %d secondes de panne !") % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"]), ev["duree"] / 10], Style.ROUGE)
 			"champion":
 				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
-				Son.jouer("cor_attaque")
+				Son.cor(sim.joueurs[moi]["civ"])
 				if ev["j"] == moi:
 					hud.message("%s rejoint ton armée !" % qui, Style.OCRE)
 					monde.eclats(Monde.vers_ecran(ev["x"], ev["y"]) + Vector2(0, -30), 30, Style.OCRE)
@@ -707,7 +754,7 @@ func _crier(ids: Array, attaque: bool) -> void:
 		return
 	if ids.size() >= 5 and Time.get_ticks_msec() - _dernier_cor > 15000:
 		_dernier_cor = Time.get_ticks_msec()
-		Son.jouer("cor_attaque")
+		Son.cor(sim.joueurs[moi]["civ"])
 		get_tree().create_timer(1.6).timeout.connect(func(): Son.jouer("voix/clameur_%d" % (randi() % 3), -3))
 	else:
 		Son.guerrier(chef, sim.joueurs[moi]["age"], true)

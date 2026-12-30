@@ -331,7 +331,7 @@ static func _repartir(s: Simulation, u: Entite) -> void:
 
 static func piller(s: Simulation, j: int, b: Entite) -> void:
 	## Droit de butin : une part du prix de ce que l'on détruit.
-	if j < 0 or b.genre != Entite.BATIMENT or b.joueur < 0 or not b.fini or not s.ennemis(j, b.joueur):
+	if j < 0 or b.genre != Entite.BATIMENT or b.joueur < 0 or not b.fini or not s.ennemis(j, b.joueur) or Peuples.de(s, b.joueur) == "russie":
 		return
 	var part: int = s.stats[j]["special"]["butin"]
 	if part <= 0:

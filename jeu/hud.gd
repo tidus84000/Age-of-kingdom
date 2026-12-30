@@ -459,6 +459,59 @@ func dialogue(qui: String, texte: String) -> void:
 	t.tween_property(_dialogue, "modulate:a", 0.0, 0.6)
 	t.tween_callback(_dialogue.queue_free)
 
+var _chef: PanelContainer
+
+func chef(civ: String, texte: String) -> void:
+	## Un dirigeant adverse prend la parole, à gauche, sans arrêter le jeu.
+	if is_instance_valid(_chef):
+		_chef.queue_free()
+	_chef = PanelContainer.new()
+	_chef.mouse_filter = MOUSE_FILTER_IGNORE
+	_chef.add_theme_stylebox_override("panel", Style.boite(Color(Style.PANNEAU, 0.93), Color(Donnees.civilisations[civ]["couleur"]), 2, 16, 10))
+	add_child(_chef)
+	var h := HBoxContainer.new()
+	h.mouse_filter = MOUSE_FILTER_IGNORE
+	h.add_theme_constant_override("separation", 12)
+	_chef.add_child(h)
+	h.add_child(Style.chef(civ, 92))
+	var v := VBoxContainer.new()
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	v.custom_minimum_size.x = 300
+	v.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_child(v)
+	var d: Dictionary = Donnees.civilisations[civ]["chef"]
+	v.add_child(Style.etiquette(d["nom"], 20, Style.OCRE, Style.titre))
+	v.add_child(Style.etiquette("%s, %s" % [d["titre"], Donnees.civilisations[civ]["nom"]], 14, Style.GRIS))
+	var l := Style.etiquette("« %s »" % texte, 17)
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	v.add_child(l)
+	_chef.position = Vector2(Style.marges().x, 150)
+	_chef.modulate.a = 0.0
+	var t := _chef.create_tween()
+	t.tween_property(_chef, "modulate:a", 1.0, 0.3)
+	t.tween_interval(3.5 + texte.length() * 0.05)
+	t.tween_property(_chef, "modulate:a", 0.0, 0.6)
+	t.tween_callback(_chef.queue_free)
+
+var _sous_titre: Label
+
+func _sous_titrer() -> void:
+	## Traduction de ce que vient de dire un villageois dans sa langue.
+	if _sous_titre == null:
+		_sous_titre = Style.etiquette("", 19, Color("f1e2b8"))
+		_sous_titre.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_sous_titre.mouse_filter = MOUSE_FILTER_IGNORE
+		_ombre(_sous_titre)
+		add_child(_sous_titre)
+		_sous_titre.set_anchors_and_offsets_preset(PRESET_CENTER_BOTTOM)
+		_sous_titre.grow_horizontal = GROW_DIRECTION_BOTH
+	var age := (Time.get_ticks_msec() - Son.sous_titre_t) / 1000.0
+	_sous_titre.visible = Son.sous_titre != "" and age < 2.6
+	if _sous_titre.visible:
+		_sous_titre.text = Son.sous_titre
+		_sous_titre.position = Vector2((size.x - _sous_titre.size.x) / 2, size.y - 262)
+		_sous_titre.modulate.a = clampf((2.6 - age) * 2.0, 0, 1)
+
 func avis(type: String, manque: Dictionary, etat: String, c: Color) -> void:
 	## Commande sans les ressources : ce qu'il manque, et ce que devient l'unité.
 	_panneau_avis(Style.portrait(type, 60, partie.monde.couleur(partie.moi), partie.sim.joueurs[partie.moi]["age"]),
@@ -562,6 +615,7 @@ func message(s: String, c := Style.CREME) -> void:
 # ---------------------------------------------------------------- rafraîchissement
 
 func _process(dt: float) -> void:
+	_sous_titrer()
 	alerte_t = maxf(0, alerte_t - dt)
 	_t += dt
 	if _t < 0.1:
@@ -1550,7 +1604,7 @@ func _panneau_selection(sel: Array) -> void:
 			_contenu.add_child(h)
 	else:
 		var fiche: Dictionary = Donnees.ressources["gisements"].get(e.type, {}) if e.genre == Entite.GISEMENT else s.carac(e)
-		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), (s.joueurs[e.joueur]["age"] if e.type != "pont" else int(Ponts.paliers()[e.palier]["age"])) if e.joueur >= 0 else 0) if e.genre != Entite.GISEMENT else Style.icone("i_" + ("pierre" if e.espece == "ruines" else fiche["donne"]), 80))
+		_contenu.add_child(Style.portrait(e.type, 96, partie.monde.couleur(e.joueur), (s.joueurs[e.joueur]["age"] if e.type != "pont" else int(Ponts.paliers()[e.palier]["age"])) if e.joueur >= 0 else 0, s.joueurs[e.joueur]["civ"] if e.joueur >= 0 else "") if e.genre != Entite.GISEMENT else Style.icone("i_" + ("pierre" if e.espece == "ruines" else fiche["donne"]), 80))
 		v.add_child(Style.etiquette({"arbre": "Cristal", "baies": "Mousse nourricière"}.get(e.type, fiche["nom"]) if s.planete != "" else (_nom_gisement(e) if e.genre == Entite.GISEMENT else (Mission.fiche(s)["vip"]["nom"] if Mission.vip(s) == e and not s.mission.is_empty() else "Mammouth cloné" if e.type == "mammouth" and s.joueurs.any(func(x): return x["age"] == 9) else (fiche["nom"] if e.type != "pont" else ("Pont-levis" if Ponts.mobile(s, e) else Ponts.paliers()[e.palier]["nom"])))), 25, Style.OCRE if e.joueur < 0 or not s.ennemis(partie.moi, e.joueur) else Style.ROUGE, Style.titre))
 		if e.genre == Entite.GISEMENT:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
@@ -1761,6 +1815,10 @@ func _fiche(e: Entite) -> Control:
 			var d := Economie.trajet(s, route[0], route[1])
 			l.append(["Route", "%d cases" % (d / 1000)])
 			l.append(["Rapporte", "%d or par trajet" % Economie.rapport(d)])
+	if e.genre == Entite.UNITE and e.aplomb > 0:
+		l.append(["Terre natale" if s.joueurs[e.joueur]["civ"] == "russie" else "Rangs serrés", "−%d %% de dégâts" % e.aplomb])
+	if e.faits > 0:
+		l.append(["Grade", ["aucun", "aguerri", "vétéran", "maître"][Peuples.grade(e)] + ", %d vaincu%s" % [e.faits, "s" if e.faits > 1 else ""]])
 	if c.has("munitions"):
 		l.append(["Munitions", "se réarme" if e.tirs >= c["munitions"] else "%d / %d" % [c["munitions"] - e.tirs, c["munitions"]]])
 	if c.has("produit"):
@@ -1994,6 +2052,17 @@ func fin(victoire: bool) -> void:
 		for k in ["recolte", "formes", "tues", "perdus"]:
 			g.add_child(Style.etiquette(str(e["bilan"][k]), 21))
 	v.add_child(g)
+	# Le mot de la fin revient à un dirigeant adverse
+	for j in s.joueurs.size():
+		if s.ennemis(partie.moi, j) and s.joueurs[j]["niveau"] > 0 and (victoire or not s.joueurs[j]["elimine"]):
+			var c: String = s.joueurs[j]["civ"]
+			var h := HBoxContainer.new()
+			h.alignment = BoxContainer.ALIGNMENT_CENTER
+			h.add_theme_constant_override("separation", 14)
+			h.add_child(Style.chef(c, 84))
+			h.add_child(Style.etiquette("« %s »" % Donnees.civilisations[c]["chef"]["repliques"]["vaincu" if victoire else "gagne"][0], 19, Style.CREME))
+			v.add_child(h)
+			break
 	if partie.depuis_galaxie:
 		v.add_child(Style.bouton("Retour à la galaxie", func(): partie.remonter.emit(victoire), Vector2(0, 76), true))
 		return

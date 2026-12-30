@@ -581,6 +581,10 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"marche", "siege": return "%s_%d" % [type, maxi(age, 2)]
 	return "%s_%d" % [type, age]
 
+static func demeure(nom: String, civ: String) -> String:
+	## Le même bâtiment, dans l'architecture de son peuple s'il en a une.
+	return "%s_%s" % [nom, civ] if civ != "europe" and fiches().has("%s_%s" % [nom, civ]) else nom
+
 const RANGS := [Vector2(-17, -6), Vector2(15, -9), Vector2(-3, 10)]
 
 static func dense(e: Entite) -> bool:
@@ -764,6 +768,7 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 	var nom := apparence(e.type, age) if not v.has("parti") else "fusee_pas"
 	if e.type == "mine" and age >= 5 and "foreuse" in sim.joueurs[e.joueur]["techs"]:
 		nom += "_f"
+	nom = demeure(nom, sim.joueurs[e.joueur]["civ"])
 	if e.type in Simulation.MURS:
 		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), age]
 	var c: int = sim.carac(e)["temps"] * 100
@@ -1152,6 +1157,14 @@ func evenement(ev: Dictionary) -> void:
 				Son.frapper("choc_explosion", 5.0, _cote(ou), 0)
 				Son.jouer("ecroulement", 2, 0)
 				Son.vibrer(300)
+		"decouverte":
+			if ev["j"] == moi:
+				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(0, -40), "+%d" % ev["n"], temps, "i_" + Donnees.ressources["ordre"][ev["r"]]])
+		"grade":
+			if ev["j"] == moi:
+				eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -40), 8, Color("f2c14e"))
+				if ecran.has_point(vers_ecran(ev["x"], ev["y"])):
+					Son.jouer("tresor", -14, 1500)
 		"releve":
 			var pr := vers_ecran(ev["x"], ev["y"])
 			eclats(pr, 14, Color("c98a5a"))
@@ -1830,7 +1843,7 @@ func _dessiner_dessus() -> void:
 	for p in _particules:
 		_sur.draw_circle(p["p"], p["r"], Color(p["c"], minf(1, p["t"] * 3)))
 	if not fantome.is_empty():
-		var nom := apparence(fantome["type"], sim.joueurs[moi]["age"])
+		var nom := demeure(apparence(fantome["type"], sim.joueurs[moi]["age"]), sim.joueurs[moi]["civ"])
 		if fantome["type"] == "porte" and fantome.get("sens", "x") == "y":
 			nom = nom.replace("_x_", "_y_")
 		var f: Array = fiches()[nom]

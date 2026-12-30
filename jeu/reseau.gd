@@ -16,7 +16,7 @@ signal fermee(raison: String)
 
 const PORT := 24680
 const PORT_ANNONCE := 24681
-const PROTOCOLE := 16
+const PROTOCOLE := 17
 const PLACES := 6
 const RETARD_MAX := 40  # tours d'avance tolérés sur le joueur le plus lent
 const MUET_MAX := 4.0  # secondes sans nouvelles avant de croire un joueur absent

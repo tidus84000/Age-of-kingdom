@@ -18,6 +18,16 @@ const STYLES := {
 	"agressif": {"nom": "Agressif", "texte": "Attaque tôt et souvent", "debut": 68, "vague": 85, "evolue": 130, "armee": 100, "villageois": 90, "techs": 60, "tours+": -1, "camps+": 1, "contre": 80, "choix": ["melee", "melee", "tir", "lance"], "monte": 2},
 	"batisseur": {"nom": "Bâtisseur", "texte": "Se fortifie, puis frappe fort", "debut": 125, "vague": 130, "evolue": 105, "villageois": 110, "tours+": 3, "choix": ["lance", "tir", "tir", "melee"], "siege": 2},
 	"savant": {"nom": "Savant", "texte": "Court après les âges et les découvertes", "debut": 110, "vague": 105, "evolue": 80, "armee": 105, "villageois": 105, "techs": 200, "choix": ["tir", "tir", "lance", "melee"]},
+	"peuple": {"nom": "Selon le peuple", "texte": "Chaque rival joue comme son peuple"},
+}
+# Avec le style « peuple », chacun joue à sa manière.
+const PEUPLES := {
+	"europe": {"texte": "se fortifie, puis assiège", "vague": 104, "tours+": 1, "choix": ["lance", "tir", "melee"], "siege": 2},
+	"etats_unis": {"texte": "s'étend vite et frappe à cheval", "debut": 100, "monte": 2, "choix": ["tir", "melee", "tir", "lance"]},
+	"russie": {"texte": "use l'adversaire, puis le noie sous l'artillerie", "vague": 104, "armee": 110, "siege": 2, "choix": ["melee", "tir", "lance"]},
+	"chine": {"texte": "attaque en nombre, sans relâche", "debut": 98, "vague": 106, "armee": 106, "choix": ["melee", "lance", "tir", "melee"]},
+	"inde": {"texte": "s'enrichit d'abord, puis envoie une armée moderne", "debut": 104, "villageois": 108, "techs": 120, "evolue": 95, "choix": ["tir", "lance", "melee"]},
+	"japon": {"texte": "frappe rarement, avec une troupe choisie", "debut": 102, "vague": 110, "techs": 130, "choix": ["melee", "tir", "melee", "lance"]},
 }
 const LIGNES := ["melee", "lance", "tir", "monte", "siege"]
 const CONTRE := {"melee": "lance", "lance": "tir", "tir": "monte", "monte": "lance", "siege": "monte"}
@@ -27,10 +37,10 @@ var r: Dictionary
 var memoire := {"vus": {}, "ennemis": {"melee": 0, "lance": 0, "tir": 0, "monte": 0, "siege": 0, "soin": 0}, "cible": -1, "age_t": 0, "assaut": false, "vague": 0, "effectif": 0, "ronde": 0, "attente": 0, "inv": 0, "inv_t": 0, "tech_t": 0, "frappe": 0, "pont_t": 0, "mine_t": 0, "piege_t": 0, "cap": Vector2i(-1, -1)}
 var style: Dictionary
 
-func _init(joueur: int, niveau: int, caractere := "equilibre") -> void:
+func _init(joueur: int, niveau: int, caractere := "equilibre", civ := "") -> void:
 	j = joueur
 	r = REGLAGES[niveau].duplicate()
-	style = STYLES.get(caractere, STYLES["equilibre"])
+	style = PEUPLES.get(civ, {}) if caractere == "peuple" else STYLES.get(caractere, STYLES["equilibre"])
 	for k in ["debut", "vague", "evolue", "armee", "villageois", "techs", "contre"]:
 		r[k] = r[k] * style.get(k, 100) / 100
 	for k in ["tours", "camps"]:
@@ -136,7 +146,7 @@ func _economie(s: Simulation) -> void:
 		if Simulation._metier_de(g) == 0 and s.distance(g, foyer) < 11000 and s.inaccessibles.get(g.id, 0) <= s.tour:
 			reste += g.quantite / 1000
 	var champs := s.nombre(j, "champ")
-	var besoin: int = clampi((vill * 45 / 100 + 1) / 2, 0, 8)
+	var besoin: int = clampi((vill * 45 / 100 + 1) / s.stats[j]["champ"]["places"], 0, 8)
 	if reste < 500 and champs < besoin and chantiers.get("champ", 0) == 0:
 		if _batir(s, "champ", foyer, 4):
 			return

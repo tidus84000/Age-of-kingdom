@@ -4300,7 +4300,7 @@
      "type": "consigne",
      "quoi": "protege",
      "n": 4,
-     "texte": "Mettre 4 équipiers en protection"
+     "texte": "Protéger un colon avec 4 soldats (Consignes, puis Protéger)"
     },
     {
      "type": "atteindre",
@@ -4369,7 +4369,7 @@
     {
      "t": 3,
      "qui": "Commandante Ama",
-     "texte": "Ces cinq-là savent bâtir une fusée. Choisis des équipiers, Consignes, Protéger, puis touche un colon."
+     "texte": "Ces cinq-là savent bâtir une fusée. Choisis au moins 4 soldats, touche Consignes, Protéger, puis touche un colon : ils ne le quitteront plus."
     },
     {
      "apres": 0,
