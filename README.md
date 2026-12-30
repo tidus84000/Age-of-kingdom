@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.21.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune son unité unique, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.22.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -85,7 +85,9 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Colonies :** sur les mondes du système solaire, chacun repart de cinq colons et d'un foyer. Les stades (`colonie` dans `data/ages.json`) rouvrent peu à peu ce que l'âge sait déjà bâtir.
 
-**Tour IEM et silo :** la tour (`_impulsion`) paralyse ce qui est électronique (`electronique`) et bloque le piratage autour d'elle ; le silo garde jusqu'à trois missiles chargés d'avance.
+**Impulsion IEM et silo :** le centre de données pirate un bâtiment ou lance une impulsion (`_impulsion`) sur un endroit de la carte : ce qui est électronique (`electronique`) est paralysé, les tourelles tombent en panne. Les deux pouvoirs partagent la même recharge. Le silo garde jusqu'à trois missiles chargés d'avance.
+
+**Château :** chaque civilisation y forme deux unités uniques et un champion, et y étudie deux savoirs que les autres n'ont pas (champ `civ` dans `data/technologies.json`). Les talents se règlent dans `data/unites.json` : `aura` soigne, `releve` ressuscite une fois, `rebonds`, `zone`, `etourdit`, `furtif`.
 
 **Progression :** `jeu/coffre.gd` range campagne, mondes, parties et réglages dans un fichier `.efk` vérifié, et les restaure.
 

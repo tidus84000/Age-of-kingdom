@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bgadksq360rd7"
-path="res://.godot/imported/iem_8_e.webp-e92341ca7d01abeb2e48262261e0d460.ctex"
+uid="uid://cxdbtvgfdx0r3"
+path="res://.godot/imported/hospitalier_0.webp-f1097f2e3c9546daa3747b243e90562d.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/iem_8_e.webp"
-dest_files=["res://.godot/imported/iem_8_e.webp-e92341ca7d01abeb2e48262261e0d460.ctex"]
+source_file="res://assets/sprites/hospitalier_0.webp"
+dest_files=["res://.godot/imported/hospitalier_0.webp-f1097f2e3c9546daa3747b243e90562d.ctex"]
 
 [params]
 

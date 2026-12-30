@@ -3401,8 +3401,8 @@
    "graine": 91,
    "temps_or": 480,
    "rang": 8,
-   "apprend": "Les tours IEM paralysent les machines : envoie l'infanterie d'abord",
-   "recit": "Bip. Bip. Bip. Notre premier satellite chante, et la Cendre brouille son signal avec deux tours IEM. Vega doit l'écouter depuis les deux paraboles de la vallée. Les machines n'aimeront pas l'endroit. Lui non plus.",
+   "apprend": "Les impulsions IEM paralysent les machines : envoie l'infanterie d'abord",
+   "recit": "Bip. Bip. Bip. Notre premier satellite chante, et la Cendre brouille son signal depuis deux centres de données. Vega doit l'écouter depuis les deux paraboles de la vallée. Les machines n'aimeront pas l'endroit. Lui non plus.",
    "vip": {
     "type": "soin",
     "nom": "Agent Vega",
@@ -3448,7 +3448,7 @@
        ],
        "batiments": [
         [
-         "iem",
+         "serveur",
          1
         ]
        ]
@@ -3460,7 +3460,7 @@
        ],
        "batiments": [
         [
-         "iem",
+         "serveur",
          1
         ]
        ]
@@ -3541,8 +3541,8 @@
     {
      "type": "detruire",
      "joueur": 1,
-     "quoi": "iem",
-     "texte": "Détruire les 2 tours IEM"
+     "quoi": "serveur",
+     "texte": "Détruire les 2 centres de brouillage"
     },
     {
      "type": "copier",
@@ -3642,7 +3642,7 @@
     {
      "t": 3,
      "qui": "Agent Vega",
-     "texte": "Leurs tours IEM grillent tout ce qui a une puce : laisse les chars derrière, envoie les soldats. Eux, ils démarrent à la main."
+     "texte": "Leurs centres lancent des impulsions IEM : tout ce qui a une puce y passe. Laisse les chars derrière, envoie les soldats. Eux, ils démarrent à la main."
     },
     {
      "apres": 0,
@@ -3671,7 +3671,8 @@
     }
    ],
    "fin": "Ce soir-là, toutes les radios du monde ont diffusé le même son : bip, bip, bip. Et tout le monde est sorti regarder en l'air.",
-   "heritage": "Le satellite : quelque chose à nous tourne là-haut."
+   "heritage": "Le satellite : quelque chose à nous tourne là-haut.",
+   "brouillage": true
   },
   {
    "cle": "piratage",
@@ -3812,7 +3813,7 @@
     {
      "apres": 1,
      "qui": "Agent Vega",
-     "texte": "Deux tourelles endormies. Forme des drones, ils harcèlent bien, mais ils n'aiment pas les murs, et encore moins les tours IEM."
+     "texte": "Deux tourelles endormies. Forme des drones, ils harcèlent bien, mais ils n'aiment pas les murs, et encore moins les impulsions IEM."
     },
     {
      "apres": 2,

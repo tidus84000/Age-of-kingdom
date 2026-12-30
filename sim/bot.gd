@@ -189,8 +189,6 @@ func _economie(s: Simulation) -> void:
 			return
 		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "dome") < (2 if style.has("tours+") and style["tours+"] > 0 else 1) and _batir(s, "dome", foyer, 4):
 			return
-		if r["cadence"] < 40 and age >= 8 and s.nombre(j, "iem") == 0 and memoire["vus"].size() > 0 and _batir(s, "iem", foyer, 5):
-			return
 		if r["cadence"] < 40 and guerriers >= 12 and s.nombre(j, "silo") == 0 and _batir(s, "silo", foyer, 7):
 			return
 	if _exploiter(s, foyer, vill, chantiers):
@@ -231,13 +229,16 @@ func _economie(s: Simulation) -> void:
 			elif b.type == "chateau" and b.fini and b.file.is_empty() and r["groupe"] and s.debloque(j, s.champion_de(j)) and not s.champion_pris(j, s.champion_de(j)) and s.peut_payer(j, s.cout(j, s.champion_de(j))):
 				_ordre(s, {"t": "former", "type": s.champion_de(j), "batiments": [b.id]})
 			elif b.type == "chateau" and b.fini and b.file.is_empty():
-				_ordre(s, {"t": "former", "type": s.unique_de(j), "batiments": [b.id]})
+				var choix: Array = s.uniques_de(j).filter(func(x): return s.debloque(j, x))
+				choix.sort_custom(func(a, c): return s.nombre(j, a) < s.nombre(j, c) or (s.nombre(j, a) == s.nombre(j, c) and a < c))
+				if not choix.is_empty():
+					_ordre(s, {"t": "former", "type": choix[0], "batiments": [b.id]})
 			if b.type in ["camp", "atelier"] and b.fini and (b.file.is_empty() or (b.file.size() < 2 and (danger or not r["groupe"]))):
 				_ordre(s, {"t": "former", "type": _choisir(s, b.type), "batiments": [b.id]})
 
 const TECHS := ["paniers", "silex", "jacheres", "haches", "pics", "hottes", "lames", "boucliers", "agronomie", "metallurgie", "viseurs", "armures", "tamis", "ferrures", "geologie", "etages",
 	"medecine", "garde", "entrainement", "imprimerie", "balistique", "engrais", "filets", "calfatage", "routes", "ferveur", "chimie", "moteurs", "munitions", "blindages",
-	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante", "etais", "brouettes", "wagonnets", "foreuse", "tri_minerai", "galeries", "butin", "prospection"]
+	"informatique", "charpenterie", "nanotech", "contrepoids", "caravanes", "compassion", "douves", "meurtrieres", "redemption", "banque", "milice", "vigie", "mortier_chaux", "fission", "tactique", "ogives", "parefeu", "essaim", "radar", "imprimante", "etais", "brouettes", "wagonnets", "foreuse", "tri_minerai", "galeries", "butin", "prospection", "voutes", "chevalerie", "ruee_or", "assemblage", "hiver", "oural", "muraille", "eternelle", "wootz", "mousson", "bushido", "kaizen"]
 
 func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 	## Une amélioration à la fois, quand l'économie tourne ; les meilleurs bots en font bien plus.
@@ -245,7 +246,7 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 		return false
 	for x in TECHS:
 		var d: Dictionary = Donnees.technologies[x]
-		if d["age"] > s.age_vecu(j) or x in s.joueurs[j]["techs"]:
+		if d["age"] > s.age_vecu(j) or d.get("civ", s.joueurs[j]["civ"]) != s.joueurs[j]["civ"] or x in s.joueurs[j]["techs"]:
 			continue
 		for b in s.batiments[j]:
 			if b.type == d["batiment"] and b.fini and b.etudes.is_empty() and not s.en_recherche(j, x):
@@ -410,6 +411,16 @@ func _frapper_loin(s: Simulation) -> void:
 	if s.tour < memoire["frappe"]:
 		return
 	for b in s.batiments[j]:
+		if b.type == "serveur" and s.peut_brouiller(j, b):  # une impulsion quand les machines ennemies arrivent chez nous
+			for e in s.batiments[j]:
+				var nb := 0
+				for a in s.adversaires(j):
+					for u in s.unites[a]:
+						nb += 1 if u.pv > 0 and u.abri == 0 and u.brouille <= s.tour and absi(u.x - e.x) < 5000 and absi(u.y - e.y) < 5000 and s.electronique(u) else 0
+				if nb >= 4:
+					memoire["frappe"] = s.tour + 60
+					_ordre(s, {"t": "impulsion", "batiment": b.id, "x": e.x, "y": e.y})
+					return
 		if not b.type in ["silo", "serveur"] or not s.peut_tirer(j, b):
 			continue
 		var mieux: Entite = null
@@ -420,7 +431,7 @@ func _frapper_loin(s: Simulation) -> void:
 				continue
 			var k := 0
 			if b.type == "serveur":
-				if s.piratable(j, v) and v.panne <= s.tour and s.brouilleur(v.joueur, v.x, v.y) == null:
+				if s.piratable(j, v) and v.panne <= s.tour:
 					k = {"dome": 9, "silo": 7, "tour": 6, "chateau": 6, "aerodrome": 4, "camp": 3, "atelier": 3}.get(v.type, 1)
 					if not memoire["assaut"] and k < 7:
 						k = 0

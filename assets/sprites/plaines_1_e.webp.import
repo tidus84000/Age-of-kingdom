@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cl37ggab8n423"
-path="res://.godot/imported/iem_9_e.webp-1e855b892a8da7528e811cde43eadb08.ctex"
+uid="uid://c682rfmnw3xhf"
+path="res://.godot/imported/plaines_1_e.webp-a9b01fabeebaa75c208de61f8da4d15c.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/iem_9_e.webp"
-dest_files=["res://.godot/imported/iem_9_e.webp-1e855b892a8da7528e811cde43eadb08.ctex"]
+source_file="res://assets/sprites/plaines_1_e.webp"
+dest_files=["res://.godot/imported/plaines_1_e.webp-a9b01fabeebaa75c208de61f8da4d15c.ctex"]
 
 [params]
 

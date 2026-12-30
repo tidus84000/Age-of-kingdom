@@ -365,9 +365,9 @@ func _evenements() -> void:
 					hud.message("%s : piraté par %s, 25 secondes de panne !" % [sim.stats[moi][ev["type"]]["nom"], nom(ev["j"])], Style.ROUGE)
 			"parefeu":
 				if ev["j"] == moi:
-					hud.message("Piratage repoussé : %s a %s" % [nom(ev["cj"]), "une tour IEM tout près" if ev.has("iem") else "un pare-feu"], Style.ROUGE)
+					hud.message("Piratage repoussé : %s a %s" % [nom(ev["cj"]), "un pare-feu"], Style.ROUGE)
 				elif ev["cj"] == moi:
-					hud.message("%s a repoussé un piratage" % ("Ta tour IEM" if ev.has("iem") else "Ton pare-feu"), Style.VERT)
+					hud.message("Ton pare-feu a repoussé un piratage", Style.VERT)
 			"champion":
 				var qui: String = sim.stats[ev["j"]][ev["type"]]["nom"]
 				Son.jouer("cor_attaque")
@@ -647,9 +647,16 @@ func _tap(p: Vector2) -> void:
 
 func _viser(e: Entite, m: Vector2, but: Vector2) -> void:
 	var b: Entite = sim.ents.get(hud.tir)
-	if b == null or not sim.peut_tirer(moi, b):
+	if b == null or not (sim.peut_brouiller(moi, b) if hud.iem and b.type == "serveur" else sim.peut_tirer(moi, b)):
 		hud.tir = 0
 		hud.message("Pas encore prêt", Style.ROUGE)
+		hud.rafraichir()
+		return
+	if b.type == "serveur" and hud.iem:
+		hud.tir = 0
+		var ou := Vector2(monde.vers_carte(m)) if e == null else Vector2(e.x, e.y)
+		ordre({"t": "impulsion", "batiment": b.id, "x": int(ou.x), "y": int(ou.y)})
+		Son.jouer("clic")
 		hud.rafraichir()
 		return
 	if b.type == "serveur" and not sim.piratable(moi, e):

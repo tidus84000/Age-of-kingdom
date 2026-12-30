@@ -36,6 +36,7 @@ var _contenu := HBoxContainer.new()
 var _ameliorations := GridContainer.new()
 var _etudes: Array = []  # recherches affichées : bâtiment, nom, texte, barre
 var _flottant: PanelContainer  # priorités, évolution ou marché
+var iem := false  # `tir` vise une impulsion, pas un piratage
 var _objectif: Label
 var _utile := -1  # ressource la plus utile en ce moment, dorée
 var _utile_t := -1000
@@ -59,15 +60,15 @@ var _etape := 0
 var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
-const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot"]
+const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const A_BATIR := [["Peuple", ["hutte", "foyer", "eglise", "universite"]], ["Récolte", ["depot", "champ", "enclos", "mine", "terraformeur"]],
 	["Industrie", ["marche", "port", "fonderie", "derrick", "plateforme", "centrale", "station"]], ["Armée", ["camp", "atelier", "aerodrome", "serveur", "silo"]],
-	["Défense", ["tour", "mur", "porte", "chateau", "pont", "piege", "obstacle", "dome", "iem"]], ["Espace", ["fusee", "portail"]]]
+	["Défense", ["tour", "mur", "porte", "chateau", "pont", "piege", "obstacle", "dome"]], ["Espace", ["fusee", "portail"]]]
 const AU_MAXIMUM := 6  # onglet de ceux que l'on ne peut plus bâtir
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -894,7 +895,7 @@ func _etat_tir() -> Array:
 	if b.size() != 1:
 		return []
 	var e: Entite = partie.sim.ents[b[0]]
-	return [ceili(e.recharge / 10.0) if e.type in ["silo", "serveur", "dome", "iem"] else 0, e.charges, e.a_charger, e.brouille > partie.sim.tour, ceili(maxi(0, e.panne - partie.sim.tour) / 10.0)]
+	return [ceili(e.recharge / 10.0) if e.type in ["silo", "serveur", "dome"] else 0, e.charges, e.a_charger, e.brouille > partie.sim.tour, ceili(maxi(0, e.panne - partie.sim.tour) / 10.0)]
 
 func _tuile(nom: String, img: Control, action: Callable, l := 118) -> Button:
 	var b := Style.bouton("", action, Vector2(l, 116))
@@ -1620,8 +1621,9 @@ func _panneau_selection(sel: Array) -> void:
 			var missile: bool = s.carac(e)["pouvoir"] == "missile"
 			var plein: Dictionary = s.carac(e)["tir"]
 			var prix: Dictionary = plein if e.charges == 0 else {}  # un missile chargé est déjà payé
-			var tp := _tuile("Touche la cible" if tir == e.id else "En panne" if e.panne > s.tour else "Prêt dans %d s" % ceili(e.recharge / 10.0) if e.recharge > 0 and e.charges == 0 else "Lancer" if missile else "Pirater", Style.icone("i_missile" if missile else "i_pirater", 48), func():
-				tir = 0 if tir == e.id else e.id
+			var tp := _tuile("Touche la cible" if tir == e.id and not iem else "En panne" if e.panne > s.tour else "Prêt dans %d s" % ceili(e.recharge / 10.0) if e.recharge > 0 and e.charges == 0 else "Lancer" if missile else "Pirater", Style.icone("i_missile" if missile else "i_pirater", 48), func():
+				tir = 0 if tir == e.id and not iem else e.id
+				iem = false
 				message("Touche l'endroit à frapper, n'importe où sur la carte" if missile else "Touche le bâtiment ennemi à pirater")
 				rafraichir(), 136)
 			if e.charges == 0:
@@ -1643,7 +1645,19 @@ func _panneau_selection(sel: Array) -> void:
 				var libre := func(): return s.peut_charger(partie.moi, e)
 				_payants.append([tc, plein, libre, tc.get_child(0)])
 				_expliquer(tc, plein, libre, "Charger un missile", func(): return Style.icone("i_missile", 56), func(): return "En panne : bâtiment piraté" if e.panne > s.tour else "Silo plein : %d missiles, dont %d en préparation" % [Simulation.SOUTE_SILO, e.a_charger])
-			if tir == e.id:
+			else:
+				var pi: Dictionary = s.carac(e)["iem"]
+				var ti := _tuile("Touche la zone" if tir == e.id and iem else "Impulsion", Style.icone("r_iem", 48), func():
+					tir = 0 if tir == e.id and iem else e.id
+					iem = true
+					message("Touche l'endroit à griller : drones, robots, chars, avions, navires et tourelles à %d cases" % (Simulation.RAYON_IEM / 1000))
+					rafraichir(), 136)
+				ti.get_child(0).add_child(_cout_serre(pi))
+				_payants.append([ti, pi, pret, ti.get_child(0)])
+				_expliquer(ti, pi, pret, "Impulsion IEM", func(): return Style.icone("r_iem", 56), func(): return "En panne : bâtiment piraté" if e.panne > s.tour else "Se recharge : prêt dans %d s" % ceili(e.recharge / 10.0))
+				if tir == e.id and iem:
+					ti.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
+			if tir == e.id and not iem:
 				tp.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.ROUGE, 2))
 		if e.type == "pont":
 			_actions_pont(e)
@@ -1755,9 +1769,6 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Chargés", "%d / %d" % [e.charges, Simulation.SOUTE_SILO]])
 		if e.a_charger > 0:
 			l.append(["En préparation", "%d, prochain dans %d s" % [e.a_charger, ceili(e.recharge / 10.0)]])
-	if e.type == "iem":
-		l.append(["Impulsion", "prête" if e.recharge == 0 else "%d s" % ceili(e.recharge / 10.0)])
-		l.append(["Rayon", "%d cases" % (Simulation.RAYON_IEM / 1000)])
 	if e.genre == Entite.UNITE and e.brouille > s.tour:
 		l.append(["Paralysé", "%d s" % ceili((e.brouille - s.tour) / 10.0)])
 	if e.type == "dome":

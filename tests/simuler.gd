@@ -52,6 +52,10 @@ func _init() -> void:
 		ok = _ciel()
 	elif a[0] == "champions":
 		ok = _champions()
+	elif a[0] == "paliers":
+		ok = _paliers()
+	elif a[0] == "uniques":
+		ok = _uniques()
 	elif a[0] == "campagne":
 		_campagne(int(a[1]), int(a[2]), a[3] if a.size() > 3 else "")
 	elif a[0] == "voir":
@@ -459,6 +463,7 @@ func _verifier() -> bool:
 	ok = _faune() and ok
 	ok = _consignes() and ok
 	ok = _champions() and ok
+	ok = _uniques() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -703,26 +708,42 @@ func _tardif() -> bool:
 	var u2 := u_.utile(0, u1)
 	u_.joueurs[0]["attente"].clear()
 	ok = _dire("ressource utile : %s au repos, %s pour des antichars, %s pour des tours en attente" % [ordre[u0], ordre[u1], ordre[u2]], u0 == u_.vedette(0) and ordre[u1] in ["nourriture", "metal"] and ordre[u2] == "pierre" and u_.utile(0) == u_.vedette(0)) and ok
-	# Tour IEM
-	Mission._poser(s, 0, "iem", d[0] + Vector2i(1, 1), 5)
-	var iem: Entite = bat.call(0, "iem")
-	var pres := s._places(Vector2i(iem.cx + 5, iem.cy + 5), 4)
+	# Impulsion IEM, lancée du centre de données
+	var centres: Array = s.batiments[0].filter(func(b): return b.type == "serveur")
+	if centres.is_empty():
+		Mission._poser(s, 0, "serveur", d[0] + Vector2i(1, 1), 5)
+	var iem: Entite = bat.call(0, "serveur")
+	iem.recharge = 0
+	iem.panne = 0
+	s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
+	var la: Vector2i = s._places(Vector2i(s.n / 2, s.n / 2), 1)[0]
+	var pres := s._places(la, 5)
 	var vus := []
 	for x in ["drone", "monte", "melee", "drone"]:
 		vus.append(s._creer_unite(x, 1, pres[vus.size()]))
-	var ami := s._creer_unite("drone", 0, pres[0])
-	passer.call(6)
+	var ami := s._creer_unite("drone", 0, pres[4])
+	var ordre_iem := {"j": 0, "t": "impulsion", "batiment": iem.id, "x": la.x * 1000, "y": la.y * 1000}
+	s.commander(ordre_iem)
+	passer.call(1)
 	ok = _dire("impulsion : drones et char paralysés, ni le fantassin ni les miens", vus[0].brouille > s.tour and vus[1].brouille > s.tour and vus[2].brouille == 0 and ami.brouille == 0) and ok
-	ok = _dire("les drones grillent en partie", vus[0].pv < vus[0].pv_max * 70 / 100 and iem.recharge > 0) and ok
+	ok = _dire("elle grille les drones, se paie et partage la recharge du piratage", vus[0].pv < vus[0].pv_max * 70 / 100 and iem.recharge > 500 and s.joueurs[0]["stock"][5] < 9000 and not s.peut_tirer(0, iem)) and ok
+	var avant: int = vus[1].brouille
+	s.commander(ordre_iem)
+	passer.call(1)
+	ok = _dire("pas deux impulsions de suite", vus[1].brouille == avant) and ok
 	vus[1].pv = vus[1].pv_max
 	var ici := Vector2i(vus[1].x, vus[1].y)
 	s.commander({"j": 1, "t": "aller", "ids": [vus[1].id], "x": d[1].x * 1000, "y": d[1].y * 1000})
 	passer.call(20)
 	ok = _dire("un char paralysé ne bouge plus", Vector2i(vus[1].x, vus[1].y) == ici) and ok
-	Mission._poser(s, 1, "serveur", d[1] + Vector2i(1, 1), 5)
-	s.commander({"j": 1, "t": "tirer", "batiment": bat.call(1, "serveur").id, "x": iem.x, "y": iem.y, "cible": iem.id})
-	passer.call(2)
-	ok = _dire("la tour IEM bloque le piratage", iem.panne == 0) and ok
+	Mission._poser(s, 1, "tour", d[1] + Vector2i(1, 1), 5)
+	var tourelle: Entite = bat.call(1, "tour")
+	iem.recharge = 0
+	s.joueurs[1]["techs"].erase("parefeu")
+	s._recalculer(1)
+	s.commander({"j": 0, "t": "impulsion", "batiment": iem.id, "x": tourelle.x, "y": tourelle.y})
+	passer.call(1)
+	ok = _dire("une tourelle visée tombe en panne", tourelle.panne > s.tour) and ok
 	# Les bots s'en servent
 	var n := {}
 	var fins := []
@@ -736,7 +757,7 @@ func _tardif() -> bool:
 			b.evenements.clear()
 		fins.append(b.tour / 600)
 		for j in 2:
-			for q in ["centrale", "silo", "serveur", "dome", "iem", "helico", "drone", "robot"]:
+			for q in ["centrale", "silo", "serveur", "dome", "helico", "drone", "robot"]:
 				n[q] = n.get(q, 0) + b.nombre(j, q)
 	return _dire("les bots tirent et piratent : %s, fins à %s min" % [n, fins], n.get("missile", 0) > 0) and ok
 
@@ -863,7 +884,7 @@ func _campagne(niveau: int, difficulte: int, seule := "") -> void:
 
 func _guider(s: Simulation) -> void:
 	var m := Mission.fiche(s)
-	var armee: Array = s.unites[0].filter(func(u): return s.est_militaire(u) and u.abri == 0 and Simulation.milieu(u.type) == 0 and u.type != "pretre" and (u.type != "soin" or s.batiments[0].is_empty()))
+	var armee: Array = s.unites[0].filter(func(u): return s.est_militaire(u) and u.abri == 0 and Simulation.milieu(u.type) == 0 and u.type != "pretre" and (u != Mission.vip(s) or not m["cle"] == "silence") and (u.type != "soin" or s.batiments[0].is_empty()))
 	var foyer: Vector2i = s.departs[0] + Vector2i(1, 1)
 	var aller := func(l: Array, p: Vector2i, mode: String) -> void:
 		s.commander({"j": 0, "t": mode, "ids": l.map(func(u): return u.id), "x": p.x * 1000 + 500, "y": p.y * 1000 + 500})
@@ -1098,6 +1119,105 @@ func _paliers() -> bool:
 				longs.append("%d %s : %s" % [age, Donnees.nom_tech(x, age), t])
 	ok = _dire("améliorations nommées selon l'âge : %s, %s %s" % [Donnees.nom_tech("lames", 7), Donnees.texte_tech("lames", 7), "" if longs.is_empty() else str(longs)], longs.is_empty()) and ok
 	return _dire("nouveautés par âge %s" % str(detail), ok)
+
+func _uniques() -> bool:
+	## Les secondes unités uniques et leurs talents, puis les deux savoirs de chaque château.
+	var ok := true
+	var monde := func(a: String, b: String) -> Simulation: return Simulation.nouvelle(31, [{"civ": a, "niveau": 0}, {"civ": b, "niveau": 0}], {"taille": 48, "age": 4, "relief": "terres"})
+	for civ in Donnees.civilisations:
+		var s: Simulation = monde.call(civ, "europe" if civ != "europe" else "inde")
+		var savoirs := 0
+		s.joueurs[0]["age"] = 6
+		for x in s.techs_de(0, "chateau"):
+			savoirs += 1 if Donnees.technologies[x].get("civ", "") == civ else 0
+		var effets := 0
+		for x in Donnees.technologies:
+			if Donnees.technologies[x].get("civ", "") == civ:
+				effets += Donnees.technologies[x]["effets"].size()
+		ok = _dire("%s : %s, %d savoirs" % [civ, s.uniques_de(0), savoirs], s.uniques_de(0).size() == 2 and savoirs == 2 and effets >= 3) and ok
+	# Hospitalier : soigne autour de lui
+	var h: Simulation = monde.call("europe", "inde")
+	var p: Vector2i = h._places(Vector2i(24, 24), 1)[0]
+	h._creer_unite("hospitalier", 0, p)
+	var blesse := h._creer_unite("melee", 0, h._places(p + Vector2i(1, 0), 1)[0])
+	blesse.pv = blesse.pv_max / 4
+	for i in 100:
+		h.avancer()
+	ok = _dire("l'hospitalier soigne autour de lui", blesse.pv > blesse.pv_max / 4) and ok
+	# Terre cuite : se relève une fois, pas deux
+	var c: Simulation = monde.call("chine", "inde")
+	var t := c._creer_unite("terrecuite", 0, p)
+	t.pv = 0
+	c._morts = true
+	c.avancer()
+	var debout: bool = c.ents.has(t.id) and t.pv > 0 and t.pv < t.pv_max
+	t.pv = 0
+	c._morts = true
+	c.avancer()
+	ok = _dire("le guerrier de terre cuite se relève une seule fois", debout and not c.ents.has(t.id)) and ok
+	# Chakram : quatre ennemis touchés
+	var k: Simulation = monde.call("inde", "russie")
+	var cible := k._places(p, 5)
+	var ch := k._creer_unite("chakram", 0, cible[4])
+	var gens := []
+	for i in 4:
+		gens.append(k._creer_unite("villageois", 1, cible[i]))
+	k.commander({"j": 0, "t": "attaquer", "ids": [ch.id], "cible": gens[0].id})
+	for i in 12:
+		k.avancer()
+	ok = _dire("le chakram rebondit", gens.filter(func(u): return u.pv < u.pv_max).size() >= 3) and ok
+	# Ninja : ignoré de loin, premier coup double
+	var n: Simulation = monde.call("japon", "russie")
+	var nin := n._creer_unite("ninja", 0, p)
+	var garde := n._creer_unite("tir", 1, n._places(p + Vector2i(4, 0), 1)[0])
+	n.tour = 100
+	n._ranger_secteurs()
+	var cache_ok: bool = n.cache(nin) and n._ennemi_proche(garde, 8000, false) == null
+	n._frapper(nin, garde, n.carac(nin))
+	var un: int = garde.pv_max - garde.pv
+	garde.pv = garde.pv_max
+	n._frapper(nin, garde, n.carac(nin))
+	var deux: int = garde.pv_max - garde.pv
+	ok = _dire("le ninja se cache, frappe double (%d puis %d) et se découvre" % [un, deux], cache_ok and un >= deux * 2 - 2 and n._ennemi_proche(garde, 8000, false) == nin) and ok
+	# Général Hiver, et valeur au combat : à coût égal contre l'autre unité unique
+	var st := Donnees.calculer("russie", [], 6, ["hiver"])
+	ok = _dire("le Général Hiver engourdit", st["special"]["hiver"] == 6) and ok
+	for age in [4, 7]:
+		for rang in 2:
+			var bilan := []
+			for civ in Donnees.civilisations:
+				var part := 0
+				for g in 6:
+					var s := Simulation.nouvelle(50 + g, [{"civ": civ, "niveau": 0}, {"civ": civ, "niveau": 0}], {"taille": 48, "age": age, "relief": "terres"})
+					var valeur := func(x: String) -> int: return s.cout(0, x).values().reduce(func(a, b): return a + b, 0)
+					var u: String = s.uniques_de(0)[rang]
+					var camps_ := [[], []]
+					for i in 1500 / int(valeur.call(u)):
+						camps_[g % 2].append(u)
+					var reste := 1500
+					var rg := 0
+					while reste > 0:
+						var x: String = ["melee", "tir", "lance", "monte", "tir"][rg % 5]
+						rg += 1
+						reste -= int(valeur.call(x))
+						camps_[1 - g % 2].append(x)
+					for j in 2:
+						var pl := s._places(Vector2i(24 + (7 if j else -7), 24), camps_[j].size())
+						var ids := []
+						for i in camps_[j].size():
+							ids.append(s._creer_unite(camps_[j][i], j, pl[i]).id)
+						s.commander({"j": j, "t": "aller", "ids": ids, "x": 24000, "y": 24000, "combat": true})
+					for i in 900:
+						s.avancer()
+					var r := [0, 0]
+					for j in 2:
+						for x in s.unites[j]:
+							if x.type != "villageois":
+								r[j] += int(valeur.call(x.type)) * x.pv / x.pv_max
+					part += 100 * r[g % 2] / maxi(1, r[0] + r[1])
+				bilan.append("%s %d %%" % [civ, part / 6])
+			print("  âge %d, %s contre une troupe variée du même prix : " % [age, ["ancienne unité unique", "nouvelle"][rang]], bilan)
+	return ok
 
 func _champions() -> bool:
 	## Un par civilisation, un seul à la fois, et de valeur comparable.

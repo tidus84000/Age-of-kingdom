@@ -220,7 +220,7 @@ static func _recompenser(s: Simulation, o: Dictionary) -> void:
 		"tourelles":
 			for j in s.adversaires(0):
 				for b in s.batiments[j]:
-					if b.type in ["tour", "iem"]:
+					if b.type == "tour":
 						b.panne = PLUS_TARD
 		"vents":
 			s.mission["vents"] = true
@@ -307,6 +307,13 @@ static func verifier(s: Simulation) -> void:
 				v.abri = 0
 		_copier(s, m)
 		_irradier(s)
+	if m.get("brouillage", false):  # les centres de la Cendre grillent ce qui approche
+		for b in s.batiments[1]:
+			if b.type == "serveur" and b.fini and b.pv > 0 and b.recharge == 0 and b.panne <= s.tour:
+				for u in s.unites[0]:
+					if u.pv > 0 and u.brouille <= s.tour and s.electronique(u) and s.distance(b, u) <= 9000:
+						s._impulsion(1, b, Vector2i(u.x, u.y), true)
+						break
 	_tenir(s, m)
 	# Vagues d'assaut
 	for i in e["vagues"].size():
@@ -437,7 +444,7 @@ static func avancement(s: Simulation, o: Dictionary) -> Array:
 	var n: int = o.get("n", 1)
 	match o["type"]:
 		"stock": return [mini(n, s.joueurs[0]["stock"][Donnees.ressources["ordre"].find(o["quoi"])]), n]
-		"nombre": return [mini(n, s.nombre(0, s.champion_de(0) if o["quoi"] == "champion" else (s.unique_de(0) if o["quoi"] == "unique" else o["quoi"]), true)), n]
+		"nombre": return [mini(n, s.nombre(0, s.champion_de(0) if o["quoi"] == "champion" else o["quoi"], true) if o["quoi"] != "unique" else s.uniques_de(0).reduce(func(a, x): return a + s.nombre(0, x, true), 0)), n]
 		"convertir": return [mini(n, s.mission.get("convertis", 0)), n]
 		"abri": return [mini(n, s.unites[0].filter(func(u): return u.type == "villageois" and u.abri > 0).size()), n]
 		"consigne":

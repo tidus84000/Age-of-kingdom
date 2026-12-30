@@ -7,7 +7,7 @@ enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CH
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger", "releve", "soin_t"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -61,6 +61,8 @@ var arret := false  # mine fermée ou fonderie éteinte
 var brouille := 0  # électronique hors service jusqu'à ce tour
 var charges := 0  # missiles prêts dans le silo
 var a_charger := 0  # missiles payés, qui attendent leur tour
+var soin_t := -10  # dernier soin d'un hospitalier : leurs soins ne s'ajoutent pas
+var releve := false  # guerrier de terre cuite : déjà tombé une fois
 var tri := 0  # mine : or en cours de tri, en centièmes
 var sens := 0  # 0 : pont le long de x, 1 : le long de y
 var fige := 0  # pris au piège jusqu'à ce tour

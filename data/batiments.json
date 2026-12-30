@@ -557,7 +557,7 @@
     "Citadelle-monde"
    ]
   ],
-  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois et forme ton unité unique et ton champion. Trois au plus.",
+  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois, forme les unités de ton peuple et étudie ses savoirs. Trois au plus.",
   "cout_ages": [
    [
     2,
@@ -595,6 +595,12 @@
    "repetition",
    "elephant",
    "samourai",
+   "hospitalier",
+   "plaines",
+   "orgue",
+   "terrecuite",
+   "chakram",
+   "ninja",
    "tortue",
    "aigle",
    "ours",
@@ -884,7 +890,7 @@
     "Cœur quantique"
    ]
   ],
-  "role": "Forme drones et robots, et pirate les bâtiments ennemis : 25 secondes de panne.",
+  "role": "Forme drones et robots, pirate un bâtiment (25 s de panne) ou lance une impulsion IEM sur tout ce qui est électronique.",
   "cout": {
    "metal": 350,
    "or": 250,
@@ -905,7 +911,11 @@
    "or": 120,
    "energie": 150
   },
-  "attente": 900
+  "attente": 900,
+  "iem": {
+   "or": 80,
+   "energie": 180
+  }
  },
  "dome": {
   "age": 8,
@@ -935,32 +945,6 @@
   "armure": 0,
   "limite": 3,
   "antiaerien": true
- },
- "iem": {
-  "age": 8,
-  "noms": [
-   [
-    8,
-    "Tour IEM"
-   ],
-   [
-    9,
-    "Générateur d'impulsion"
-   ]
-  ],
-  "role": "Se décharge toute seule : paralyse drones, robots, chars, avions et navires électroniques à 8 cases, et bloque le piratage alentour.",
-  "cout": {
-   "pierre": 120,
-   "metal": 280,
-   "energie": 200
-  },
-  "temps": 380,
-  "pv": 600,
-  "taille": 2,
-  "vision": 9,
-  "armure": 0,
-  "limite": 3,
-  "attente": 200
  },
  "pont": {
   "noms": [

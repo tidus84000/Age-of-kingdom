@@ -62,7 +62,7 @@ var _sur := Node2D.new()
 var _fumees := Node2D.new()
 var _feux: Node2D
 var _souffles: Array = []  # explosions de missiles
-var _impulsions: Array = []  # ondes des tours IEM
+var _impulsions: Array = []  # ondes des impulsions IEM
 var _eclairs: Array = []  # tirs des dômes
 var _mouettes: Array = []
 var _mouches: Array = []  # carcasses qui attirent les mouches
@@ -272,7 +272,19 @@ func est_visible(e: Entite) -> bool:
 		return true
 	if e.genre == Entite.BATIMENT:
 		return vus.has(e.id)
+	if e.type == "ninja" and sim.cache(e) and not _demasque(e):
+		return false
 	return _visible[(e.y / 1000) * N + e.x / 1000] == 255
+
+func _demasque(e: Entite) -> bool:
+	## Un ninja adverse tapi dans l'ombre ne se voit que de tout près.
+	for j in sim.joueurs.size():
+		if j == moi or not sim.ennemis(moi, j):
+			for l in [sim.unites[j], sim.batiments[j]]:
+				for x in l:
+					if x.pv > 0 and sim.distance(x, e) <= Simulation.OMBRE:
+						return true
+	return false
 
 func voit(x: int, y: int) -> bool:
 	return _visible[(y / 1000) * N + x / 1000] == 255
@@ -552,12 +564,12 @@ static func apparence(type: String, age: int, id := 0) -> String:
 		"chasseur": return "chasseur_%d" % (6 if age < 7 else (7 if age < 9 else 9))
 		"bombardier": return "bombardier_%d" % (5 if age < 6 else (6 if age < 8 else age))
 		"pretre": return "pretre_%d" % (2 if age < 5 else (5 if age < 8 else 8))
-		"paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai": return "%s_%d" % [type, 0 if age < 6 else 1]
+		"paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja": return "%s_%d" % [type, 0 if age < 6 else 1]
 		"eglise", "universite": return "%s_%d" % [type, 3 if age < 5 else (5 if age < 8 else 8)]
 		"aerodrome": return "aerodrome_%d" % (4 if age < 6 else (6 if age < 9 else 9))
 		"port": return "port_%d" % [0, 0, 3, 3, 3, 5, 5, 5, 8, 8][age]
 		"centrale", "silo": return "%s_%d" % [type, 7 if age < 9 else 9]
-		"serveur", "dome", "iem", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
+		"serveur", "dome", "drone", "robot": return "%s_%d" % [type, 8 if age < 9 else 9]
 		"cargo": return "cargo_%d" % (6 if age < 8 else mini(age, 9))
 		"helico": return "helico_%d" % clampi(age, 7, 9)
 		"chateau": return "chateau_%d" % maxi(age, 2)
@@ -970,7 +982,7 @@ func _animer(e: Entite, v: Dictionary) -> void:
 			for s in x.slice(1):
 				s.frame = k + v.get("ligne", 1) * col
 	var touche := e.vu_t > 0 and sim.tour - e.vu_t < 2
-	n.modulate = Color(1.5, 1.35, 1.3) if touche else Color.WHITE
+	n.modulate = Color(1.5, 1.35, 1.3) if touche else (Color(0.75, 0.8, 1.0, 0.5) if e.type == "ninja" and sim.cache(e) else Color.WHITE)
 	if v.has("charge"):
 		var p: Sprite2D = v["charge"]
 		p.visible = e.charge > 3000 and e.etat != Entite.RECOLTE
@@ -1140,12 +1152,17 @@ func evenement(ev: Dictionary) -> void:
 				Son.frapper("choc_explosion", 5.0, _cote(ou), 0)
 				Son.jouer("ecroulement", 2, 0)
 				Son.vibrer(300)
+		"releve":
+			var pr := vers_ecran(ev["x"], ev["y"])
+			eclats(pr, 14, Color("c98a5a"))
+			if ecran.has_point(pr):
+				Son.jouer("fini", -10, 400)
 		"iem":
 			var o := vers_ecran(ev["x"], ev["y"])
 			_impulsions.append({"p": o, "t": 0.0})
 			for i in ev["ids"].slice(0, 12):
 				if sim.ents.has(i):
-					_eclairs.append({"a": o + Vector2(0, -120), "b": pos(sim.ents[i]) + hauteur(sim.ents[i]) + Vector2(0, -24), "t": 0.0, "fin": true})
+					_eclairs.append({"a": o + Vector2(0, -260), "b": pos(sim.ents[i]) + hauteur(sim.ents[i]) + Vector2(0, -24), "t": 0.0, "fin": true})
 			if ecran.has_point(o):
 				Son.frapper("choc_explosion", -7.0, 0.0, 0)
 		"intercepte":
@@ -1401,6 +1418,8 @@ func _parachute(p: Vector2, e: Entite) -> void:
 	if k <= 0.0:
 		return
 	var c := p + Vector2(3.0 * sin(temps * 2.6 + e.id), -66)
+	if k < 0.1:
+		return  # la toile ne fait que sortir du sac
 	var l := 27.0 * k
 	var h := 21.0 * k
 	var col: Color = couleur(e.joueur)
@@ -1496,8 +1515,8 @@ func _dessiner_dessous() -> void:
 			_ellipse(_sous, pos(e) + (hauteur(e) if not e.type in Simulation.AVIATION else Vector2.ZERO), 56 if e.type in ["mammouth", "rhinolaineux"] or sim.carac(e).get("champion", false) else (34 if sim.carac(e).get("gros", false) or e.type in LOURDS else (28 if dense(e) else 17)), Color.WHITE if e.joueur == moi else Style.ROUGE, 2.5)
 		else:
 			losange(_sous, e.cx, e.cy, e.taille, Color.WHITE, false)
-			if e.type in ["iem", "dome"]:
-				_ellipse(_sous, vers_ecran(e.x, e.y), 68.0 * (Simulation.RAYON_IEM if e.type == "iem" else Simulation.ABRI_DOME) / 1000.0, Color(0.4, 0.85, 1, 0.6), 4)
+			if e.type == "dome":
+				_ellipse(_sous, vers_ecran(e.x, e.y), 68.0 * Simulation.ABRI_DOME / 1000.0, Color(0.4, 0.85, 1, 0.6), 4)
 			if e.ralliement.x >= 0 and e.joueur == moi:
 				_sous.draw_dashed_line(vers_ecran(e.x, e.y), vers_ecran(e.ralliement.x, e.ralliement.y), Color(1, 1, 1, 0.6), 2, 10)
 	_dessiner_consignes()

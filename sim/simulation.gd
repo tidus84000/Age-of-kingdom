@@ -41,8 +41,10 @@ const RECHARGE_DOME := 600
 const LOIN := 45  # cases entre un gisement et le dépôt, quand le joueur insiste
 const SERRES := 8  # récolteurs par gisement, dans le même cas
 const PANNE := 250
-const RAYON_IEM := 8000
-const CHOC_IEM := 60  # tours de paralysie ; drones et robots restent plus longtemps à terre
+const RAYON_IEM := 5000
+const RECHARGE_IEM := 600
+const OMBRE := 2500  # distance à laquelle on démasque un ninja
+const CHOC_IEM := 80  # tours de paralysie ; drones et robots restent plus longtemps à terre
 const BESTIAIRE := ["ours", "dragon", "tigre", "renard", "aigle", "tortue"]  # champions sans la moindre puce
 const SOUTE_SILO := 3
 const SALVE := 30  # entre deux missiles déjà chargés
@@ -504,10 +506,14 @@ func cout(j: int, type: String) -> Dictionary:
 	return stats[j][type]["cout"]
 
 func unique_de(j: int) -> String:
+	## La première des deux ; voir uniques_de().
 	for x in Donnees.unites:
 		if Donnees.unites[x].get("civ", "") == joueurs[j]["civ"] and Donnees.unites[x].get("unique", false):
 			return x
 	return ""
+
+func uniques_de(j: int) -> Array:
+	return Donnees.unites.keys().filter(func(x): return Donnees.unites[x].get("civ", "") == joueurs[j]["civ"] and Donnees.unites[x].get("unique", false))
 
 func champion_de(j: int) -> String:
 	for x in Donnees.unites:
@@ -549,7 +555,7 @@ func techs_de(j: int, type: String) -> Array:
 	## Améliorations que ce bâtiment peut encore rechercher aujourd'hui.
 	return Donnees.technologies.keys().filter(func(x):
 		var d: Dictionary = Donnees.technologies[x]
-		return d["batiment"] == type and d["age"] <= age_vecu(j) and not x in joueurs[j]["techs"] and not en_recherche(j, x))
+		return d["batiment"] == type and d.get("civ", joueurs[j]["civ"]) == joueurs[j]["civ"] and d["age"] <= age_vecu(j) and not x in joueurs[j]["techs"] and not en_recherche(j, x))
 
 func peut_payer(j: int, c: Dictionary) -> bool:
 	for i in NB_RES:
@@ -920,6 +926,8 @@ func _executer(c: Dictionary) -> void:
 				_morts = true
 		"tirer":  # missile du silo, ou piratage du centre de données
 			_tirer(j, ents.get(c["batiment"]), Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1)), ents.get(c["cible"]))
+		"impulsion":
+			_impulsion(j, ents.get(c["batiment"]), Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1)))
 		"charger":
 			var b: Entite = ents.get(c["batiment"])
 			if peut_charger(j, b) and peut_payer(j, carac(b)["tir"]):
@@ -1733,6 +1741,11 @@ func _enterrer() -> void:
 		var e: Entite = ents[id]
 		if e.pv > 0 and (e.genre != Entite.GISEMENT or e.quantite > 0):
 			continue
+		if e.genre == Entite.UNITE and not e.releve and e.joueur >= 0 and carac(e).has("releve") and not joueurs[e.joueur]["elimine"]:
+			e.releve = true
+			e.pv = e.pv_max * carac(e)["releve"] / 100
+			evenements.append({"t": "releve", "x": e.x, "y": e.y, "id": e.id, "j": e.joueur})
+			continue
 		ents.erase(id)
 		match e.genre:
 			Entite.UNITE:
@@ -2439,7 +2452,7 @@ func _inaugurer(u: Entite, b: Entite) -> void:
 # ---------------------------------------------------------------- combat
 
 func _guerrier(u: Entite) -> void:
-	if (tour + u.id) % 10 == 0 and carac(u).get("champion", false):
+	if (tour + u.id) % 10 == 0 and (carac(u).get("champion", false) or carac(u).get("talent", false)):
 		_champion(u)
 	if a_sec(u) and u.etat != Entite.MARCHE:
 		_rearmer(u)
@@ -2854,34 +2867,36 @@ func electronique(e: Entite) -> bool:
 	return e.joueur >= 0 and joueurs[e.joueur]["age"] >= 8 and not e.type in BESTIAIRE \
 		and (carac(e).get("famille", "") in ["engins", "montes", "aviation", "marine"] or e.type in ["charrette", "peche"])
 
-func brouilleur(j: int, x: int, y: int) -> Entite:
-	## La tour IEM du joueur j qui couvre cet endroit, s'il y en a une en marche.
-	for b in batiments[j]:
-		if b.type == "iem" and b.fini and b.pv > 0 and b.panne <= tour and maxi(absi(b.x - x), absi(b.y - y)) <= RAYON_IEM:
-			return b
-	return null
+func peut_brouiller(j: int, b: Entite) -> bool:
+	return b != null and b.joueur == j and b.type == "serveur" and b.fini and b.pv > 0 and b.panne <= tour and b.recharge == 0 and peut_payer(j, carac(b)["iem"])
 
-func _impulsion(b: Entite) -> void:
-	var touches := []
-	for j in _adversaires[b.joueur]:
-		for u in unites[j]:
-			if u.pv > 0 and u.abri == 0 and distance(b, u) <= RAYON_IEM and electronique(u):
-				touches.append(u)
-	if touches.is_empty():
+func _impulsion(j: int, b: Entite, p: Vector2i, gratuite := false) -> void:
+	## Le centre de données grille un endroit de la carte : machines paralysées, tourelles et bâtiments électroniques en panne.
+	if not gratuite and not peut_brouiller(j, b):
 		return
-	b.recharge = carac(b)["attente"]
+	if not gratuite:
+		_payer(j, carac(b)["iem"])
+	b.recharge = RECHARGE_IEM if not gratuite else 220
 	var ids := []
-	for u in touches:
-		var puce: bool = u.type in ["drone", "robot"]
-		u.brouille = tour + (CHOC_IEM * 2 if puce else (CHOC_IEM / 2 if carac(u).get("champion", false) or u.type == "titan" else CHOC_IEM))
-		if puce:  # rien d'autre que de l'électronique : ils grillent en partie
-			u.pv -= u.pv_max * 35 / 100
-			u.vu_t = tour
-			if u.pv <= 0:
-				_morts = true
-				joueurs[b.joueur]["bilan"]["tues"] += 1
-		ids.append(u.id)
-	evenements.append({"t": "iem", "j": b.joueur, "x": b.x, "y": b.y, "ids": ids})
+	for a in _adversaires[j]:
+		for u in unites[a]:
+			if u.pv <= 0 or u.abri != 0 or maxi(absi(u.x - p.x), absi(u.y - p.y)) > RAYON_IEM or not electronique(u):
+				continue
+			var puce: bool = u.type in ["drone", "robot"]
+			u.brouille = tour + (CHOC_IEM * 3 / 2 if puce else (CHOC_IEM / 2 if carac(u).get("champion", false) or u.type == "titan" else CHOC_IEM))
+			if puce:  # rien d'autre que de l'électronique : ils grillent en partie
+				u.pv -= u.pv_max * 35 / 100
+				u.vu_t = tour
+				if u.pv <= 0:
+					_morts = true
+					joueurs[j]["bilan"]["tues"] += 1
+			ids.append(u.id)
+		if joueurs[a]["age"] >= 8 and stats[a]["special"]["parefeu"] == 0:
+			for v in batiments[a]:
+				if v.type in ["tour", "serveur", "silo", "dome", "aerodrome", "centrale"] and v.fini and v.pv > 0 and maxi(absi(v.x - p.x), absi(v.y - p.y)) <= RAYON_IEM:
+					v.panne = maxi(v.panne, tour + CHOC_IEM)
+					ids.append(v.id)
+	evenements.append({"t": "iem", "j": j, "x": p.x, "y": p.y, "ids": ids})
 
 func piratable(j: int, v: Entite) -> bool:
 	return v != null and v.genre == Entite.BATIMENT and v.fini and v.pv > 0 and ennemis(j, v.joueur) and not v.type in PASSIFS and not v.type in ["fusee", "champ"]
@@ -2894,8 +2909,6 @@ func _tirer(j: int, b: Entite, p: Vector2i, v: Entite) -> void:
 		evenements.append({"t": "missile", "j": j, "x": p.x, "y": p.y, "x0": b.x, "y0": b.y})
 	elif not piratable(j, v):
 		return
-	elif brouilleur(v.joueur, v.x, v.y) != null:
-		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y, "iem": true})
 	elif stats[v.joueur]["special"]["parefeu"] > 0:
 		evenements.append({"t": "parefeu", "j": j, "cj": v.joueur, "x": v.x, "y": v.y})
 	else:
@@ -3162,6 +3175,8 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 					continue
 				for v in zone[sx * 64 + sy]:
 					if absi(v.x - u.x) < md and absi(v.y - u.y) < md and v.pv > 0:
+						if v.type == "ninja" and distance(u, v) > OMBRE and cache(v):
+							continue
 						# À distance égale, les guerriers passent avant les villageois
 						var d := distance(u, v) + (1500 if v.type == "villageois" else 0)
 						if d < md:
@@ -3288,12 +3303,18 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	force = force * (bonus.get("batiment", 100) if v.genre == Entite.BATIMENT else bonus.get(v.type, bonus.get(cv.get("classe", ""), 100))) / 100
 	if cv.get("unique", false):
 		force = force * bonus.get("unique", 100) / 100
+	if c.get("furtif", false):
+		if cache(a):
+			force *= 2  # le premier coup part de l'ombre
+		a.vu_t = tour
+	if a.genre == Entite.BATIMENT and v.genre == Entite.UNITE:
+		v.recharge += stats[a.joueur]["special"]["hiver"] if a.joueur >= 0 else 0
 	if c.get("rage", false):
 		force += force * (a.pv_max - a.pv) / a.pv_max  # jusqu'au double, au bord de la mort
 	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100)
 	var deja := v.pv <= 0
 	v.pv -= degats
-	if c.get("champion", false):
+	if c.get("champion", false) or c.get("talent", false):
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][mini(9, joueurs[maxi(0, a.joueur)]["age"])]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
@@ -3340,11 +3361,21 @@ func _prouesse(a: Entite, v: Entite, c: Dictionary, degats: int) -> void:
 			_morts = true
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 
+func cache(u: Entite) -> bool:
+	## Un ninja qui n'a ni frappé ni été touché depuis quatre secondes se fond dans l'ombre.
+	return u.genre == Entite.UNITE and carac(u).get("furtif", false) and (u.vu_t == 0 or tour - u.vu_t > 40)
+
 func _champion(u: Entite) -> void:
 	## Pouvoirs permanents, une fois par seconde.
 	var c := carac(u)
 	if c.has("regeneration") and u.pv < u.pv_max:
 		u.pv = mini(u.pv_max, u.pv + u.pv_max * c["regeneration"] / 1000)
+	if c.has("aura"):
+		for l in unites:
+			for v in l:
+				if v.pv > 0 and v.pv < v.pv_max and v.abri == 0 and v.joueur >= 0 and not ennemis(u.joueur, v.joueur) and v.id != u.id and tour - v.soin_t >= 10 and distance(u, v) <= 3000:
+					v.soin_t = tour
+					v.pv = mini(v.pv_max, v.pv + v.pv_max * c["aura"] / 1000)
 	if c.has("charme") and ((tour + u.id) / 10) % (c["charme"] / 10) == 0 and population(u.joueur) < plafond(u.joueur):
 		var mieux: Entite = null
 		var md := 5000
@@ -3378,8 +3409,6 @@ func _batiment(b: Entite) -> void:
 		b.charges += 1
 		b.recharge = carac(b)["attente"]
 		evenements.append({"t": "charge", "j": b.joueur, "n": b.charges})
-	elif b.type == "iem" and pret and (tour + b.id) % 5 == 0:
-		_impulsion(b)
 	if b.type == "mine":
 		Economie.forer(self, b)
 		if not ents.has(b.id):

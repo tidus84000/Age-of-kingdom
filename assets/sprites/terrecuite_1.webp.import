@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://krek78sril7s"
-path="res://.godot/imported/iem_9.webp-cec5e0d7014f0a21c0b4ad4bdb18bd58.ctex"
+uid="uid://bv7syi58x38nn"
+path="res://.godot/imported/terrecuite_1.webp-feeba27d8d960ae8abedc2dd69708942.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/sprites/iem_9.webp"
-dest_files=["res://.godot/imported/iem_9.webp-cec5e0d7014f0a21c0b4ad4bdb18bd58.ctex"]
+source_file="res://assets/sprites/terrecuite_1.webp"
+dest_files=["res://.godot/imported/terrecuite_1.webp-feeba27d8d960ae8abedc2dd69708942.ctex"]
 
 [params]
 

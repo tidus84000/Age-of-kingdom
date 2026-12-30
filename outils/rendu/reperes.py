@@ -83,7 +83,7 @@ def dome(p):  # bouclier
 def tour(p):  # viseur
     p.rond(0, 0, 10, e=3); p.rond(0, 0, 2.6)
     for k in range(4): p.tourner(k * math.pi / 2, lambda: p.trait([(0, -7), (0, -16)], 3))
-def iem(p):  # éclair au milieu de ses ondes
+def iem(p):  # éclair au milieu de ses ondes : l'impulsion du centre de données
     p.plein([(2, -11), (-6, 2), (-1, 2), (-2, 11), (6, -3), (1, -3)])
     for r in (11, 16): [p.rond(0, 0, r, e=2.8, a0=m - .62, a1=m + .62) for m in (0, math.pi)]
 def station(p):  # astéroïde et anneau

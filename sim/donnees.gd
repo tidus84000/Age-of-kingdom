@@ -13,7 +13,7 @@ static var campagne: Dictionary = _lire("campagne")
 static var technologies: Dictionary = _lire("technologies")
 static var planetes: Array = _lire("planetes")["planetes"]
 
-const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu", "butin", "mine", "mine_places", "mine_galerie", "mine_tri", "mine_foreuse"]
+const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu", "butin", "mine", "mine_places", "mine_galerie", "mine_tri", "mine_foreuse", "hiver"]
 
 static func _lire(nom: String) -> Dictionary:
 	var texte := FileAccess.get_file_as_string("res://data/%s.json" % nom)
@@ -132,7 +132,7 @@ static func texte_tech(x: String, age: int) -> String:
 			n = _a_l_age(unites[cle]["formes"].map(func(f): return [f["age"], f["pluriel"]]), age)
 		else:
 			n = _a_l_age(batiments[cle]["pluriels"], age)
-		t = t.replace("{%s}" % cle, n if i == 0 else n.to_lower())
+		t = t.replace("{%s}" % cle, n if i == 0 or t.substr(maxi(0, i - 2), 2) == ". " else n.to_lower())
 	return t
 
 static var _puissance: Array = []

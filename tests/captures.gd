@@ -722,6 +722,7 @@ func _derouler() -> void:
 	await etoiles()
 	await ecussons()
 	await electronique()
+	await chateau_unique()
 	await zone()
 	await progression()
 	await histoire()
@@ -1849,18 +1850,49 @@ func ecussons() -> void:
 	e.quitter.emit()
 	await attendre(0.3)
 
+func chateau_unique() -> void:
+	## Les six nouvelles unités uniques, et le château qui les forme.
+	for a in [4, 7]:
+		p.nouvelle([{"civ": "russie", "niveau": 0}, {"civ": "chine", "niveau": 0}], {"taille": 48, "age": a, "relief": "terres"})
+		var e: Partie = p.ecran
+		var s: Simulation = e.sim
+		riche(e)
+		e.monde.tout_reveler()
+		var ou: Vector2i = s._places(Vector2i(24, 24), 1)[0]
+		var pl := s._places(ou, 40)
+		var n := 0
+		for x in ["hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja"]:
+			for i in 3:
+				s._creer_unite(x, 0, pl[n * 2])
+				n += 1
+		e.centre = Monde.vers_ecran(ou.x * 1000, ou.y * 1000)
+		e.zoom = 1.5
+		avancer(3)
+		await attendre(0.4)
+		await image("i0_uniques_%d" % a)
+		Mission._poser(s, 0, "chateau", s.departs[0] + Vector2i(2, 2), 6)
+		var ch: Entite = s.batiments[0].filter(func(b): return b.type == "chateau")[0]
+		e.centre = Monde.vers_ecran(ch.x, ch.y)
+		e.zoom = 1.0
+		e.selectionner([ch.id])
+		await attendre(0.4)
+		verifier("château : deux unités uniques à former", s.stats[0]["chateau"]["forme"].filter(func(x): return s.debloque(0, x) and Donnees.unites[x].get("unique", false)).size() == 2)
+		await image("i1_chateau_%d" % a)
+		e.quitter.emit()
+		await attendre(0.3)
+
 func electronique() -> void:
-	## Tour IEM en action, et silo que l'on remplit d'avance.
+	## Impulsion IEM, et silo que l'on remplit d'avance.
 	p.nouvelle([{"civ": "inde", "niveau": 0}, {"civ": "russie", "niveau": 0}], {"taille": 48, "age": 8, "relief": "terres"})
 	var e: Partie = p.ecran
 	var s: Simulation = e.sim
 	var d: Vector2i = s.departs[0] + Vector2i(1, 1)
 	riche(e)
-	for x in ["silo", "iem"]:
+	for x in ["silo", "serveur"]:
 		Mission._poser(s, 0, x, d, 5)
 	e.monde.tout_reveler()
 	var silo: Entite = s.batiments[0].filter(func(b): return b.type == "silo")[0]
-	var iem: Entite = s.batiments[0].filter(func(b): return b.type == "iem")[0]
+	var iem: Entite = s.batiments[0].filter(func(b): return b.type == "serveur")[0]
 	e.zoom = 1.0
 	e.centre = Monde.vers_ecran(silo.x, silo.y)
 	e.selectionner([silo.id])
@@ -1876,9 +1908,16 @@ func electronique() -> void:
 	Mission._garnison(s, 1, Vector2i(iem.cx + 4, iem.cy + 4), {"drone": 4, "monte": 2, "robot": 1}, false)
 	e.selectionner([iem.id])
 	e.centre = Monde.vers_ecran(iem.x, iem.y)
-	avancer(6)
+	iem.recharge = 0
+	e.hud.rafraichir()
+	await attendre(0.2)
+	await image("h3_centre")
+	await bouton("Impulsion")
+	verifier("impulsion : on choisit où", e.hud.tir == iem.id and e.hud.iem)
+	e._viser(null, Monde.vers_ecran(iem.x + 4000, iem.y + 4000), Vector2(iem.x + 4000, iem.y + 4000))
+	avancer(2)
 	await attendre(0.25)
-	verifier("impulsion partie", iem.recharge > 0)
+	verifier("impulsion partie", iem.recharge > 0 and s.unites[1].any(func(u): return u.brouille > s.tour))
 	await image("h1_iem")
 	await attendre(0.8)
 	await image("h2_iem")

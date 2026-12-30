@@ -485,7 +485,7 @@ static func bataille(camps: Array, options: Dictionary) -> Simulation:
 		for i in armees[j]:
 			var type: String = ["melee", "tir", "lance", "monte", "tir", "siege"][i % 6]
 			if i == 11:
-				type = s.unique_de(j)
+				type = s.uniques_de(j)[i % 2]
 			s._creer_unite(type, j, places[i])
 		if options["champion"] == j:
 			s._creer_unite(s.champion_de(j), j, s._places(d + vers, 1)[0])

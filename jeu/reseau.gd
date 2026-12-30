@@ -34,7 +34,7 @@ const CHAMPS := {  # ordres acceptés d'un autre joueur, et leurs contenus
 	"annuler": {"batiment": TYPE_INT}, "ralliement": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT}, "repartition": {"poids": TYPE_ARRAY},
 	"echanger": {"de": TYPE_INT, "vers": TYPE_INT}, "evoluer": {"voie": TYPE_STRING}, "detruire": {"cible": TYPE_INT}, "abandonner": {},
 	"annuler_etude": {"tech": TYPE_STRING, "batiment": TYPE_INT}, "rechercher": {"tech": TYPE_STRING, "batiment": TYPE_INT}, "embarquer": {"ids": TYPE_ARRAY, "cibles": TYPE_ARRAY},
-	"charger": {"batiment": TYPE_INT}, "tirer": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT, "cible": TYPE_INT}, "debarquer": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT}}
+	"impulsion": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT}, "charger": {"batiment": TYPE_INT}, "tirer": {"batiment": TYPE_INT, "x": TYPE_INT, "y": TYPE_INT, "cible": TYPE_INT}, "debarquer": {"ids": TYPE_ARRAY, "x": TYPE_INT, "y": TYPE_INT}}
 
 var hote := false
 var moi := 0
