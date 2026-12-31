@@ -107,9 +107,9 @@ func _ready() -> void:
 	var i := Image.create_from_data(N, N, false, Image.FORMAT_L8, explore)
 	_tex_vue = ImageTexture.create_from_image(i)
 	_tex_avant = ImageTexture.create_from_image(i)
-	var eau := Image.create(N, N, false, Image.FORMAT_L8)
+	var eau := Image.create(N, N, false, Image.FORMAT_RG8)
 	for p in sim.eau:
-		eau.set_pixel(p.x, p.y, Color.WHITE)
+		eau.set_pixel(p.x, p.y, Color(1, 1 if sim.gues.has(p) else 0, 0))
 	_tex_terrain = ImageTexture.create_from_image(eau)
 	_tex_voirie = ImageTexture.create_from_image(Image.create(N * V, N * V, false, Image.FORMAT_RG8))
 	var sol := _plan("sol", 0)
@@ -398,6 +398,14 @@ func _process(dt: float) -> void:
 	_feux.queue_redraw()
 	_sous.queue_redraw()
 	_sur.queue_redraw()
+
+func _sillage(c: Vector2, id: int) -> void:
+	## Des ronds dans l'eau autour des roues.
+	for i in 3:
+		var t := fposmod(temps * 0.8 + i / 3.0 + id * 0.17, 1.0)
+		_sous.draw_set_transform(c, 0, Vector2(1, 0.5))
+		_sous.draw_arc(Vector2.ZERO, 22 + 34 * t, 0, TAU, 28, Color(0.92, 0.98, 1.0, 0.75 * (1.0 - t)), 3.0, true)
+	_sous.draw_set_transform(Vector2.ZERO)
 
 func remplacer(s: Simulation) -> void:
 	## Partie en réseau : l'hôte a renvoyé l'état exact, on redessine tout.
@@ -1459,6 +1467,11 @@ func _dessiner_mer() -> void:
 				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
 				_sous.draw_circle(Vector2.ZERO, 54.0 if u.type == "vaisseau" else 34.0 if u.type in ["bombardier", "cargo"] else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
 				_sous.draw_set_transform(Vector2.ZERO)
+	if not sim.gues.is_empty():
+		for liste in sim.unites:
+			for u in liste:
+				if u.type == "rover" and u.abri == 0 and est_visible(u) and sim.a_gue(u):
+					_sillage(pos(u), u.id)
 	if sim.mers.is_empty():
 		return
 	_mouettes.clear()

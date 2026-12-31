@@ -658,7 +658,10 @@ func _tap(p: Vector2) -> void:
 			hud.rafraichir()
 			return
 	if not miennes.is_empty():
-		if e and (Simulation.est_animal(e.type) or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
+		if e and e.joueur == moi and e.genre == Entite.UNITE and not e.id in miennes and sim.soute(e) > sim.abrites(e) and miennes.any(func(i): return sim.embarquable(sim.ents[i], e)):
+			embarquer(miennes + [e.id])
+			monde.marquer(monde.pos(e), Style.VERT)
+		elif e and (Simulation.est_animal(e.type) or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
 			_crier(miennes, true)
@@ -686,8 +689,11 @@ func _tap(p: Vector2) -> void:
 		else:
 			# Un ordre de marche va jusqu'au bout ; le mode combat s'arrête pour se battre
 			var case_but := Vector2i(int(but.x) / 1000, int(but.y) / 1000)
-			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
+			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].type != "rover" and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
 				hud.message("La mer barre la route : il faut un transport (port), ou un pont", Style.OCRE)
+			var rover: Array = miennes.filter(func(i): return sim.ents[i].type == "rover")
+			if not rover.is_empty() and sim.dedans(case_but) and not sim._joignable(sim.ents[rover[0]], case_but):
+				hud.message("Trop profond : un rover ne passe que l'eau claire, à deux cases des rives" if not sim.eau.is_empty() else "Le rover ne peut pas aller là", Style.OCRE)
 			ordre({"t": "assaut" if hud.combat else "aller", "ids": miennes, "x": int(but.x), "y": int(but.y)})
 			monde.marquer(m, Style.VERT)
 			_crier(miennes, _ennemi_vers(but))
@@ -792,18 +798,36 @@ func transports() -> Array:
 	## Bateaux et appareils où il reste de la place.
 	return sim.unites[moi].filter(func(u): return sim.soute(u) > sim.abrites(u))
 
+func peut_embarquer(ids: Array) -> bool:
+	return transports().any(func(b): return ids.any(func(i): return i != b.id and sim.ents[i].abri == 0 and sim.embarquable(sim.ents[i], b)))
+
+func charger(rovers: Array) -> void:
+	## Les guerriers à pied les plus proches montent dans les rovers choisis.
+	var libres := rovers.filter(func(i): return sim.soute(sim.ents[i]) > sim.abrites(sim.ents[i]))
+	if libres.is_empty():
+		return
+	var r: Entite = sim.ents[libres[0]]
+	var gens: Array = sim.unites[moi].filter(func(u): return u.abri == 0 and u.etat != Entite.EMBARQUE and u.id != sim.mission.get("vip", 0) and sim.embarquable(u, r) and sim.distance(u, r) < 25000)
+	if gens.is_empty():
+		hud.message("Aucun guerrier à pied assez près : les montures et les engins ne montent pas", Style.ROUGE)
+		return
+	gens.sort_custom(func(a, b): return sim.distance(a, r) < sim.distance(b, r) or (sim.distance(a, r) == sim.distance(b, r) and a.id < b.id))
+	var nb: int = libres.reduce(func(t, i): return t + sim.soute(sim.ents[i]) - sim.abrites(sim.ents[i]), 0)
+	ordre({"t": "embarquer", "ids": gens.slice(0, nb).map(func(u): return u.id), "cibles": libres})
+	hud.message("En voiture !")
+
 func embarquer(ids: Array) -> void:
 	## Vers les transports choisis, sinon vers les plus proches. Montures et engins ne vont que sur les bateaux.
-	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].abri == 0)
+	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].abri == 0 and sim.ents[i].type != "rover")
 	if gens.is_empty():
 		return
 	var u0: Entite = sim.ents[gens[0]]
 	var libres := transports()
 	if libres.is_empty():
-		hud.message("Aucun transport libre : forme-en un au port ou à l'aérodrome", Style.ROUGE)
+		hud.message("Aucun transport libre : forme-en un au port, à l'aérodrome ou à l'atelier", Style.ROUGE)
 		return
-	# Un hélicoptère qui n'a pas été choisi ne vient qu'en dernier recours
-	var rang := func(b: Entite) -> int: return (0 if b.id in ids else 10000000) + sim.distance(u0, b) + (60000 if b.type == "helico" else 0)
+	# Un hélicoptère ou un rover qui n'a pas été choisi ne vient qu'en dernier recours
+	var rang := func(b: Entite) -> int: return (0 if b.id in ids else 10000000) + sim.distance(u0, b) + (60000 if b.type in ["helico", "rover"] else 0)
 	libres.sort_custom(func(a, b): return rang.call(a) < rang.call(b))
 	var reste := gens.duplicate()
 	var cibles := []
@@ -815,7 +839,7 @@ func embarquer(ids: Array) -> void:
 		for i in pris:
 			reste.erase(i)
 	if cibles.is_empty():
-		hud.message("Montures et engins ne prennent que le bateau", Style.ROUGE)
+		hud.message("Rien pour les emmener : montures et engins ne prennent que le bateau, un rover que des guerriers", Style.ROUGE)
 		return
 	ordre({"t": "embarquer", "ids": gens, "cibles": cibles})
 	if reste.is_empty():

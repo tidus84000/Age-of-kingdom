@@ -152,7 +152,7 @@ static func poser(s: Simulation, c: Vector2i) -> void:
 	var ferme := b == null or not marchable(b)
 	s.grille.set_point_solid(c, ferme)
 	for q in s._grilles:
-		s._grilles[q].set_point_solid(c, ferme or (q >= Simulation.LOURDES and b.palier == 0))
+		s._grilles[q].set_point_solid(c, (ferme or (q >= Simulation.LOURDES and b.palier == 0)) and not (q >= Simulation.AMPHIBIES and s.gues.has(c)))
 	if s.mers.has(c):
 		var barre := b != null and bas(b) and b.levis != LEVE
 		s._mer.set_point_solid(c, barre or (b == null and s.banc_en(c) != null))

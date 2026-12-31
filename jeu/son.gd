@@ -216,14 +216,19 @@ static func villageois(qui: int, theme: String, ecart := 2500) -> void:
 		return
 	_dire("%s_%s" % ["h" if qui % 2 == 0 else "f", theme], NOMBRES[theme], ecart)
 
+static func voix_de(ligne: String, age: int) -> String:
+	if ligne in ["villageois", "peche", "rover", "charrette", "marchand"]:
+		return ""  # des ouvriers : ils parlent comme les villageois
+	return "blinde" if ligne == "monte" and age >= 6 else {"titan": "blinde", "vaisseau": "siege", "heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "cargo": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
+		"paladin": "monte" if age < 6 else "blinde", "trappeur": "tir", "droujinnik": "melee", "repetition": "tir", "elephant": "monte" if age < 6 else "blinde", "samourai": "melee", "hospitalier": "melee", "plaines": "monte" if age < 6 else "blinde", "orgue": "siege", "terrecuite": "melee", "chakram": "tir", "ninja": "melee", "tortue": "siege", "aigle": "tir", "ours": "monte", "dragon": "monte", "tigre": "monte", "renard": "melee"}.get(ligne, ligne)
+
 static func guerrier(ligne: String, age: int, attaque: bool) -> void:
-	if ligne == "peche":
+	if ligne in ["peche", "rover", "charrette", "marchand"]:
 		villageois(randi(), "ordre")
 		return
 	if _dire_etranger("s", "attaque" if attaque else "pret", 1500):
 		return
-	var l: String = "blinde" if ligne == "monte" and age >= 6 else {"heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "cargo": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
-		"paladin": "monte" if age < 6 else "blinde", "trappeur": "tir", "droujinnik": "melee", "repetition": "tir", "elephant": "monte" if age < 6 else "blinde", "samourai": "melee", "hospitalier": "melee", "plaines": "monte" if age < 6 else "blinde", "orgue": "siege", "terrecuite": "melee", "chakram": "tir", "ninja": "melee", "tortue": "siege", "aigle": "tir", "ours": "monte", "dragon": "monte", "tigre": "monte", "renard": "melee"}.get(ligne, ligne)
+	var l := voix_de(ligne, age)
 	_dire("%s_%s" % [l, "attaque" if attaque else "choisi"], 3 if attaque else 2, 1500)
 
 static func _dire(nom: String, nombre: int, ecart: int) -> int:

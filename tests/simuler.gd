@@ -1167,7 +1167,67 @@ func _rovers() -> bool:
 	for i in 400:
 		s.avancer()
 	ok = _dire("rover : reparti au travail", r.etat != Entite.REPOS) and ok
-	return ok
+	# Jamais avant le décollage : ni dans la campagne, ni dans une partie libre où la fusée n'est pas partie
+	var trop_tot := []
+	for i in Donnees.campagne["missions"].size():
+		var o := Mission.options(i, "inde", 1)
+		if Simulation.nouvelle(int(Donnees.campagne["missions"][i]["graine"]), o[0], o[1]).debloque(0, "rover"):
+			trop_tot.append(i)
+	var sol: Simulation = libre.call(9)
+	ok = _dire("rover : jamais avant le décollage %s" % str(trop_tot), trop_tot.is_empty() and sol.age_max(0) == Simulation.FUSEE and not sol.debloque(0, "rover")) and ok
+	# À trois dedans, et les roues dans l'eau
+	for g in 30:
+		var l := Simulation.nouvelle(g, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 10, "relief": "iles", "apres": true})
+		var trajet := []  # deux terres séparées, à portée de rover
+		var rv := l._creer_unite("rover", 0, l._places(l.departs[0] + Vector2i(4, 4), 1)[0])
+		for x in 64:
+			for y in 64:
+				var q := Vector2i(x, y)
+				if trajet.is_empty() and not l.grille.is_point_solid(q) and l.ile(q) != l.ile(l.case_de(rv)) and l._joignable(rv, q) and l._places(q, 6).all(func(z): return l.ile(z) == l.ile(q)):
+					trajet = [q]
+		if trajet.is_empty():
+			continue
+		var gens := []
+		for type in ["melee", "tir", "lance", "melee", "monte"]:
+			gens.append(l._creer_unite(type, 0, l._places(l.case_de(rv), 8)[gens.size() + 1]))
+		ok = _dire("rover : ni char ni colon à bord", not l.embarquable(gens[4], rv) and not l.embarquable(l.unites[0][0], rv) and l.embarquable(gens[0], rv)) and ok
+		l.commander({"j": 0, "t": "embarquer", "ids": gens.map(func(u): return u.id), "cibles": [rv.id]})
+		for i in 150:
+			l.avancer()
+		ok = _dire("rover : trois guerriers à bord (%d)" % l.abrites(rv), l.abrites(rv) == 3) and ok
+		for i in 400:
+			l.avancer()
+		ok = _dire("rover : chargé, il attend les ordres", rv.etat == Entite.REPOS and l.abrites(rv) == 3) and ok
+		var but: Vector2i = trajet[0]
+		l.commander({"j": 0, "t": "debarquer", "ids": [rv.id], "x": but.x * 1000 + 500, "y": but.y * 1000 + 500})
+		var mouille := 0
+		var profond := 0
+		for i in 1500:
+			l.avancer()
+			if l.eau.has(l.case_de(rv)) and not l.ponts.has(l.case_de(rv)):
+				mouille += 1
+				profond += 0 if l.gues.has(l.case_de(rv)) else 1
+			if i == 30:
+				var c2 := Simulation.charger(l.sauver())
+				for k in 60:
+					c2.avancer()
+				var c3 := Simulation.charger(l.sauver())
+				for k in 60:
+					c3.avancer()
+				ok = _dire("rover : traversée identique après reprise", c2.empreinte() == c3.empreinte()) and ok
+			if l.abrites(rv) == 0:
+				break
+		ok = _dire("rover : passé à gué sur une autre île (%d tours dans l'eau, %d en eau profonde)" % [mouille, profond], mouille > 0 and profond == 0 and gens.slice(0, 3).all(func(u): return u.abri == 0 and l.ile(l.case_de(u)) == l.ile(but))) and ok
+		l.commander({"j": 0, "t": "embarquer", "ids": gens.slice(0, 3).map(func(u): return u.id), "cibles": [rv.id]})
+		for i in 150:
+			l.avancer()
+		var dedans := l.abrites(rv)
+		rv.pv = 0
+		l._morts = true
+		l.avancer()
+		ok = _dire("rover : détruit, ses %d passagers sautent" % dedans, dedans == 3 and gens.slice(0, 3).all(func(u): return u.abri == 0 and u.pv > 0 and not l.grille.is_point_solid(l.case_de(u)))) and ok
+		return ok
+	return _dire("rover : une carte d'îles à passer à gué", false)
 
 func _mondes(niveau: int) -> void:
 	## Combien de temps un bot de ce niveau met à prendre chaque monde : de quoi régler les étoiles.

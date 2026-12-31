@@ -1,6 +1,6 @@
 shader_type canvas_item;
 // Herbe, terre battue, sable et eau. UV est en cases.
-uniform sampler2D carte : filter_linear, repeat_disable; // r : eau
+uniform sampler2D carte : filter_linear, repeat_disable; // r : eau, g : eau peu profonde
 uniform sampler2D voirie : filter_linear, repeat_disable; // r : terre battue, g : pavés
 uniform sampler2D paves : filter_linear_mipmap, repeat_enable, source_color;
 uniform sampler2D bruit : filter_linear_mipmap, repeat_enable;
@@ -57,6 +57,9 @@ void fragment() {
 	float b = texture(bruit, p / 3.1 - vec2(TIME * 0.019, TIME * 0.008)).r;
 	vec3 eau = mix(vec3(0.22, 0.60, 0.58), vec3(0.06, 0.34, 0.45), smoothstep(0.42, 1.0, e));
 	eau = mix(eau, autre_eau * mix(1.5, 0.9, smoothstep(0.42, 1.0, e)), autre);
+	// À gué : le fond se devine, d'un bord net
+	float gue = smoothstep(0.30, 0.62, m.g + (moyen - 0.5) * 0.3);
+	eau = mix(eau * mix(0.72, 1.0, gue), eau * 1.12 + plage * mix(vec3(0.20), autre_sol * 0.30, autre), gue * 0.75);
 	eau += vec3(0.07, 0.11, 0.12) * smoothstep(0.48, 0.70, (a + b) * 0.5);
 	eau += vec3(0.55, 0.60, 0.80) * nuit * smoothstep(0.66, 0.78, (a + b) * 0.5);
 	eau += vec3(0.20, 0.23, 0.22) * smoothstep(0.70, 0.76, (a + b) * 0.5);

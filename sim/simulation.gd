@@ -18,6 +18,8 @@ const MELEE := 900
 const VERSION := 7
 const MURS := ["mur", "porte"]
 const PASSIFS := ["mur", "porte", "pont", "piege", "obstacle"]  # on ne les attaque que sur ordre
+const AMPHIBIES := 20  # et de celles des rovers, qui passent à gué
+const GUE := 2  # cases d'eau peu profonde le long des rives
 const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport", "marchand"]
@@ -77,6 +79,7 @@ var inaccessibles: Dictionary = {}
 
 var grille := AStarGrid2D.new()  # commune : une porte y est un obstacle
 var mers := {}  # cases navigables
+var gues := {}  # eau peu profonde : un rover la traverse
 var _mer := AStarGrid2D.new()
 var _grilles := {}  # par équipe : ses propres portes y sont ouvertes
 var planete := ""  # monde du système solaire, vide sur Terre
@@ -242,11 +245,20 @@ func _creer_grille() -> void:
 					if dedans(q + v) and not eau.has(q + v) and not _sols.has(q + v):
 						_sols[q + v] = nb
 						ile.append(q + v)
-	for q in LOURDES + 6:
-		if q >= 6 and q < LOURDES:
+	gues.clear()
+	for p in eau:
+		for x in range(-GUE, GUE + 1):
+			for y in range(-GUE, GUE + 1):
+				if dedans(p + Vector2i(x, y)) and not eau.has(p + Vector2i(x, y)):
+					gues[p] = true
+	for q in AMPHIBIES + 6:
+		if q % 10 >= 6:
 			continue
 		_grilles[q] = AStarGrid2D.new()
 		_preparer_grille(_grilles[q])
+		if q >= AMPHIBIES:
+			for p in gues:
+				_grilles[q].set_point_solid(p, false)
 
 func _preparer_grille(g: AStarGrid2D) -> void:
 	g.region = Rect2i(0, 0, n, n)
@@ -264,7 +276,7 @@ func _solidifier(p: Vector2i, oui: bool, amis := -1) -> void:
 	var mouille := eau.has(p)
 	grille.set_point_solid(p, oui or mouille)
 	for q in _grilles:
-		_grilles[q].set_point_solid(p, mouille or (oui and q % LOURDES != amis))
+		_grilles[q].set_point_solid(p, (mouille and (q < AMPHIBIES or not gues.has(p))) or (oui and q % LOURDES != amis))
 	if mers.has(p):
 		_mer.set_point_solid(p, oui)
 
@@ -291,6 +303,8 @@ func _grille_pour(u: Entite) -> AStarGrid2D:
 	match milieu(u.type):
 		1: return _mer
 		2: return _ciel
+	if u.type == "rover":
+		return _grilles[joueurs[u.joueur]["equipe"] + AMPHIBIES]
 	if u.joueur >= 0 and Ponts.lourd(u):
 		return _grilles[joueurs[u.joueur]["equipe"] + LOURDES]
 	return _grille_de(u.joueur)
@@ -372,12 +386,19 @@ func _creer_batiment(type: String, j: int, cx: int, cy: int, fini: bool) -> Enti
 		for l in unites:
 			for u in l:
 				var g := _libre_pour(u)
-				if u.abri == 0 and g.is_point_solid(case_de(u)):
+				if u.abri == 0 and g.is_point_solid(case_de(u)) and not a_gue(u):
 					var p := case_libre_autour(b, case_de(u), g)
 					u.x = p.x * CASE + CASE / 2
 					u.y = p.y * CASE + CASE / 2
 					u.chemin = PackedInt32Array()
 	return b
+
+func a_gue(u: Entite) -> bool:
+	## Un rover, les roues dans l'eau.
+	if u.type != "rover":
+		return false
+	var p := case_de(u)
+	return gues.has(p) and not ponts.has(p) and not _grille_pour(u).is_point_solid(p)
 
 func _bloquer(e: Entite, oui: bool) -> void:
 	for i in e.taille:
@@ -869,7 +890,7 @@ func _executer(c: Dictionary) -> void:
 				if abrites(u) > 0 or u.type == "transport":
 					var p := Vector2i(c["x"], c["y"]).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1))
 					u.ralliement = p
-					if milieu(u.type) == 2:
+					if milieu(u.type) != 1:
 						# Plusieurs appareils : chacun largue un peu à côté du précédent
 						u.dest = _places(p / CASE, rang * 5 + 1, grille)[rang * 5] * CASE + Vector2i(CASE / 2, CASE / 2)
 						rang += 1
@@ -1204,8 +1225,8 @@ func _rejoindre(u: Entite, p: Vector2i, etat: int) -> void:
 func _deplacer_groupe(j: int, ids: Array, p: Vector2i, etat: int) -> void:
 	p = p.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
 	var tous := _mes_unites(j, ids).filter(func(u): return not a_bord(u))
-	for m in 3:
-		var groupe := tous.filter(func(u): return milieu(u.type) == m)
+	for m in 4:  # les rovers à part : ils ne passent pas par les mêmes chemins
+		var groupe := tous.filter(func(u): return (3 if u.type == "rover" else milieu(u.type)) == m)
 		if not groupe.is_empty():
 			_conduire(groupe, p, etat)
 
@@ -1326,6 +1347,8 @@ func _avancer(u: Entite) -> bool:
 		v = v * 90 / 100
 	elif meteo == Climat.ORAGE and milieu(u.type) == 1:
 		v = v * 85 / 100
+	if a_gue(u):
+		v = v * 70 / 100
 	if not pieges.is_empty() and u.joueur >= 0 and milieu(u.type) == 0:
 		var piege: Entite = pieges.get(case_de(u))
 		if piege:
@@ -1563,7 +1586,10 @@ func avancer() -> void:
 			elif u.type in PAISIBLES or (u.type == "helico" and (u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and u.cible == 0 and _attendu(u)))):
 				_voyager(u)
 			elif u.type == "rover":
-				_rover(u)
+				if u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and (abrites(u) > 0 or _attendu(u))):
+					_voyager(u)  # avec du monde à bord, il attend les ordres
+				else:
+					_rover(u)
 			elif u.type == "peche":
 				_pecheur(u)
 			elif u.type in Economie.RELAIS:
@@ -1768,7 +1794,17 @@ func _enterrer() -> void:
 					joueurs[e.joueur]["bilan"]["perdus"] += 1
 				if soute(e) > 0 or e.type == "ballon":
 					for u in unites[e.joueur]:
-						if u.abri == e.id:
+						if u.abri == e.id and e.type == "rover":  # on saute en marche, un peu sonné
+							var p: Vector2i = _places(case_de(e), 1 + u.id % 4, grille)[-1]
+							u.x = p.x * CASE + CASE / 2
+							u.y = p.y * CASE + CASE / 2
+							u.px = u.x
+							u.py = u.y
+							u.abri = 0
+							u.pv = maxi(100, u.pv * 70 / 100)
+							u.etat = Entite.REPOS
+							u.dest = Vector2i(u.x, u.y)
+						elif u.abri == e.id:
 							u.pv = 0  # tout le monde coule, ou tombe
 							_morts = true
 				Economie.laisser_epave(self, e)
@@ -2701,8 +2737,10 @@ func soute(u: Entite) -> int:
 	return carac(u).get("places", 0)
 
 func embarquable(u: Entite, b: Entite) -> bool:
-	## Par les airs, seulement des gens à pied ; un bateau prend aussi montures et engins.
-	return milieu(u.type) == 0 and soute(b) > 0 and (milieu(b.type) == 1 or not carac(u).get("gros", false))
+	## Un rover ne prend que des guerriers à pied. Par les airs, seulement des gens à pied ; un bateau prend aussi montures et engins.
+	if b.type == "rover":
+		return milieu(u.type) == 0 and est_militaire(u) and not Ponts.lourd(u)
+	return milieu(u.type) == 0 and soute(b) > 0 and (soute(u) == 0 or abrites(u) == 0) and (milieu(b.type) == 1 or not carac(u).get("gros", false))
 
 func _attendu(b: Entite) -> bool:
 	for u in unites[b.joueur]:
@@ -2713,6 +2751,7 @@ func _attendu(b: Entite) -> bool:
 func _embarquer(j: int, ids: Array, cibles: Array) -> void:
 	var gens: Array = _mes_unites(j, ids).filter(func(u): return milieu(u.type) == 0 and u.abri == 0)
 	var bateaux: Array = _mes_unites(j, cibles).filter(func(u): return soute(u) > 0)
+	gens = gens.filter(func(u): return not u in bateaux)
 	if gens.is_empty() or bateaux.is_empty():
 		return
 	var somme := Vector2i.ZERO
@@ -2728,7 +2767,11 @@ func _embarquer(j: int, ids: Array, cibles: Array) -> void:
 		var monte: Array = gens.filter(func(u): return embarquable(u, b)).slice(0, maxi(0, libres))
 		if monte.is_empty():
 			continue
-		var quai: Vector2i = pistes[k * 6] if milieu(b.type) == 2 else quais[k]
+		var quai: Vector2i = pistes[k * 6] if milieu(b.type) != 1 else quais[k]
+		if b.type == "rover":
+			Economie.quitter(self, b)
+			b.metier = -1
+			b.gisement = 0
 		b.cible = 0
 		b.consigne = Entite.LIBRE
 		b.etat = Entite.MARCHE
@@ -2800,6 +2843,8 @@ func _voyager(u: Entite) -> void:
 		v.etat = Entite.REPOS
 		v.dest = Vector2i(v.x, v.y)
 		ids.append(v.id)
+	if u.type == "rover":
+		u.recharge = GUET_ROVER
 	evenements.append({"t": "debarque", "j": u.joueur, "x": u.x, "y": u.y, "id": u.id, "ids": ids, "para": u.type == "cargo"})
 	_deplacer_groupe(u.joueur, ids, u.ralliement, Entite.ASSAUT)
 

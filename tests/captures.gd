@@ -418,6 +418,14 @@ func _derouler() -> void:
 	var rc := cu.get_global_rect()
 	await doigt(rc.position + Vector2(rc.size.x * 0.75, rc.size.y / 2), rc.position + Vector2(rc.size.x * 0.3, rc.size.y / 2))
 	verifier("volume de la musique réglé du doigt (%d)" % Son.volumes["Musique"], absi(Son.volumes["Musique"] - 30) <= 10)
+	var sans := []
+	for t in Donnees.unites:
+		if not Simulation.est_animal(t):
+			for a in Donnees.ages.size():
+				var l := Son.voix_de(t, a)
+				if l != "" and not ResourceLoader.exists("res://assets/sons/voix/%s_choisi_0.ogg" % l):
+					sans.append(t)
+	verifier("chaque unité a sa voix %s" % str(sans), sans.is_empty())
 	verifier("canaux de son", Son.canal("combat/melee_3_0") == "Combat" and Son.canal("voix/clameur_1") == "Combat" and Son.canal("bois_0") == "Travail" and Son.canal("cor_alerte") == "Alertes")
 	var muets := []
 	for t in Donnees.unites.keys() + ["foyer", "tour", "chateau"]:
@@ -731,6 +739,7 @@ func _derouler() -> void:
 	await chateau_unique()
 	await peuples()
 	await espace_visible()
+	await rover_a_gue()
 	await zone()
 	await progression()
 	await histoire()
@@ -2213,3 +2222,70 @@ func gisement_noir(e: Partie) -> void:
 	avancer(200)
 	verifier("dix unités extraites", e.sim.joueurs[0]["matiere"] == 10)
 	await image("71_vide")
+
+func rover_a_gue() -> void:
+	## Charger trois guerriers, traverser l'eau claire, débarquer : tout du doigt.
+	for g in 30:
+		var o := Conquete.partie("europe", "japon")  # la lune glacée et ses îles
+		o[0][1]["niveau"] = 0
+		var s := Simulation.nouvelle(g, o[0], o[1])
+		s.joueurs[0]["stade"] = Simulation.STADE_ROVER
+		s._recalculer(0)
+		var depart: Vector2i = s._places(s.departs[0] + Vector2i(4, 4), 1)[0]
+		var r := s._creer_unite("rover", 0, depart)
+		var but := Vector2i(-1, -1)
+		for x in 64:
+			for y in 64:
+				var q := Vector2i(x, y)
+				if but.x < 0 and not s.grille.is_point_solid(q) and s.ile(q) != s.ile(depart) and s._joignable(r, q) and s._places(q, 6).all(func(z): return s.ile(z) == s.ile(q)) and s.gisements.all(func(z): return maxi(absi(z.cx - x), absi(z.cy - y)) > 1):
+					but = q
+		if but.x < 0:
+			continue
+		for i in 4:
+			s._creer_unite(["melee", "tir", "lance", "melee"][i], 0, s._places(depart, 9)[i + 2])
+		p._partie(s, {})
+		var e: Partie = p.ecran
+		e.monde.tout_reveler()
+		e.zoom = 1.0
+		e.centre = Monde.vers_ecran(r.x, r.y)
+		e._cadrer()
+		e.selectionner([r.id])
+		await attendre(0.4)
+		await image("zr0_rover")
+		await bouton("Charger")
+		avancer(150)
+		await attendre(0.3)
+		verifier("trois guerriers montés du doigt", e.sim.abrites(r) == 3)
+		await image("zr1_charge")
+		await bouton("Débarquer")
+		e.centre = Monde.vers_ecran(but.x * 1000 + 500, but.y * 1000 + 500)
+		e.elan = Vector2.ZERO
+		e._cadrer()
+		await attendre(0.2)
+		await doigt(Monde.vers_ecran(but.x * 1000 + 500, but.y * 1000 + 500) * e.zoom + e.monde.position)
+		await attendre(0.3)
+		verifier("ordre de débarquer donné au rover", r.etat == Entite.DEBARQUE)
+		for i in 1200:
+			avancer(1)
+			if e.sim.a_gue(r):
+				break
+		avancer(8)
+		e.centre = Monde.vers_ecran(r.x, r.y)
+		e._cadrer()
+		await attendre(0.4)
+		verifier("le rover a les roues dans l'eau", e.sim.a_gue(r))
+		await image("zr2_gue")
+		for i in 900:
+			avancer(1)
+			if e.sim.abrites(r) == 0:
+				break
+		avancer(20)
+		verifier("débarqués sur l'autre île", e.sim.abrites(r) == 0 and e.sim.ile(e.sim.case_de(r)) == e.sim.ile(but))
+		e.centre = Monde.vers_ecran(r.x, r.y)
+		e._cadrer()
+		await attendre(0.3)
+		await image("zr3_arrive")
+		e.quitter.emit()
+		await attendre(0.2)
+		return
+	verifier("une carte à passer à gué", false)

@@ -737,6 +737,8 @@ func _signer() -> String:
 			r.append([e.file.duplicate(), e.fini, s.techs_de(j, e.type) if e.joueur == j else [], s.batiments[j].filter(func(b): return b.type == e.type).map(func(b): return b.etudes.duplicate()) if e.joueur == j else [], e.file_t / 5, e.pv < e.pv_max, e.quantite / (1000 if e.genre == Entite.GISEMENT else 25000)])
 		elif partie.monde.selection.size() == 1:
 			r.append([e.pv / 100, e.charge / 1000])
+		if e.genre == Entite.UNITE and s.soute(e) > 0:
+			r.append([debarquement, s.abrites(e)])
 	r.append(types)
 	if not partie.choix_militaires().is_empty():
 		for l in ARMEE:
@@ -1642,8 +1644,13 @@ func _panneau_selection(sel: Array) -> void:
 			_tuile("Construire", Style.icone("i_batir", 56), func():
 				onglet = "batir"
 				partie.selectionner([]))
-			if not partie.transports().is_empty():
+			if partie.peut_embarquer(sel):
 				_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(sel), 120)
+		var rovers := sel.filter(func(i): return s.ents.has(i) and s.ents[i].type == "rover")
+		if rovers.any(func(i): return s.abrites(s.ents[i]) < s.soute(s.ents[i])):
+			_tuile("Charger", Style.icone("i_groupe", 54), func(): partie.charger(rovers), 110)
+		if rovers.any(func(i): return s.abrites(s.ents[i]) > 0):
+			_debarquer("Débarquer")
 		return
 	var bats := partie.batiments_choisis()
 	if e.fini:
@@ -1855,6 +1862,14 @@ static func bonus(c: Dictionary) -> String:
 			r.append("+%d %% contre %s" % [c["bonus"][k] - 100, noms.get(k, k)])
 	return ", ".join(r)
 
+func _debarquer(nom: String) -> void:
+	var bd := _tuile("Touche où" if debarquement else nom, Style.icone("i_drapeau", 54), func():
+		debarquement = not debarquement
+		message("Touche la terre où les déposer")
+		rafraichir(), 126)
+	if debarquement:
+		bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+
 func _panneau_armee() -> void:
 	## Une case par type de guerrier : la toucher l'ajoute ou le retire de la sélection.
 	var s := partie.sim
@@ -1874,16 +1889,11 @@ func _panneau_armee() -> void:
 	if visee != "" or quoi != Entite.LIBRE:
 		bo.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
 	_tuile("Repli", Style.icone("i_repli", 54), _repli)
-	var pleins := choix.filter(func(i): return s.ents[i].genre == Entite.UNITE and s.abrites(s.ents[i]) > 0)
+	var pleins := partie.monde.selection.filter(func(i): return s.ents.has(i) and s.ents[i].joueur == j).filter(func(i): return s.ents[i].genre == Entite.UNITE and s.abrites(s.ents[i]) > 0)
 	if not pleins.is_empty():
-		var bd := _tuile("Touche où" if debarquement else ("Parachuter" if pleins.all(func(i): return s.ents[i].type == "cargo") else "Débarquer"), Style.icone("i_drapeau", 54), func():
-			debarquement = not debarquement
-			message("Touche la terre où les déposer")
-			rafraichir(), 126)
-		if debarquement:
-			bd.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
-	if choix.any(func(i): return Simulation.milieu(s.ents[i].type) == 0) and not partie.transports().is_empty():
-		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.choix_militaires()), 120)
+		_debarquer("Parachuter" if pleins.all(func(i): return s.ents[i].type == "cargo") else "Débarquer")
+	if partie.peut_embarquer(choix):
+		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.monde.selection.filter(func(i): return s.ents.has(i))), 120)
 	# Les types d'unités défilent du doigt quand il y en a beaucoup ; les ordres restent toujours visibles
 	var nb_types := 0
 	var debut := _contenu.get_child_count()

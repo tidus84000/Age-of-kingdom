@@ -27,8 +27,8 @@ static func poser(s: Simulation, b: Entite) -> void:
 	var c := Vector2i(b.cx, b.cy)
 	var ferme: bool = s.pieges.get(c) == b and barre(s, b)
 	for q in s._grilles:
-		if q >= Simulation.LOURDES:
-			s._grilles[q].set_point_solid(c, ferme and q - Simulation.LOURDES != s.joueurs[b.joueur]["equipe"])
+		if q >= Simulation.LOURDES and not (q >= Simulation.AMPHIBIES and s.eau.has(c)):
+			s._grilles[q].set_point_solid(c, ferme and q % Simulation.LOURDES != s.joueurs[b.joueur]["equipe"])
 	if ferme:
 		for j in s.unites.size() - 1:
 			if s.ennemis(j, b.joueur):
