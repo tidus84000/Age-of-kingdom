@@ -104,6 +104,10 @@ func accueil() -> void:
 	tv.add_child(t)
 	tv.add_child(Style.etiquette("De la pierre aux étoiles", 25, Style.OCRE))
 	haut.add_child(tv)
+	if Conquete.ouverte:
+		var res := _reserve()
+		res.size_flags_vertical = SIZE_SHRINK_BEGIN
+		haut.add_child(res)
 	var bd := Style.bouton("Didacticiel", didacticiel, Vector2(190, 66))
 	bd.size_flags_vertical = SIZE_SHRINK_BEGIN
 	haut.add_child(bd)
@@ -140,8 +144,8 @@ func accueil() -> void:
 	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
 	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
 		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0})])
-	cartes.append(["Système solaire", "%d monde%s sur %d" % [Conquete.conquis.size(), "s" if Conquete.conquis.size() > 1 else "", Donnees.planetes.size()] if Conquete.ouverte else verrou, _vignette(solaire), func(): espace()])
-	cartes.append(["Course galactique", ("Course en cours" if Galactique.existe() else "Évolue vite, envahis tout") if Conquete.ouverte else verrou, _vignette(galactique), func(): course()])
+	cartes.append(["Système solaire", ("Prochaine étape : %s" % Donnees.planetes[Conquete.suivant()]["nom"] if Conquete.suivant() >= 0 else "Les huit mondes sont à toi") if Conquete.ouverte else verrou, _vignette(solaire), func(): espace()])
+	cartes.append(["Course galactique", ("Course en cours" if Galactique.existe() else ("Évolue vite, envahis tout" if Conquete.galaxie_ouverte() else "Conquiers des mondes : %d / %d" % [Conquete.conquis.size(), Conquete.MONDES_COURSE])) if Conquete.ouverte else verrou, _vignette(galactique), func(): course()])
 	cartes.append(["Entre amis", "Sur le même Wi-Fi", Style.portrait("villageois", 96, civ, 2), func(): amis()])
 	# Deux rangées qui remplissent toute la largeur, qu'il y ait cinq ou six cartes
 	var haut_ := cartes.size() / 2
@@ -285,7 +289,12 @@ func course() -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	m.add_child(v)
-	v.add_child(Style.etiquette("Course galactique", 44, Style.OCRE, Style.titre))
+	var tete := HBoxContainer.new()
+	v.add_child(tete)
+	var titre := Style.etiquette("Course galactique", 44, Style.OCRE, Style.titre)
+	titre.size_flags_horizontal = SIZE_EXPAND_FILL
+	tete.add_child(titre)
+	tete.add_child(_reserve())
 	v.add_child(_texte("Chaque empire part d'un seul monde. Évolue plus vite que les autres : des colonies orbitales au voyage interstellaire, chaque âge apporte un vaisseau et un pouvoir. Tiens %d %% des mondes, ou ouvre la Porte galactique, pour gagner." % Galaxie.SEUIL, 21, Style.CREME))
 	var p := PanelContainer.new()
 	v.add_child(p)
@@ -307,6 +316,18 @@ func course() -> void:
 			course()
 		l.add_child(Style.pas(x[4].call(val), change, 400))
 		q.add_child(l)
+	var garde := Galactique.lire()
+	var taille: int = choix.get("g_taille", 1)
+	var prix := Conquete.cout_course(taille)
+	var avoir := Conquete.matiere + Conquete.course  # la course en cours serait remboursée
+	if not Conquete.galaxie_ouverte():
+		v.add_child(_texte("Conquiers d'abord %d mondes du système solaire (%d pour l'instant)." % [Conquete.MONDES_COURSE, Conquete.conquis.size()], 20, Style.ROUGE))
+	elif avoir < prix:
+		v.add_child(_texte(Conquete.conseil(prix - avoir), 20, Style.ROUGE))
+	elif Conquete.suivant() >= 0:
+		v.add_child(_texte("Moitié prix quand les huit mondes seront à toi. Carburant rendu si tu perds, +%d si tu gagnes." % Conquete.PRIX_COURSE, 20, Style.GRIS))
+	else:
+		v.add_child(_texte("Carburant rendu si tu perds, +%d si tu gagnes." % Conquete.PRIX_COURSE, 20, Style.GRIS))
 	var vide := Control.new()
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	v.add_child(vide)
@@ -314,10 +335,12 @@ func course() -> void:
 	b.add_theme_constant_override("separation", 10)
 	v.add_child(b)
 	b.add_child(Style.bouton("Retour", accueil, Vector2(180, 76)))
-	var garde := Galactique.lire()
 	if garde:
 		b.add_child(Style.bouton("Reprendre la course", func(): galaxie.emit(garde), Vector2(320, 76)))
-	var go := Style.bouton("Nouvelle course" if garde else "Partir", func():
+	var go := Style.bouton(("Nouvelle course : %d" if garde else "Partir : %d") % prix, func():
+		if not Conquete.partir_course(taille):
+			course()
+			return
 		var camps := [{"civ": choix["civ"], "niveau": 0}]
 		var autres := civs.filter(func(c): return c != choix["civ"])
 		autres.shuffle()
@@ -326,6 +349,8 @@ func course() -> void:
 		var g := Galaxie.nouvelle(randi() % 1000000, camps, choix.get("g_taille", 1), choix.get("g_duree", 1))
 		g.au_sol = 0
 		galaxie.emit(g), Vector2(200, 76), true)
+	go.disabled = not Conquete.galaxie_ouverte() or avoir < prix
+	_carburant(go)
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	b.add_child(go)
 
@@ -334,12 +359,7 @@ func course() -> void:
 func espace(choisi := "") -> void:
 	var m := _nouvelle_page("Espace")
 	if choisi == "":
-		for i in Donnees.planetes.size():
-			if Conquete.accessible(i) and not Donnees.planetes[i]["id"] in Conquete.conquis:
-				choisi = Donnees.planetes[i]["id"]
-				break
-		if choisi == "":
-			choisi = Donnees.planetes[0]["id"]
+		choisi = Donnees.planetes[maxi(0, Conquete.suivant())]["id"]
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 12)
 	m.add_child(h)
@@ -356,14 +376,29 @@ func espace(choisi := "") -> void:
 	p.add_theme_stylebox_override("panel", Style.boite(Style.PANNEAU, Style.BORD, 1, 20, 20))
 	h.add_child(p)
 	var f := VBoxContainer.new()
-	f.add_theme_constant_override("separation", 8)
+	f.add_theme_constant_override("separation", 5)
 	p.add_child(f)
-	f.add_child(Style.etiquette(d["nom"], 36, Style.OCRE, Style.titre))
-	f.add_child(_texte(d["texte"], 18, Style.CREME))
-	f.add_child(_texte("Ta colonie repart de presque rien : cinq colons et un foyer.", 18, Style.OCRE))
-	f.add_child(_texte("Règle du monde : " + d["regle"], 18, Style.GRIS))
-	f.add_child(_texte("%d adversaire%s, niveau %s, carte %s" % [d["nombre"], "s" if d["nombre"] > 1 else "", NIVEAUX[d["niveau"]].to_lower(), {48: "petite", 64: "moyenne", 84: "grande", 104: "immense"}[d["taille"]]], 18, Style.GRIS))
-	f.add_child(_texte(("Conquis : " if fait else "À gagner pour toujours : ") + d["gain"], 20, Style.VERT if fait else Style.OCRE))
+	var tete := HBoxContainer.new()
+	var nom := Style.etiquette(d["nom"], 34, Style.OCRE, Style.titre)
+	nom.size_flags_horizontal = SIZE_EXPAND_FILL
+	tete.add_child(nom)
+	if Conquete.ouverte:
+		tete.add_child(_reserve())
+	f.add_child(tete)
+	f.add_child(_texte(d["texte"] + " Départ avec cinq colons et un foyer.", 17, Style.CREME))
+	f.add_child(_texte("Règle : " + d["regle"] + ". %d adversaire%s, niveau %s, carte %s." % [d["nombre"], "s" if d["nombre"] > 1 else "", NIVEAUX[d["niveau"]].to_lower(), {48: "petite", 64: "moyenne", 84: "grande", 104: "immense"}[d["taille"]]], 17, Style.GRIS))
+	f.add_child(_texte(("Conquis : " if fait else "À gagner pour toujours : ") + d["gain"], 18, Style.VERT if fait else Style.OCRE))
+	# Trois étoiles, et ce que chaque palier rapporte encore
+	var eues: int = Conquete.etoiles.get(choisi, 0)
+	f.add_child(_texte("★".repeat(eues) + "☆".repeat(3 - eues) + "  " + " · ".join(range(3).map(func(k): return Conquete.but(d, k))), 17, Style.OCRE))
+	var gains := HBoxContainer.new()
+	gains.add_theme_constant_override("separation", 6)
+	gains.add_child(Style.icone("i_matiere", 28))
+	var reste: int = Conquete.PAR_MONDE[3] - Conquete.PAR_MONDE[eues]
+	var lg := _texte(("Étoiles : +%d. " % reste if eues else "Étoiles : +20, +30 ou +45. ") + "Gisement gardé : +%d." % d["matiere"] if reste else "Gisement gardé : +%d." % d["matiere"], 17, Color("c9a8ff"))
+	lg.size_flags_horizontal = SIZE_EXPAND_FILL
+	gains.add_child(lg)
+	f.add_child(gains)
 	var vide := Control.new()
 	vide.size_flags_vertical = SIZE_EXPAND_FILL
 	f.add_child(vide)
@@ -371,14 +406,42 @@ func espace(choisi := "") -> void:
 		f.add_child(_texte("Termine les trente missions de la campagne pour ouvrir le système solaire.", 19, Style.ROUGE))
 	elif not Conquete.accessible(i):
 		f.add_child(_texte("Trop loin pour l'instant : conquiers d'abord des mondes plus proches.", 19, Style.ROUGE))
+	elif Conquete.matiere + Conquete.vol.get("cout", 0) < Conquete.cout(choisi):
+		f.add_child(_texte(Conquete.conseil(Conquete.cout(choisi) - Conquete.matiere - int(Conquete.vol.get("cout", 0))), 18, Style.ROUGE))
+	elif Conquete.vol.get("id", "") != "":
+		f.add_child(_texte("Une partie est en cours sur %s : partir l'abandonne et rend son carburant." % Conquete.fiche(Conquete.vol["id"])["nom"], 17, Style.GRIS))
 	var civs: Array = Donnees.civilisations.keys()
 	f.add_child(Style.bouton("Peuple : " + Donnees.civilisations[choix["civ"]]["nom"], func():
 		choix["civ"] = civs[(civs.find(choix["civ"]) + 1) % civs.size()]
 		espace(choisi), Vector2(0, 62)))
-	var go := Style.bouton("Envoyer la flotte" if not fait else "Y retourner", func(): planete.emit(choisi, choix["civ"]), Vector2(290, 72), true)
-	go.disabled = not Conquete.accessible(i)
+	var go := Style.bouton("Y retourner : gratuit" if fait else ("Décoller : gratuit" if d["cout"] == 0 else "Décoller : %d" % d["cout"]), func(): planete.emit(choisi, choix["civ"]), Vector2(290, 72), true)
+	go.disabled = not Conquete.accessible(i) or Conquete.matiere + Conquete.vol.get("cout", 0) < Conquete.cout(choisi)
+	if Conquete.cout(choisi) > 0:
+		_carburant(go)
 	go.size_flags_horizontal = SIZE_EXPAND_FILL
 	f.add_child(_paire(Style.bouton("Retour", accueil, Vector2(120, 72)), go))
+
+func _reserve() -> PanelContainer:
+	## Matière noire en réserve : montrée dans les menus, jamais pendant une partie.
+	var p := PanelContainer.new()
+	p.add_theme_stylebox_override("panel", Style.boite(Color("150f26e0"), Color("8f6be0"), 2, 18, 8))
+	p.tooltip_text = "Matière noire"
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 8)
+	h.add_child(Style.icone("i_matiere", 42))
+	h.add_child(Style.etiquette(str(Conquete.matiere), 30, Color("e2d2ff"), Style.titre))
+	h.add_child(Style.etiquette("Matière\nnoire", 15, Color("c9a8ff")))
+	p.add_child(h)
+	return p
+
+func _carburant(b: Button) -> void:
+	var i := Style.icone("i_matiere", 40)
+	b.add_child(i)
+	i.set_anchors_preset(PRESET_CENTER_RIGHT)
+	i.offset_left = -54
+	i.offset_right = -14
+	i.offset_top = -20
+	i.offset_bottom = 20
 
 class Systeme extends Control:
 	## Le système solaire dessiné : on touche un monde pour le choisir.
@@ -418,6 +481,7 @@ class Systeme extends Control:
 			draw_polyline(pts, Color(0.6, 0.55, 0.4, 0.22), 1.5, true)
 		for q in 6:
 			draw_circle(o, 62 - q * 7, Color(1.0, 0.62 + q * 0.06, 0.25 + q * 0.1, 0.10 + q * 0.14))
+		var cap := Conquete.suivant() if Conquete.ouverte else -1
 		for i in Donnees.planetes.size():
 			var m: Dictionary = Donnees.planetes[i]
 			var p := _place(m)
@@ -431,6 +495,13 @@ class Systeme extends Control:
 				draw_colored_polygon(PackedVector2Array([p + Vector2(0, -r - 24), p + Vector2(20, -r - 18), p + Vector2(0, -r - 11)]), Style.OCRE)
 			var nom: String = m["nom"]
 			draw_string(Style.texte, p + Vector2(-60, r + 24), nom, HORIZONTAL_ALIGNMENT_CENTER, 120, 19, Style.CREME if ouvert else Style.GRIS.darkened(0.3))
+			if i == cap:
+				var h := p + Vector2(0, -r - 16 - 5 * absf(sin(_t * 3)))
+				draw_colored_polygon(PackedVector2Array([h, h + Vector2(-11, -15), h + Vector2(11, -15)]), Color("c9a8ff"))
+				draw_string(Style.texte, p + Vector2(-100, -r - 40), "Prochaine destination", HORIZONTAL_ALIGNMENT_CENTER, 200, 18, Color("e2d2ff"))
+			elif m["id"] in Conquete.conquis:
+				var n: int = Conquete.etoiles.get(m["id"], 1)
+				draw_string(Style.texte, p + Vector2(-60, r + 43), "★".repeat(n) + "☆".repeat(3 - n), HORIZONTAL_ALIGNMENT_CENTER, 120, 16, Style.OCRE)
 
 	func _gui_input(ev: InputEvent) -> void:
 		if (ev is InputEventScreenTouch and ev.pressed) or (ev is InputEventMouseButton and ev.pressed):

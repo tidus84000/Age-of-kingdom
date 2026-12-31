@@ -132,13 +132,13 @@ static func jouer(nom: String, volume := 0.0, ecart := 90) -> void:
 
 static var _armes := {}
 # Les espèces proches partagent la même voix
-const VOIX := {"rhinolaineux": "bison", "aurochs": "bison", "megaceros": "cerf", "renne": "cerf", "chamois": "biche", "cygne": "oie", "raton": "castor", "ours_cavernes": "ours_brun"}
+const VOIX := {"rhinolaineux": "bison", "aurochs": "bison", "megaceros": "cerf", "renne": "cerf", "chamois": "biche", "cygne": "oie", "raton": "castor", "ours_cavernes": "ours_brun", "veilleur": "ours_brun"}
 static var _variante := {}
 
 static func arme(type: String, age: int) -> String:
 	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
 	age = mini(age, 9)
-	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "hospitalier": "droujinnik", "plaines": "trappeur", "orgue": "siege", "terrecuite": "samourai", "chakram": "samourai", "ninja": "samourai", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup"}.get(type, type)
+	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "hospitalier": "droujinnik", "plaines": "trappeur", "orgue": "siege", "terrecuite": "samourai", "chakram": "samourai", "ninja": "samourai", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup", "veilleur": "belier"}.get(type, type)
 	var cle := "%s_%d" % [type, age]
 	if not _armes.has(cle):
 		_armes[cle] = ""

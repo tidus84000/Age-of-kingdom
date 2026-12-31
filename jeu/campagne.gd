@@ -49,11 +49,15 @@ static func enregistrer() -> void:
 	c.set_value("campagne", "difficulte", difficulte)
 	c.save(FICHIER)
 
-static func gagner(id: int, nb: int) -> void:
+static func gagner(id: int, nb: int) -> int:
+	## Rend la matière noire gagnée : chaque étoile neuve en rapporte, une fois la fusée partie.
 	if etoiles.is_empty():
 		charger()
+	var mieux := maxi(0, nb - int(etoiles[id]))
+	var apres := terminee()  # la fusée doit avoir décollé avant cette victoire
 	etoiles[id] = maxi(etoiles[id], nb)
 	enregistrer()
+	return Conquete.crediter(mieux * Conquete.PAR_ETOILE) if apres and mieux > 0 else 0
 
 static func ouverte(id: int) -> bool:
 	## Une mission gagnée ouvre la suivante, et laisse ouvertes celles d'avant.

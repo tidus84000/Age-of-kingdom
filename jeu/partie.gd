@@ -363,6 +363,10 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					Son.jouer("tresor", -4)
 					hud.message("%s : +%d %s" % ["Ruines fouillées" if ev["ruines"] else "Trésor découvert", ev["n"], Donnees.ressources["noms"][ev["r"]].to_lower()], Style.OCRE)
+			"matiere":
+				if ev["j"] == moi:
+					Son.jouer("tresor", -4)
+					hud.message("Gisement vidé. Gagne la partie pour rapporter la matière noire !" if ev["reste"] == 0 else "Gisement vidé. Il en reste un autre sur ce monde.", Color("c9a8ff"))
 			"epuise":
 				if ev["j"] == moi:
 					hud.message({"mine": "Mine épuisée : les mineurs cherchent un autre gisement", "derrick": "Nappe épuisée : derrick démonté", "plateforme": "Nappe épuisée : plateforme démontée"}[ev["type"]], Style.OCRE)
@@ -448,6 +452,8 @@ func nom(j: int) -> String:
 func victoire() -> bool:
 	return sim.gagnant >= 0 and not sim.ennemis(moi, sim.gagnant) or sim.gagnant == moi
 
+var gains := {}  # matière noire : ce que cette partie rapporte ou rend, pour l'écran de fin
+
 func _terminer() -> void:
 	finie = true
 	monde.tout_reveler()
@@ -458,9 +464,15 @@ func _terminer() -> void:
 	Son.jouer("victoire" if victoire() else "defaite")
 	Son.doser(0.0, -1)
 	if victoire() and not sim.mission.is_empty():
-		Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))
-	if victoire() and sim.planete != "" and not depuis_galaxie:
-		Conquete.gagner(sim.planete)
+		gains = {"campagne": Campagne.gagner(sim.mission["id"], Mission.etoiles(sim))}
+	if sim.planete != "" and not depuis_galaxie:
+		if victoire():
+			var m := Conquete.fiche(sim.planete)
+			var reussi := [true, sim.tour <= int(m["temps_or"]) * 10, Matiere.defi(sim, moi, m["defi"])]
+			gains = Conquete.gagner(sim.planete, reussi.count(true), sim.joueurs[moi].get("matiere", 0))
+			gains["reussi"] = reussi
+		else:
+			gains = {"rendu": Conquete.rembourser(), "perdu": sim.joueurs[moi].get("matiere", 0)}
 	if victoire() and not sim.mission.is_empty() and sim.mission["id"] == Donnees.campagne["missions"].size() - 1:
 		# On regarde la fusée monter, puis le film prend le relais
 		var e := Mission.etoiles(sim)
@@ -653,6 +665,11 @@ func _tap(p: Vector2) -> void:
 		elif e and e.type in ["poisson", "flottant"] and miennes.any(func(i): return sim.ents[i].type == "peche"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
+		elif e and e.type == "matiere" and miennes.any(func(i): return sim.ents[i].type in ["villageois", "rover"]):
+			ordre({"t": "recolter", "ids": miennes.filter(func(i): return sim.ents[i].type in ["villageois", "rover"]).slice(0, Matiere.BRAS), "cible": e.id})
+			monde.marquer(monde.pos(e), Color("a77bff"))
+			if sim.unites[Simulation.NEUTRE].any(func(u): return u.type == "veilleur" and sim.distance(u, e) < Matiere.GARDE):
+				hud.message("Les veilleurs gardent la matière noire : amène d'abord ton armée", Style.ROUGE)
 		elif e and e.genre == Entite.GISEMENT and miennes.all(func(i): return sim.ents[i].type == "rover") and not Simulation.pour_rover(e):
 			hud.message("Un rover ne ramasse que ce qui se creuse : pierre, métal, or et énergie", Style.OCRE)
 		elif e and e.type == "coffre":

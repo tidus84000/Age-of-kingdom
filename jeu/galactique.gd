@@ -415,8 +415,9 @@ func _menu() -> void:
 	v.add_child(Style.bouton("Sauvegarder et quitter", func():
 		sauvegarder()
 		quitter.emit(), Vector2(0, 70)))
-	v.add_child(Style.bouton("Abandonner la course", func():
+	v.add_child(Style.bouton("Abandonner la course" + (" (%d de matière noire rendus)" % Conquete.course if Conquete.course > 0 else ""), func():
 		effacer()
+		Conquete.rendre_course()
 		quitter.emit(), Vector2(0, 70)))
 
 func _evoluer() -> void:
@@ -514,6 +515,9 @@ func _fin() -> void:
 	Son.jouer("victoire" if ok else "defaite")
 	var v := _ouvrir("La galaxie est à toi !" if ok else "La course est perdue")
 	_texte(v, ("Par la Porte galactique" if not g.porte.is_empty() and g.porte["reste"] <= 0 else "Par la conquête") + (", en %d minutes." % maxi(1, int(g.tour * TIC / 60)) if ok else " : %s l'emporte." % _nom(g.gagnant)))
+	var n := Conquete.gagner_course() if ok else Conquete.rendre_course()
+	if n > 0:
+		_texte(v, ("Matière noire : +%d" if ok else "Carburant rendu : %d de matière noire") % n, Color("c9a8ff"))
 	v.add_child(Style.bouton("Retour au menu", func(): quitter.emit(), Vector2(0, 76), true))
 
 # ---------------------------------------------------------------- gestes

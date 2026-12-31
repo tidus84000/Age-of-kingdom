@@ -49,6 +49,11 @@ func _draw() -> void:
 	draw_polyline(pts, Style.BORD, 3, true)
 	var s := partie.sim
 	for g in s.gisements:
+		if g.type == "matiere":  # signalée dès l'arrivée : c'est un but, pas une découverte
+			var c0 := _pt(Monde.vers_ecran(g.x, g.y))
+			draw_circle(c0, 5.5, Color("1a1030"))
+			draw_circle(c0, 3.5, Color("b388ff"))
+			continue
 		if partie.monde.a_explore(Vector2i(g.cx, g.cy)):
 			var c := Color("3d6b35")
 			if g.type != "arbre":

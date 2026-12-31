@@ -4,7 +4,7 @@ extends RefCounted
 
 const EXPLOITATIONS := {"mine": ["rocher", "minerai", "filon"], "derrick": ["petrole"], "plateforme": ["nappe"]}
 const RELAIS := {"charrette": "marche", "marchand": "port"}  # entre quels bâtiments l'on commerce
-const SANS_BRAS := ["poisson", "nappe", "coffre", "flottant"]  # ce qu'aucun villageois ne récolte
+const SANS_BRAS := ["poisson", "nappe", "coffre", "flottant", "matiere"]  # ce qu'aucun villageois ne récolte
 const MINEURS := 5  # par mine
 const BOISEE := 20  # une galerie bien tenue rend un peu mieux que la surface, en pour cent
 const FILON := 72  # l'or se creuse moins vite que le reste, en pour cent

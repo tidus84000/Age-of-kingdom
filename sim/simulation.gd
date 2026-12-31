@@ -134,7 +134,7 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		for i in age:
 			voies.append("" if neuve else ("a" if (p_graine + i + j) % 2 == 0 else "b"))
 		s.joueurs.append({"civ": camps[j]["civ"], "niveau": camps[j]["niveau"], "equipe": camps[j].get("equipe", j), "stock": stock,
-			"voies": voies, "age": age, "stade": 0 if neuve else -1, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "envol": s.apres and (age > FUSEE or s.planete != ""), "attente": [], "techs": [],
+			"voies": voies, "age": age, "stade": 0 if neuve else -1, "evolution": 0, "voie_en_cours": "", "style": camps[j].get("style", "equilibre"), "poids": [5, 4, 1, 0, 0, 0], "elimine": false, "compte": 0, "envol": s.apres and (age > FUSEE or s.planete != ""), "attente": [], "techs": [], "matiere": 0,
 			"extra": options.get("regles", []) + camps[j].get("acquis", []),
 			"bilan": {"formes": 0, "perdus": 0, "tues": 0, "recolte": 0, "batiments": 0}})
 		s.stats.append(s._calculer(j))
@@ -158,6 +158,8 @@ static func nouvelle(p_graine: int, camps: Array, options := {}) -> Simulation:
 		Mission.preparer(s, options["mission"], options.get("difficulte", 1))
 	elif options.get("tresors", true):
 		Economie.enrichir(s)
+	if options.get("matiere", 0) > 0:
+		Matiere.poser(s, options["matiere"], options.get("veilleurs", 4))
 	return s
 
 func _maj_climat() -> void:
@@ -1772,7 +1774,7 @@ func _enterrer() -> void:
 				Economie.laisser_epave(self, e)
 				if not mission.is_empty():
 					Mission.compter(self, e)
-				if e.joueur < 0 and est_animal(e.type):
+				if e.joueur < 0 and est_animal(e.type) and Donnees.unites[e.type]["viande"] > 0:
 					var p := case_de(e)
 					if not grille.is_point_solid(p) and not ponts.has(p) and not pieges.has(p):
 						var g := _creer(Entite.GISEMENT, "gibier", NEUTRE)
@@ -2087,6 +2089,8 @@ func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 		u.gisement = g.id
 		u.etat = Entite.VERS_GISEMENT
 		return true
+	if g.type == "matiere":
+		return Matiere.envoyer(self, u, g)
 	var metier := 0
 	if g.type in Economie.SANS_BRAS or (u.type == "rover" and not pour_rover(g)):
 		return false
@@ -2200,6 +2204,8 @@ func _envoyer_batir(u: Entite, b: Entite) -> void:
 		u.gisement = 0
 
 func _villageois(u: Entite) -> void:
+	if Matiere.extraire(self, u):
+		return
 	match u.etat:
 		Entite.MARCHE, Entite.ASSAUT:
 			# L'ordre d'abord ; une fois arrivé, on reprend son travail
@@ -3023,6 +3029,8 @@ func _batiment_proche(u: Entite) -> Entite:
 
 func _animal(u: Entite) -> void:
 	## Les gros font face, les petits détalent un instant puis se remettent à brouter.
+	if u.type == "veilleur":
+		Matiere.veiller(self, u)
 	if u.type in Faune.PREDATEURS and mission.is_empty() and _chasser(u):
 		return
 	if u.cible != 0:

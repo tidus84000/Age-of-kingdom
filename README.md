@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.24.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.25.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -82,6 +82,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Améliorations :** `noms` dans `data/technologies.json` change leur nom selon l'âge, et `{melee}`, `{tour}`… dans `texte` prennent le nom de l'unité (`pluriel`) ou du bâtiment (`pluriels`) de l'époque.
 
 **Campagne :** trente missions racontent une seule histoire, de l'étoile tombée la nuit du premier feu à la fusée qui la ramène. Dans `data/campagne.json`, `recit` est la page du « Carnet du ciel » lue avant la mission, `heritage` ce qu'elle apporte à la fusée, `decor` ce qu'on voit sur la carte, `vip` la personne à protéger, `nuages` les brouillards radioactifs, et les objectifs `copier` et `extraire` s'ajoutent aux autres.
+
+**Matière noire :** le carburant des fusées, qui ne se gagne qu'après le décollage et ne se dépense que dans les menus (`jeu/conquete.gd`). Chaque monde du système solaire a son prix, rend 20, 30 ou 45 selon les étoiles, et cache un gisement gardé par des veilleurs neutres (`sim/matiere.gd`). Le carburant revient après une défaite, l'extraction non. Un monde déjà conquis se rejoue gratuitement : on n'est jamais bloqué. La course galactique demande quatre mondes conquis et 160 à 280 de matière noire, moitié moins quand les huit sont pris.
 
 **Colonies :** sur les mondes du système solaire, chacun repart de cinq colons et d'un foyer. Les stades (`colonie` dans `data/ages.json`) rouvrent peu à peu ce que l'âge sait déjà bâtir.
 

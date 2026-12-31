@@ -88,6 +88,11 @@
    "nom": "Bois flottant",
    "donne": "bois",
    "quantite": 40
+  },
+  "matiere": {
+   "nom": "Matière noire",
+   "donne": "matiere",
+   "quantite": 10
   }
  },
  "vitesse": {

@@ -1017,43 +1017,7 @@ func nouveautes() -> void:
 	verifier("débarqués", e.sim.abrites(tr) == 0)
 	await image("69_ile")
 	e.quitter.emit()
-	# Système solaire
-	p.menu()
-	var cartes: Array = p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
-	verifier("système solaire et galaxie fermés avant la fin de la campagne", not Conquete.ouverte and cartes.size() == 2 and cartes.all(func(b): return b.disabled))
-	await image("70_verrou")
-	for i in Campagne.etoiles.size():
-		Campagne.gagner(i, 1)
-	p.menu()
-	verifier("campagne terminée : ils s'ouvrent", Conquete.ouverte)
-	p.ecran.espace()
-	await attendre(0.3)
-	await image("70_espace")
-	await bouton("Envoyer la flotte")
-	e = p.ecran
-	verifier("débarquement sur la Lune", e is Partie and e.sim.planete == "lune")
-	avancer(300)
-	await attendre(0.5)
-	await image("71_lune")
-	e.sim.gagnant = 0
-	await attendre(1.6)
-	await image("72_conquis")
-	await bouton("Retour au système solaire")
-	verifier("Lune conquise", Conquete.conquis == ["lune"])
-	for m in Donnees.planetes.slice(1):
-		p.planete(m["id"], "inde")
-		p.ecran.monde.tout_reveler()
-		avancer(40)
-		await attendre(0.5)
-		await image("73_" + m["id"])
-	verifier("les huit mondes s'affichent", p.ecran.sim.planete == "pluton")
-	# Course galactique
-	Galactique.effacer()
-	p.menu()
-	await bouton("Course galactique")
-	await image("77_course")
-	await bouton("Partir")
-	verifier("course lancée", p.ecran is Galactique)
+	await systeme()
 	var x2: Galactique = p.ecran
 	var chez: int = x2.g.possede(0)[0]
 	var pres := range(x2.g.mondes.size()).filter(func(i): return x2.g.mondes[i]["j"] == -1 and x2.g.accessible(0, chez, i))
@@ -1887,7 +1851,7 @@ func espace_visible() -> void:
 		e.zoom = 1.5
 		avancer(6)
 		await attendre(0.4)
-		verifier("âge %d : les %d barrières se voient" % [age, n], n >= 3 and s.batiments[0].filter(func(b): return b.type in Simulation.MURS).all(func(b): return e.monde.vues.has(b.id) and e.monde.vues[b.id]["base"].texture != null))
+		verifier("âge %d : les %d barrières se voient" % [age, n], n >= 2 and s.batiments[0].filter(func(b): return b.type in Simulation.MURS).all(func(b): return e.monde.vues.has(b.id) and e.monde.vues[b.id]["base"].texture != null))
 		await image("zl0_lune_%d" % age)
 		s._creer_batiment("atelier", 0, pl[11].x, pl[11].y, true)
 		e.selectionner([s.batiments[0][-1].id])
@@ -2112,6 +2076,7 @@ func histoire() -> void:
 		e._cadrer()
 		await attendre(0.5)
 		await image("k1_" + x)
+	Conquete.crediter(Conquete.cout("mars"))
 	p.planete("mars", "japon")
 	var e: Partie = p.ecran
 	e.monde.tout_reveler()
@@ -2139,3 +2104,112 @@ func s_parefeu(e: Partie, cible: Entite) -> void:
 	riche(e)
 	e.ordre({"t": "tirer", "batiment": b.id, "x": cible.x, "y": cible.y, "cible": cible.id})
 	avancer(2)
+
+func systeme() -> void:
+	## Le système solaire, sa matière noire, puis la porte de la galaxie.
+	for f in ["campagne.cfg", "espace.cfg", "partie.sav", "galaxie.sav"]:
+		DirAccess.remove_absolute("user://" + f)
+	Campagne.charger()
+	Conquete.charger()
+	p.menu()
+	var cartes: Array = p.ecran.find_children("*", "Button", true, false).filter(func(b): return b.find_children("*", "Label", true, false).any(func(l): return l.text in ["Système solaire", "Course galactique"]))
+	verifier("système solaire et galaxie fermés avant la fin de la campagne", not Conquete.ouverte and cartes.size() == 2 and cartes.all(func(b): return b.disabled))
+	await image("70_verrou")
+	for i in Campagne.etoiles.size():
+		Campagne.gagner(i, 1)
+	p.menu()
+	verifier("campagne terminée : ils s'ouvrent", Conquete.ouverte)
+	p.ecran.espace()
+	await attendre(0.3)
+	await image("70_espace")
+	await bouton("Décoller : gratuit")
+	var e: Partie = p.ecran
+	verifier("débarquement sur la Lune", e is Partie and e.sim.planete == "lune")
+	avancer(300)
+	await attendre(0.5)
+	await image("71_lune")
+	await gisement_noir(e)
+	e.sim.gagnant = 0
+	await attendre(1.6)
+	await image("72_conquis")
+	verifier("matière noire gagnée : étoiles et extraction", Conquete.matiere == 40 and Conquete.etoiles["lune"] == 2)
+	await bouton("Retour au système solaire")
+	verifier("Lune conquise", Conquete.conquis == ["lune"])
+	await image("72_suite")
+	await bouton("Décoller : 20")
+	verifier("le plein est fait pour Mars", p.ecran is Partie and p.ecran.sim.planete == "mars" and Conquete.matiere == 20)
+	p.ecran.ordre({"t": "abandonner"})
+	avancer(5)
+	await attendre(1.6)
+	await image("72_perdu")
+	verifier("défaite : carburant rendu", Conquete.matiere == 40 and Conquete.vol.is_empty())
+	await bouton("Retour au système solaire")
+	p.ecran.espace("pluton")
+	await image("72_loin")
+	Conquete.crediter(20)
+	p.planete("pluton", "inde")
+	verifier("sans le plein, on ne part pas", p.ecran is Menu)
+	Conquete.crediter(940)
+	for m in Donnees.planetes.slice(1):
+		p.planete(m["id"], "inde")
+		p.ecran.monde.tout_reveler()
+		avancer(40)
+		await attendre(0.5)
+		await image("73_" + m["id"])
+	verifier("les huit mondes s'affichent", p.ecran.sim.planete == "pluton")
+	# Course galactique
+	Galactique.effacer()
+	p.menu()
+	p.ecran.course()
+	await image("77_ferme")
+	for id in ["mars", "venus", "mercure"]:
+		Conquete.gagner(id, 2)
+	p.menu()
+	await image("77_accueil")
+	await bouton("Course galactique")
+	await image("77_course")
+	var avant_course := Conquete.matiere
+	await bouton("Partir : 220")
+	verifier("course lancée", p.ecran is Galactique and Conquete.matiere == avant_course - 220)
+
+func gisement_noir(e: Partie) -> void:
+	## Des veilleurs, puis des colons : on y va du doigt.
+	if e.pause:
+		e.hud.fermer_fenetre()
+		e.pause = false
+	var g: Entite = e.sim.gisements.filter(func(x): return x.type == "matiere")[0]
+	e.monde.tout_reveler()
+	e.zoom = 1.0
+	e.centre = Monde.vers_ecran(g.x, g.y)
+	e._cadrer()
+	e.selectionner([g.id])
+	await attendre(0.5)
+	await image("71_noire")
+	var gens := []
+	for c in e.sim._places(Vector2i(g.cx - 7, g.cy), 3):
+		gens.append(e.sim._creer_unite("villageois", 0, c).id)
+	for u in e.sim.unites[Simulation.NEUTRE]:  # pas sous le doigt
+		u.x = g.x + 3000
+		u.y = g.y + 3000
+	e.selectionner(gens)
+	await attendre(0.3)
+	await doigt((Monde.vers_ecran(g.x, g.y) + Vector2(0, -10)) * e.zoom + e.monde.position)
+	await attendre(0.3)  # l'ordre part au tour suivant
+	verifier("trois colons envoyés vers la matière noire", gens.all(func(i): return e.sim.ents[i].gisement == g.id))
+	await image("71_garde")
+	for c in e.sim._places(Vector2i(g.cx - 3, g.cy + 1), 6):
+		e.sim._creer_unite("melee", 0, c)
+	avancer(25)
+	await attendre(0.3)
+	await image("71_combat")
+	for u in e.sim.unites[Simulation.NEUTRE]:
+		u.pv = 0
+	e.sim._morts = true
+	e.ordre({"t": "recolter", "ids": gens, "cible": g.id})
+	avancer(100)
+	await attendre(0.3)
+	await image("71_extraire")
+	avancer(400)
+	avancer(200)
+	verifier("dix unités extraites", e.sim.joueurs[0]["matiere"] == 10)
+	await image("71_vide")

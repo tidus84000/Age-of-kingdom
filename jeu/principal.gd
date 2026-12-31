@@ -36,6 +36,7 @@ func _changer(n: Node) -> void:
 func menu() -> void:
 	Son.ambiance(false)
 	reseau.fermer()
+	Conquete.verifier()
 	var m := Menu.new()
 	m.reseau = reseau
 	m.planete.connect(planete)
@@ -103,6 +104,8 @@ func _remonter(victoire: bool) -> void:
 		galaxie(g).revenir(victoire)
 
 func planete(id: String, civ: String) -> void:
+	if not Conquete.partir(id):
+		return
 	var o := Conquete.partie(id, civ)
 	_partie(Simulation.nouvelle(randi() % 1000000, o[0], o[1]), {})
 
@@ -120,6 +123,8 @@ func reprendre() -> void:
 
 func _partie(s: Simulation, vue: Dictionary, moi := -1, depuis_galaxie := false) -> void:
 	Son.ambiance(true)
+	if moi < 0 and Conquete.vol.get("id", "") != ("" if depuis_galaxie or vue.get("galaxie", false) else s.planete):
+		Conquete.rembourser()  # une autre partie prend la place du voyage en cours
 	var p := Partie.new()
 	p.sim = s
 	p.etat_vue = vue

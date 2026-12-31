@@ -56,6 +56,10 @@ func _init() -> void:
 		ok = _paliers()
 	elif a[0] == "rovers":
 		ok = _rovers()
+	elif a[0] == "matiere":
+		ok = _matiere()
+	elif a[0] == "mondes":
+		_mondes(int(a[1]) if a.size() > 1 else 4)
 	elif a[0] == "peuples":
 		ok = _peuples()
 	elif a[0] == "uniques":
@@ -470,6 +474,7 @@ func _verifier() -> bool:
 	ok = _uniques() and ok
 	ok = _peuples() and ok
 	ok = _rovers() and ok
+	ok = _matiere() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1162,6 +1167,118 @@ func _rovers() -> bool:
 	for i in 400:
 		s.avancer()
 	ok = _dire("rover : reparti au travail", r.etat != Entite.REPOS) and ok
+	return ok
+
+func _mondes(niveau: int) -> void:
+	## Combien de temps un bot de ce niveau met à prendre chaque monde : de quoi régler les étoiles.
+	for m in Donnees.planetes:
+		var l := []
+		for g in 3:
+			var o := Conquete.partie(m["id"], "europe")
+			o[0][0]["niveau"] = niveau
+			o[0][0]["acquis"] = Donnees.planetes.slice(0, Donnees.planetes.find(m)).map(func(x): return x["bonus"])
+			var s := Simulation.nouvelle(100 + g, o[0], o[1])
+			while s.gagnant < 0 and s.tour < 36000:
+				s.avancer()
+			l.append("%s %d min, stade %d, perdus %d" % ["gagné" if s.gagnant == 0 else ("perdu" if s.gagnant > 0 else "rien"), s.tour / 600, s.joueurs[0]["stade"], s.joueurs[0]["bilan"]["perdus"]])
+		print(m["id"], " : ", l)
+
+func _matiere() -> bool:
+	## Le gisement, ses veilleurs, puis la réserve : gains, coûts, remboursements.
+	var ok := true
+	for m in Donnees.planetes:
+		var mauvais := []
+		for g in 6:
+			var o := Conquete.partie(m["id"], "inde")
+			var s := Simulation.nouvelle(g * 7 + 3, o[0], o[1])
+			var l: Array = s.gisements.filter(func(x): return x.type == "matiere")
+			var total: int = l.reduce(func(a, x): return a + x.quantite / 1000, 0)
+			var v: int = s.unites[Simulation.NEUTRE].size()
+			if total != m["matiere"] or l.size() != (2 if m["taille"] >= 84 else 1) or v != l.size() * int(m["veilleurs"]):
+				mauvais.append([g, total, l.size(), v])
+		ok = _dire("matière noire posée et gardée sur %s %s" % [m["nom"], str(mauvais) if not mauvais.is_empty() else ""], mauvais.is_empty()) and ok
+	var o := Conquete.partie("lune", "inde")
+	for c in o[0]:
+		c["niveau"] = 0
+	var s := Simulation.nouvelle(12, o[0], o[1])
+	var g: Entite = s.gisements.filter(func(x): return x.type == "matiere")[0]
+	var gardes: Array = s.unites[Simulation.NEUTRE].duplicate()
+	for i in 600:
+		s.avancer()
+	ok = _dire("veilleurs : paisibles tant qu'on ne vient pas", gardes.all(func(u): return u.cible == 0 and s.distance(u, g) < 6000) and s.unites[0].size() == 5) and ok
+	var col: Entite = s.unites[0][0]
+	s.commander({"j": 0, "t": "recolter", "ids": [col.id], "cible": g.id})
+	for i in 500:
+		s.avancer()
+	ok = _dire("veilleurs : un colon seul n'y arrive pas", col.pv <= 0 and s.joueurs[0]["matiere"] == 0) and ok
+	var armee := []
+	for p in s._places(Vector2i(g.cx - 6, g.cy - 2), 16):
+		armee.append(s._creer_unite("tir" if armee.size() % 2 else "melee", 0, p).id)
+	s.commander({"j": 0, "t": "assaut", "ids": armee, "x": g.x + 1000, "y": g.y + 1000})
+	for i in 600:
+		s.avancer()
+	var reste: int = armee.filter(func(i): return s.ents.has(i)).size()
+	ok = _dire("veilleurs : seize soldats les écartent (%d survivants)" % reste, s.unites[Simulation.NEUTRE].is_empty() and reste >= 6) and ok
+	ok = _dire("veilleurs : ni viande ni butin", not s.gisements.any(func(x): return x.type == "gibier")) and ok
+	var rover := s._creer_unite("rover", 0, s._places(Vector2i(g.cx + 2, g.cy), 1)[0])
+	var gens: Array = s.unites[0].filter(func(u): return u.type == "villageois").map(func(u): return u.id) + [rover.id]
+	s.commander({"j": 0, "t": "recolter", "ids": gens, "cible": g.id})
+	var stock: Array = s.joueurs[0]["stock"].duplicate()
+	s.avancer()
+	ok = _dire("matière noire : trois ouvriers au plus", s.unites[0].filter(func(u): return u.gisement == g.id).size() == Matiere.BRAS) and ok
+	for i in 200:
+		s.avancer()
+	var copie := Simulation.charger(s.sauver())
+	for i in 900:
+		s.avancer()
+		copie.avancer()
+	ok = _dire("matière noire : dix unités extraites, gisement vidé", s.joueurs[0]["matiere"] == 10 and not s.ents.has(g.id)) and ok
+	ok = _dire("matière noire : la partie sauvegardée continue pareil", copie.joueurs[0]["matiere"] == 10 and copie.empreinte() == s.empreinte()) and ok
+	ok = _dire("matière noire : les ouvriers retournent au travail", s.unites[0].filter(func(u): return u.type == "villageois").all(func(u): return u.etat != Entite.REPOS)) and ok
+	# La réserve, sans toucher à la vraie progression
+	var garde := {}
+	for n in ["campagne.cfg", "espace.cfg", "partie.sav", "galaxie.sav"]:
+		if FileAccess.file_exists("user://" + n):
+			garde[n] = FileAccess.get_file_as_bytes("user://" + n)
+			DirAccess.remove_absolute("user://" + n)
+	Campagne.charger()
+	Conquete.charger()
+	var r := []
+	r.append(Campagne.gagner(Campagne.etoiles.size() - 1, 3) == 0 and Conquete.matiere == 0)  # le décollage lui-même ne rapporte rien
+	r.append(Campagne.gagner(0, 2) == 10 and Campagne.gagner(0, 2) == 0 and Campagne.gagner(0, 3) == 5 and Conquete.matiere == 15)
+	r.append(not Conquete.partir("mars") and Conquete.matiere == 15 and Conquete.partir("lune"))
+	var x := Conquete.gagner("lune", 1, 4)
+	r.append(x["etoiles"] == 20 and Conquete.matiere == 39)
+	r.append(Conquete.partir("mars") and Conquete.matiere == 19 and Conquete.rembourser() == 20 and Conquete.matiere == 39 and Conquete.rembourser() == 0)
+	r.append(Conquete.partir("mars") and Conquete.partir("lune") and Conquete.matiere == 39)  # retourner sur la Lune abandonne Mars
+	r.append(Conquete.gagner("lune", 3, 0)["etoiles"] == 25 and Conquete.gagner("lune", 2, 0)["etoiles"] == 0 and Conquete.matiere == 64)
+	r.append(Conquete.partir("mars"))
+	Conquete.verifier()  # plus de partie sur le disque : le voyage est rendu
+	r.append(Conquete.matiere == 64 and Conquete.vol.is_empty())
+	r.append(not Conquete.partir_course(0))
+	for id in ["mars", "venus", "mercure"]:
+		Conquete.gagner(id, 3, 0)
+	r.append(Conquete.galaxie_ouverte() and Conquete.matiere == 199 and not Conquete.partir_course(1) and Conquete.partir_course(0) and Conquete.matiere == 39)
+	r.append(Conquete.partir_course(0) and Conquete.matiere == 39 and Conquete.rendre_course() == 160 and Conquete.matiere == 199)
+	r.append(Conquete.partir_course(0) and Conquete.gagner_course() == 60 and Conquete.rendre_course() == 0 and Conquete.matiere == 99)
+	for m in Donnees.planetes:
+		Conquete.gagner(m["id"], 1, 0)
+	r.append(Conquete.cout_course(2) == 140 and Conquete.suivant() == -1)
+	# Progression d'avant la 0.25 : seulement la liste des mondes
+	var c := ConfigFile.new()
+	c.set_value("espace", "conquis", ["lune", "mars", "venus"])
+	c.save(Conquete.FICHIER)
+	Conquete.charger()
+	r.append(Conquete.matiere == 90 and Conquete.etoiles["mars"] == 2 and Conquete.cout("mars") == 0 and Conquete.cout("mercure") == 30)
+	ok = _dire("réserve : gains, coûts, remboursements %s" % (str(r) if r.has(false) else ""), not r.has(false)) and ok
+	for n in ["campagne.cfg", "espace.cfg"]:
+		DirAccess.remove_absolute("user://" + n)
+	for n in garde:
+		var fi := FileAccess.open("user://" + n, FileAccess.WRITE)
+		fi.store_buffer(garde[n])
+		fi.close()
+	Campagne.charger()
+	Conquete.charger()
 	return ok
 
 func _peuples() -> bool:

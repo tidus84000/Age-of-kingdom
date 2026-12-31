@@ -451,6 +451,8 @@ func _creer_vue(e: Entite) -> Dictionary:
 				n.scale = Vector2.ONE * clampf(0.35 + e.pv_max / 1000000.0, 0.4, 1.0)  # une petite proie, un petit tas
 			if e.espece == "riche":
 				n.scale = Vector2.ONE * 1.5
+			if e.type == "matiere":
+				n.scale = Vector2.ONE * 1.35
 			if e.type in ["arbre", "baies"]:
 				n.scale = Vector2.ONE * (0.88 + ((e.cx * 11 + e.cy * 5) % 7) * 0.04)
 	if e.type == "villageois":
@@ -1834,7 +1836,7 @@ func _dessiner_dessus() -> void:
 				var h: float = temps * (2.1 + 0.5 * i) + m[2] + i * 1.7
 				_sur.draw_circle(m[0] + Vector2(cos(h) * 26 + sin(h * 2.7) * 9, sin(h * 1.6) * 10 - 20) * m[1], 1.5, Color(0.08, 0.07, 0.06, 0.85))
 	for g in sim.gisements:  # un éclat court sur les gisements riches et les trésors
-		if (g.espece == "riche" or g.type == "coffre") and g.quantite > 0 and vues.has(g.id) and vues[g.id]["n"].visible and ecran.has_point(vers_ecran(g.x, g.y)):
+		if (g.espece == "riche" or g.type in ["coffre", "matiere"]) and g.quantite > 0 and vues.has(g.id) and vues[g.id]["n"].visible and ecran.has_point(vers_ecran(g.x, g.y)):
 			for i in 2:
 				var t := fposmod(temps * 0.55 + g.id * 0.31 + i * 0.5, 1.0)
 				var h := floorf(temps * 0.55 + g.id * 0.31 + i * 0.5) * 2.4 + i

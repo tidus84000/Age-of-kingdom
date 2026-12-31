@@ -135,7 +135,27 @@ def canard(r, i, male=True):
 def cane(r, i): canard(r, i, False)
 
 
-P = {"biche": ((108, 104, 48, 84), 1.05), "cerf": ((124, 136, 54, 112), 1.05), "sanglier": ((104, 84, 48, 62), 1.1), "bison": ((140, 116, 64, 88), 1.1), "lapin": ((64, 60, 30, 44), 1.05), "castor": ((84, 60, 46, 42), 1.1), "oie": ((84, 76, 40, 56), 1.05), "canard": ((64, 56, 32, 38), 1.0), "cane": ((64, 56, 32, 38), 1.0)}
+def veilleur(r, i):
+    """Gardien de cristal : un colosse de pierre sombre où brûle un éclat de matière noire."""
+    random.seed(9); np.random.seed(9)
+    p = mat("#4a4458", .85, .35, 9, .5); q = mat("#312c3f", .9, .3, 9, .5); v_ = mat("#7a4be0", .2, .25, 6, .05, .1, .4); l = mat("#9a4dff", lueur=1.8)
+    ph = {1: 1, 2: .35, 3: -1, 4: -.35}.get(i, 0); c = vide(0, 0, .015 * abs(ph), r)
+    for s in (-1, 1):
+        a = ph * s * .13; lev = max(0, -ph * s) * .06
+        segments([(0, s * .12, .42), (a * .5 + .02, s * .13, .24 + lev), (a, s * .13, .06 + lev)], [.075, .07, .085], q, c); boite(a + .03, s * .13, lev, .2, .14, .07, p, .02, 0, c)
+    T = vide(0, 0, .42, c); T.rotation_euler = (0, .28 if i == 5 else (-.16 if i == 6 else .04), 0)
+    boule(0, 0, .06, .13, q, 1, 1.15, .9, 2, .3, 1, parent=T); boule(.01, 0, .27, .2, p, .9, 1.3, .95, 2, .3, 2, parent=T); boule(.155, 0, .27, .06, l, .6, 1, 1.2, 2, parent=T)
+    for s in (-1, 1):
+        boule(-.01, s * .27, .38, .105, p, 1, 1, .9, 2, .35, 5 + s, parent=T)
+        for k in range(3): u = np.array((-.05 - .03 * k, s * (.23 + .05 * k), .42)); f = u + np.array((-.1, s * .06, .22 - .05 * k)); cylindre(tuple(u), tuple(f), .035, v_, .004, 6, parent=T, lisse=False)
+        b = -ph * s * .13
+        main = (.3, s * .2, .0) if i == 5 else ((.12, s * .3, .66) if i == 6 else (b + .06, s * .33, -.06)); coude = tuple((np.array((-.01, s * .29, .36)) + np.array(main)) / 2 + np.array((-.02, s * .06, 0)))
+        segments([(-.01, s * .29, .36), coude, main], [.06, .055, .075], q, T); boule(*main, .095, p, 1, 1, 1, 2, .3, 8 + s, parent=T)
+    boule(.05, 0, .52, .1, q, 1, .9, 1, 2, .25, 4, parent=T); boite(.13, 0, .515, .03, .11, .02, l, .004, 0, T)
+    for k in range(3): u = np.array((-.02, (k - 1) * .05, .58)); cylindre(tuple(u), tuple(u + np.array((-.07, (k - 1) * .04, .13 + .05 * (k == 1)))), .028, v_, .003, 6, parent=T, lisse=False)
+
+
+P = {"veilleur": ((140, 150, 66, 118), 1.15), "biche": ((108, 104, 48, 84), 1.05), "cerf": ((124, 136, 54, 112), 1.05), "sanglier": ((104, 84, 48, 62), 1.1), "bison": ((140, 116, 64, 88), 1.1), "lapin": ((64, 60, 30, 44), 1.05), "castor": ((84, 60, 46, 42), 1.1), "oie": ((84, 76, 40, 56), 1.05), "canard": ((64, 56, 32, 38), 1.0), "cane": ((64, 56, 32, 38), 1.0)}
 if __name__ == "__main__":
     for g in (sys.argv[1].split(",") if len(sys.argv) > 1 else P):
         c, k = P[g]; planche(g, globals()[g], *c, ech=k)

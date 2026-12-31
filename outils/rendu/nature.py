@@ -166,7 +166,7 @@ def fumees():
 
 # ------------------------------------------------------------------ icônes
 
-def icones():
+def icones(seules=None):
     or_ = lambda: mat("#e0a92e", .28, .1, 6, .05, .9)
     bo = lambda: mat("#8a6540", .85, .25, 9, .25)
     def nourriture():
@@ -204,7 +204,7 @@ def icones():
         ps = [(.34 * math.cos(t), -.34 * math.cos(t), .5 - .36 * math.sin(t)) for t in np.linspace(0, 2.4, 12)]; segments(ps, np.linspace(.14, .025, 12), mat("#d9c9a4", .4, .25, 5, .1), None); cylindre(ps[0], tuple(np.array(ps[0]) + (.02, -.02, .05)), .15, or_(), .16, 24)
     def groupe():
         for x, y in ((-.18, -.18), (.18, -.0), (-.05, .2)): tour_de([(.13, 0), (.14, .08), (.1, .2), (.04, .25)], tissu("#7f8b98"), x, y, 0, 20); boule(x, y, .33, .085, acier(), n=3)
-    for nom, f in dict(nourriture=nourriture, bois=bois, pierre=pierre, metal=metal, energie=energie, population=population, batir=batir, ouvrier=ouvrier, armee=armee, evoluer=evoluer, cor=cor, groupe=groupe, **{"or": or_i}).items():
+    for nom, f in seules.items() if seules else dict(nourriture=nourriture, bois=bois, pierre=pierre, metal=metal, energie=energie, population=population, batir=batir, ouvrier=ouvrier, armee=armee, evoluer=evoluer, cor=cor, groupe=groupe, **{"or": or_i}).items():
         neuf(); bpy.context.scene.cycles.samples = 48; _ = f()
         cadrer(76, 76, 38, 54); im, e = separer(*rendre()); a = im[..., 3]
         ys, xs = np.where(a > .05); y0, y1, x0, x1 = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
@@ -287,6 +287,19 @@ def cristal(v):
         cylindre(tuple(p), tuple(p + (f - p) * .8), r, m, r * .9, 6, lisse=False); cylindre(tuple(p + (f - p) * .8), tuple(f), r * .9, m, .004, 6, lisse=False)
 
 
+def matiere(petit=False):
+    """Matière noire : un cœur sans lumière, tenu par des aiguilles violettes et un anneau d'éclats."""
+    random.seed(77); noir = mat("#07050d", .12, .1, 6, .03, .2, .5); v_ = mat("#5b2fb0", .2, .3, 6, .05, .1, .35); halo = mat("#8a3cff", lueur=1.6); d = mat("#3d3748", .95, .3, 7, .6)
+    if not petit:
+        for k in range(9): t = random.uniform(0, 6.28); q = random.uniform(.12, .36); boule(q * math.cos(t), q * math.sin(t), .03, random.uniform(.06, .12), d, 1.2, 1, .6, 2, .4, k)
+        for k in range(8):
+            t = 2 * math.pi * k / 8 + random.uniform(-.2, .2); p = np.array((.24 * math.cos(t), .24 * math.sin(t), 0)); h = random.uniform(.28, .52); f = p + np.array((-math.cos(t) * .03 + random.uniform(-.04, .04), -math.sin(t) * .03, h))
+            cylindre(tuple(p), tuple(p + (f - p) * .75), .055, v_, .045, 6, lisse=False); cylindre(tuple(p + (f - p) * .75), tuple(f), .045, v_, .004, 6, lisse=False)
+    z = .62 if not petit else .34; boule(0, 0, z, .2 if not petit else .24, noir, n=4)
+    pts = [(.33 * math.cos(t), .33 * math.sin(t), z + .1 * math.cos(t + .6)) for t in np.linspace(0, 6.2832, 40)]; segments(pts, [.014 if not petit else .022] * 40, halo, None)
+    for k in range(7): t = k * .9 + .3; boule(.33 * math.cos(t), .33 * math.sin(t), z + .1 * math.cos(t + .6), .03, halo, n=2)
+
+
 def mousse():
     """Dôme de culture et mousses nourricières."""
     random.seed(5)
@@ -310,6 +323,8 @@ if __name__ == "__main__":
     if "mondes" in q:
         for v in range(3): un(f"cristal_{v}", lambda: cristal(v), 146, 132, 50, 104)
         un("mousse", mousse, 88, 66, 42, 44)
+    if "mondes" in q or "matiere" in q:
+        un("matiere", matiere, 120, 132, 54, 104); icones({"matiere": lambda: matiere(True)})
     if "sol" in q:
         texture_sol("t_herbe", "#6f7f2c", ["#8fa03a", "#5f7226", "#a6a03e", "#51651f", "#7f9130"], 42000, 9, 1)
         texture_sol("t_terre", "#a3824f", ["#b99860", "#8a6b3e", "#c4a46c", "#7d6038"], 9000, 3, 2)

@@ -1610,6 +1610,8 @@ func _panneau_selection(sel: Array) -> void:
 			v.add_child(Style.etiquette("Reste : %d" % (e.quantite / 1000), 20))
 			if e.type == "nappe":
 				v.add_child(Style.etiquette("Demande une plateforme en mer", 16, Style.GRIS))
+			elif e.type == "matiere":
+				v.add_child(Style.etiquette("Carburant des fusées. Écarte les veilleurs, puis envoie\ntrois colons ou rovers. Elle ne revient que si tu gagnes.", 16, Style.GRIS))
 			elif e.type == "coffre":
 				v.add_child(Style.etiquette("Envoie quelqu'un le ramasser", 16, Style.GRIS))
 			elif e.type == "epave":
@@ -1978,6 +1980,8 @@ func carnet() -> void:
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(l)
 	v.add_child(Style.etiquette("À apprendre : " + m["apprend"] if monde_.is_empty() else "Règle du monde : " + m["regle"], 18, Style.VERT))
+	if not monde_.is_empty() and not partie.depuis_galaxie:
+		v.add_child(Style.etiquette("Matière noire : %d à prendre, gardée par des veilleurs (point violet de la minicarte)" % m["matiere"], 18, Color("c9a8ff")))
 	v.add_child(Style.bouton("En route", func():
 		partie.pause = false
 		fermer_fenetre(), Vector2(0, 78), true))
@@ -2070,11 +2074,34 @@ func fin(victoire: bool) -> void:
 		var mo := Conquete.fiche(s.planete)
 		if victoire:
 			v.add_child(Style.etiquette("%s est à toi. Pour toujours : %s" % [mo["nom"], mo["gain"]], 22, Style.OCRE))
+			var ok: Array = partie.gains["reussi"]
+			var buts := HBoxContainer.new()
+			buts.alignment = BoxContainer.ALIGNMENT_CENTER
+			buts.add_theme_constant_override("separation", 10)
+			for k in 3:
+				var et := Etoile.new()
+				et.custom_minimum_size = Vector2(28, 28)
+				et.regler(2 if ok[k] else 0)
+				buts.add_child(et)
+				buts.add_child(Style.etiquette(Conquete.but(mo, k), 17, Style.OCRE if ok[k] else Style.GRIS))
+			v.add_child(buts)
+			_matiere(v, "+%d" % (partie.gains["etoiles"] + partie.gains["extraite"]), "%d pour les étoiles, %d extraite sur place. Réserve : %d" % [partie.gains["etoiles"], partie.gains["extraite"], Conquete.matiere])
+		elif not partie.gains.is_empty():
+			_matiere(v, "+%d" % partie.gains["rendu"], ("Carburant rendu" if partie.gains["rendu"] > 0 else "Rien de dépensé") + (", %d extraite perdue" % partie.gains["perdu"] if partie.gains["perdu"] > 0 else "") + ". Réserve : %d" % Conquete.matiere)
 		v.add_child(Style.bouton("Retour au système solaire", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
 	elif victoire and partie.reseau == null and s.joueurs[partie.moi]["compte"] == 1 and Campagne.terminee():
 		v.add_child(Style.etiquette("La Porte est ouverte. Le système solaire t'attend !" if s.joueurs[partie.moi]["age"] == Simulation.DERNIER else "Ta fusée a décollé. Le système solaire t'attend !", 22, Style.OCRE))
 		v.add_child(Style.bouton("Cap sur la Lune", func(): partie.vers_espace.emit(), Vector2(0, 76), true))
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 76), s.planete == ""))
+
+func _matiere(v: Control, nb: String, detail: String) -> void:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 10)
+	h.add_child(Style.icone("i_matiere", 40))
+	h.add_child(Style.etiquette(nb, 28, Color("c9a8ff")))
+	h.add_child(Style.etiquette(detail, 18, Style.CREME))
+	v.add_child(h)
 
 func _fin_mission(victoire: bool) -> void:
 	var s := partie.sim
@@ -2096,6 +2123,8 @@ func _fin_mission(victoire: bool) -> void:
 			hb.add_child(et)
 			hb.add_child(Style.etiquette(x[0], 21, Style.OCRE if x[1] else Style.GRIS))
 			v.add_child(hb)
+		if partie.gains.get("campagne", 0) > 0:
+			_matiere(v, "+%d" % partie.gains["campagne"], "matière noire, pour tes étoiles neuves")
 	else:
 		v.add_child(Style.etiquette(s.mission["perdu"], 23))
 	if victoire and m.has("heritage"):
