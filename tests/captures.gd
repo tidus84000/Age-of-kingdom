@@ -730,6 +730,7 @@ func _derouler() -> void:
 	await electronique()
 	await chateau_unique()
 	await peuples()
+	await espace_visible()
 	await zone()
 	await progression()
 	await histoire()
@@ -1856,6 +1857,44 @@ func ecussons() -> void:
 	verifier("amélioration trop chère : pareil", dit.call("Gilets pare-balles") and dit.call("Il manque") and camp.etudes.is_empty())
 	e.quitter.emit()
 	await attendre(0.3)
+
+func espace_visible() -> void:
+	## Rien d'invisible, à aucun âge : chaque bâtiment et chaque unité a son image. Puis barrières et rovers sur la Lune.
+	for age in Donnees.ages.size():
+		var manque := []
+		for civ in Donnees.civilisations:
+			for t in Donnees.batiments.keys() + Donnees.unites.keys():
+				if t != "pont" and not Monde.fiches().has(Monde.demeure(Monde.apparence(t, age), civ)):
+					manque.append(t)
+		verifier("âge %d : tout a son image %s" % [age, manque], manque.is_empty())
+	for age in [10, 14]:
+		p.nouvelle([{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": age, "relief": "terres", "planete": "lune", "apres": true})
+		var e: Partie = p.ecran
+		var s: Simulation = e.sim
+		riche(e)
+		e.monde.tout_reveler()
+		var ou: Vector2i = s._places(Vector2i(24, 24), 1)[0]
+		var n := 0
+		for i in 9:
+			var q := ou + (Vector2i(i, 0) if i < 5 else Vector2i(4, i - 4))
+			if s.peut_placer("mur", q.x, q.y):
+				s._creer_batiment("porte" if i == 2 else "mur", 0, q.x, q.y, i != 7)
+				n += 1
+		var pl := s._places(ou + Vector2i(1, 3), 12)
+		for i in 3:
+			s._creer_unite("rover", 0, pl[i * 3])
+		e.centre = Monde.vers_ecran(ou.x * 1000 + 2000, ou.y * 1000 + 2000)
+		e.zoom = 1.5
+		avancer(6)
+		await attendre(0.4)
+		verifier("âge %d : les %d barrières se voient" % [age, n], n >= 3 and s.batiments[0].filter(func(b): return b.type in Simulation.MURS).all(func(b): return e.monde.vues.has(b.id) and e.monde.vues[b.id]["base"].texture != null))
+		await image("zl0_lune_%d" % age)
+		s._creer_batiment("atelier", 0, pl[11].x, pl[11].y, true)
+		e.selectionner([s.batiments[0][-1].id])
+		await attendre(0.3)
+		await image("zl1_atelier_%d" % age)
+		e.quitter.emit()
+		await attendre(0.2)
 
 func peuples() -> void:
 	## Architecture, dirigeants, langues et fiches de chaque peuple.

@@ -194,6 +194,30 @@ def charrette(a, r, i):
             boite(-.1, 0, .19, .7, .38, .32, equipe(.6, .45), .02, 0, c); [boite(-.1 + q * .2, 0, .19, .02, .39, .325, k, .002, 0, c) for q in (-1.4, 0, 1.4)]
 
 
+def rover(a, r, i):
+    """Rover d'exploration : six roues grillagées, mât à caméras, panneau solaire, benne et foreuse à l'avant."""
+    fore = i >= 5; c = vide(0, 0, .008 * (i % 2), r); al = mat("#d7dade", .4, .1, 8, .1, .5); go = mat("#d9a63a", .3, .35, 22, .5, .9); no = mat("#22252a", .6, .15, 14, .2, .4); lu = mat("#ffb347", lueur=8); bl = mat("#8fd8ff", .08, 0, 3, 0, .2, .6)
+    for s in (-1, 1):
+        segments([(.42, s * .25, .13), (.2, s * .24, .27), (-.02, s * .25, .13)], [.022] * 3, al, c); segments([(.2, s * .24, .27), (-.22, s * .24, .25), (-.42, s * .25, .13)], [.022] * 3, al, c)
+        for x in (.42, -.0, -.42):
+            cylindre((x, s * .25, .13), (x, s * .37, .13), .125, no, n=22, parent=c); cylindre((x, s * .366, .13), (x, s * .378, .13), .085, al, n=18, parent=c); cylindre((x, s * .37, .13), (x, s * .386, .13), .03, equipe(.7), n=10, parent=c)
+            for k in range(9): t = k * 2 * math.pi / 9 + (i % 4) * .175; boite(x + .125 * math.cos(t), s * .31, .13 + .125 * math.sin(t) - .009, .018, .12, .018, al, 0, 0, c)
+    boite(0, 0, .22, .78, .36, .15, go, .02, 0, c); boite(0, 0, .37, .82, .40, .03, al, .008, 0, c); boite(.0, .186, .25, .6, .014, .08, equipe(.7), 0, 0, c); boite(.0, -.186, .25, .6, .014, .08, equipe(.7), 0, 0, c)
+    boite(-.26, 0, .40, .30, .36, .13, equipe(.65, .45), .02, 0, c); random.seed(3)
+    for k in range(9): boule(-.26 + random.uniform(-.1, .1), random.uniform(-.12, .12), .53, .05, mat("#8a7a68" if k % 3 else "#c9a552", .8, .3, 8, .5), n=2, parent=c)
+    p = vide(-.05, 0, .44, c); p.rotation_euler = (.38, 0, 0); cylindre((-.05, 0, .38), (-.05, 0, .47), .018, al, parent=c)
+    m = vide(.27, -.1, 0, c); cylindre((0, 0, .39), (0, 0, .82), .02, al, parent=m); boite(.02, 0, .80, .09, .22, .1, al, .02, 0, m)
+    for s in (-1, 1): cylindre((.06, s * .055, .85), (.085, s * .055, .85), .034, bl, n=14, parent=m)
+    d = vide(-.02, .04, 0, c); cylindre((0, 0, .39), (0, 0, .62), .014, al, parent=d); tour_de([(.01, 0), (.09, .03), (.15, .08), (.155, .085)], al, .0, 0, .62, 24, parent=d); cylindre((0, 0, .63), (0, 0, .76), .008, al, parent=d); boule(0, 0, .77, .018, lu, n=2, parent=d)
+    for s in (-1, 1): boule(.40, s * .13, .31, .034, mat("#fff2cc", lueur=6), n=2, parent=c)
+    b = [(.36, .1, .38), (.52, .1, .52), (.66, .08, .34 if not fore else .22)] if fore else [(.36, .1, .38), (.50, .1, .54), (.58, .1, .42)]
+    segments(b, [.026, .022, .02], al, c); boule(*b[1], .032, no, n=2, parent=c); q = b[2]; cylindre(q, (q[0] + .01, q[1], q[2] - .06), .045, no, n=14, parent=c); cylindre((q[0] + .01, q[1], q[2] - .06), (q[0] + .015, q[1], q[2] - .2), .036, acier("#c9ced3"), .004, 12, c)
+    if fore:
+        random.seed(i)
+        for k in range(10): boule(.68 + random.uniform(-.14, .14), .08 + random.uniform(-.14, .14), random.uniform(.02, .16), random.uniform(.015, .035), mat("#a39a8c", .95, .3, 9, .4), n=1, parent=c)
+        boule(q[0] + .01, q[1], .03, .035, lu, n=2, parent=c)
+
+
 def marchand(a, r, i):
     c = vide(0, 0, .01 * (i - 5), r)
     if a == 3:
@@ -332,7 +356,7 @@ def decor_antenne():
 
 
 BATS = {"mine": ((1, 3, 5, 8), (250, 250, 109, 192)), "derrick": ((5, 8), (250, 320, 109, 262)), "plateforme": ((6, 8), (270, 330, 124, 262)), "fonderie": ((2, 5, 8), (250, 260, 109, 202))}
-UNITES = {"charrette": ((2, 5, 8), (180, 130, 90, 88)), "marchand": ((3, 5, 8), (240, 196, 118, 142))}
+UNITES = {"charrette": ((2, 5, 8), (180, 130, 90, 88)), "marchand": ((3, 5, 8), (240, 196, 118, 142)), "rover": ((0,), (170, 140, 82, 100))}
 SOL = {"epave_0": (110, 120, 52, 84), "epave_1": (120, 116, 56, 80), "debris_0": (110, 96, 52, 64), "debris_1": (110, 96, 52, 64), "flottant_0": (110, 86, 52, 54), "flottant_1": (110, 86, 52, 54), "coffre": (90, 90, 43, 60), "ruines": (110, 116, 50, 80), "nappe": (130, 90, 62, 50), "decor_etoile": (250, 170, 121, 96), "decor_menhirs": (260, 200, 126, 122), "decor_capsule": (240, 170, 104, 102), "decor_antenne": (220, 210, 100, 146)}
 
 if __name__ == "__main__":
@@ -352,7 +376,7 @@ if __name__ == "__main__":
                     if e is not None: ecrire(f"{t}_{a}_f_e", e)
                     fiche(f"{t}_{a}_f", [*w, 1, 1])
         elif t in UNITES:
-            for a in seuls or UNITES[t][0]: planche(f"{t}_{a}", lambda r, i, a=a: globals()[t](a, r, i), *UNITES[t][1], images=(5, 6), ombre=t == "charrette")
+            for a in seuls or UNITES[t][0]: planche(f"{t}_{a}", lambda r, i, a=a: globals()[t](a, r, i), *UNITES[t][1], images=range(7) if t == "rover" else (5, 6), ombre=t != "marchand")
         else:
             neuf(); bpy.context.scene.cycles.samples = 26
             if t != "nappe" and t[:5] != "flott": ombre_sol()

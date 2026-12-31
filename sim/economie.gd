@@ -349,7 +349,7 @@ static func piller(s: Simulation, j: int, b: Entite) -> void:
 
 static func laisser_epave(s: Simulation, e: Entite) -> void:
 	## Une machine détruite laisse du métal ou du bois à qui veut bien la démonter ; un navire, du bois flottant.
-	if e.joueur < 0 or not (s.carac(e).get("famille", "") in ["engins", "aviation", "marine"] or e.type in ["monte", "charrette"]):
+	if e.joueur < 0 or not (s.carac(e).get("famille", "") in ["engins", "aviation", "marine"] or e.type in ["monte", "charrette", "rover"]):
 		return
 	var prix := s.cout(e.joueur, e.type)
 	var metal: int = prix.get("metal", 0) * EPAVE_PART / 100 if s.joueurs[e.joueur]["age"] >= EPAVE_AGE else 0

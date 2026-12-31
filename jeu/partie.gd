@@ -653,10 +653,12 @@ func _tap(p: Vector2) -> void:
 		elif e and e.type in ["poisson", "flottant"] and miennes.any(func(i): return sim.ents[i].type == "peche"):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
+		elif e and e.genre == Entite.GISEMENT and miennes.all(func(i): return sim.ents[i].type == "rover") and not Simulation.pour_rover(e):
+			hud.message("Un rover ne ramasse que ce qui se creuse : pierre, métal, or et énergie", Style.OCRE)
 		elif e and e.type == "coffre":
 			ordre({"t": "aller", "ids": miennes, "x": e.x, "y": e.y})
 			monde.marquer(monde.pos(e), Style.OCRE)
-		elif e and e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and miennes.any(func(i): return sim.ents[i].type == "villageois"):
+		elif e and e.genre == Entite.GISEMENT and not e.type in Economie.SANS_BRAS and miennes.any(func(i): return sim.ents[i].type in ["villageois", "rover"]):
 			ordre({"t": "recolter", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.OCRE)
 			var res: String = Donnees.ressources["gisements"][e.type]["donne"]

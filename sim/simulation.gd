@@ -21,9 +21,11 @@ const PASSIFS := ["mur", "porte", "pont", "piege", "obstacle"]  # on ne les atta
 const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
 const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport", "marchand"]
-const CIVILS := ["villageois", "peche", "charrette", "marchand"]
+const CIVILS := ["villageois", "peche", "charrette", "marchand", "rover"]
 const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo", "vaisseau"]
-const COMPTEES := ["charrette", "marchand", "titan", "vaisseau"]  # unités en nombre limité
+const COMPTEES := ["charrette", "marchand", "rover", "titan", "vaisseau"]  # unités en nombre limité
+const STADE_ROVER := 2
+const GUET_ROVER := 300  # tours passés à observer là où on l'envoie
 const DERNIER := 14  # voyage interstellaire
 const FUSEE := 9  # au-delà, il faut avoir décollé
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
@@ -472,6 +474,8 @@ func debloque(j: int, type: String) -> bool:
 		return false
 	if type in mission.get("permis", []):
 		return true
+	if type == "rover" and joueurs[j].get("stade", -1) >= 0:
+		return joueurs[j]["stade"] >= STADE_ROVER  # une colonie attend son comptoir
 	return stats[j][type].get("age", 0) <= age_vecu(j)
 
 func age_vecu(j: int) -> int:
@@ -745,7 +749,7 @@ func _executer(c: Dictionary) -> void:
 			if g == null:
 				return
 			for u in _mes_unites(j, c["ids"]).slice(0, Economie.places(self, j) if g.type == "mine" else 99):
-				if u.type == "villageois" or u.type == "peche":
+				if u.type in ["villageois", "peche", "rover"]:
 					if _envoyer_recolter(u, g):
 						evenements.append({"t": "recolte_ok", "j": j, "u": u.id, "g": g.id})
 		"renfort":  # un villageois de plus sur ce gisement
@@ -1556,6 +1560,8 @@ func avancer() -> void:
 				_pretre(u)
 			elif u.type in PAISIBLES or (u.type == "helico" and (u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and u.cible == 0 and _attendu(u)))):
 				_voyager(u)
+			elif u.type == "rover":
+				_rover(u)
 			elif u.type == "peche":
 				_pecheur(u)
 			elif u.type in Economie.RELAIS:
@@ -1991,7 +1997,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 			mieux = g
 	for b in batiments[u.joueur]:
 		# Une mine évite tous les trajets : on y descend tant qu'il y a de la place
-		if b.type == "mine" and Economie.accueille(self, u.joueur, b) and Economie.metier(b) == metier and occupes.get(b.id, 0) < Economie.places(self, u.joueur) and inaccessibles.get(b.id, 0) <= tour:
+		if b.type == "mine" and u.type != "rover" and Economie.accueille(self, u.joueur, b) and Economie.metier(b) == metier and occupes.get(b.id, 0) < Economie.places(self, u.joueur) and inaccessibles.get(b.id, 0) <= tour:
 			var d := distance(u, b)
 			if d < md:
 				md = d
@@ -2082,7 +2088,7 @@ func _envoyer_recolter(u: Entite, g: Entite, insiste := true) -> bool:
 		u.etat = Entite.VERS_GISEMENT
 		return true
 	var metier := 0
-	if g.type in Economie.SANS_BRAS:
+	if g.type in Economie.SANS_BRAS or (u.type == "rover" and not pour_rover(g)):
 		return false
 	if g.genre == Entite.GISEMENT:
 		metier = _metier_de(g)
@@ -2251,6 +2257,7 @@ func _villageois(u: Entite) -> void:
 			var pris: int = Donnees.ressources["vitesse"][g.type] * (s["recolte"][u.metier] + s["cueillette"][g.type]) / 100
 			if g.type == "champ" and meteo != Climat.BEAU:
 				pris = pris * [100, 100, 120, 120, 100, 80][meteo] / 100
+			pris = pris * carac(u).get("rendement", 100) / 100
 			if g.genre == Entite.GISEMENT:
 				pris = mini(pris, g.quantite)
 				g.quantite -= pris
@@ -2259,7 +2266,7 @@ func _villageois(u: Entite) -> void:
 					_morts = true
 			u.charge_type = u.metier
 			u.charge += pris
-			if u.charge >= (s["villageois"]["charge"] + s["portage"][u.metier]) * CASE:
+			if u.charge >= (s[u.type]["charge"] + s["portage"][u.metier]) * CASE:
 				_rapporter(u)
 		Entite.RAPPORTE:
 			var d: Entite = ents.get(u.cible)
@@ -2342,6 +2349,34 @@ func _villageois(u: Entite) -> void:
 				if b.type == "mine":
 					Economie.ouvrir(self, b)
 				evenements.append({"t": "fini", "j": b.joueur, "type": b.type, "x": b.x, "y": b.y})
+
+static func pour_rover(g: Entite) -> bool:
+	return g.genre == Entite.GISEMENT and _metier_de(g) >= 2
+
+func _rover(u: Entite) -> void:
+	## Récolte seul ce qui se creuse, en commençant par ce qui manque le plus. Après un déplacement, il observe un moment.
+	match u.etat:
+		Entite.VERS_GISEMENT, Entite.RECOLTE, Entite.RAPPORTE:
+			_villageois(u)
+		Entite.MARCHE, Entite.ASSAUT:
+			if _avancer(u) and not _insister(u):
+				u.etat = Entite.REPOS
+				u.metier = -1
+				u.gisement = 0
+				u.recharge = GUET_ROVER
+		Entite.REPOS:
+			if u.recharge > 0 or (tour + u.id) % 10 != 0:
+				return
+			var stock: Array = joueurs[u.joueur]["stock"]
+			var choix := range(2, NB_RES).filter(func(r): return ressource_ouverte(u.joueur, r))
+			choix.sort_custom(func(a, b): return stock[a] < stock[b] or (stock[a] == stock[b] and a < b))
+			for r in choix:
+				if _chercher(u, r):
+					return
+			u.recharge = 50
+		_:
+			u.etat = Entite.REPOS
+			u.cible = 0
 
 func _pecheur(u: Entite) -> void:
 	## Va seul du banc de poissons le plus proche au port, sans jamais s'arrêter.
@@ -2872,7 +2907,7 @@ func electronique(e: Entite) -> bool:
 	if e.type in ["drone", "robot", "titan", "vaisseau"]:
 		return true
 	return e.joueur >= 0 and joueurs[e.joueur]["age"] >= 8 and not e.type in BESTIAIRE \
-		and (carac(e).get("famille", "") in ["engins", "montes", "aviation", "marine"] or e.type in ["charrette", "peche"])
+		and (carac(e).get("famille", "") in ["engins", "montes", "aviation", "marine"] or e.type in ["charrette", "peche", "rover"])
 
 func peut_brouiller(j: int, b: Entite) -> bool:
 	return b != null and b.joueur == j and b.type == "serveur" and b.fini and b.pv > 0 and b.panne <= tour and b.recharge == 0 and peut_payer(j, carac(b)["iem"])

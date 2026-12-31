@@ -541,7 +541,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 	match type:  # ce que les âges d'après la fusée ont en propre
 		"foyer" when age >= 10: return "foyer_%d" % (10 if age < 12 else (12 if age < 14 else 14))
 		"melee", "lance", "tir" when age >= 12: return type + "_12"
-		"station", "terraformeur", "portail", "titan", "vaisseau": return type + "_0"
+		"station", "terraformeur", "portail", "titan", "vaisseau", "rover": return type + "_0"
 	age = mini(age, 9)
 	match type:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
@@ -770,7 +770,7 @@ func _maj_batiment(e: Entite, v: Dictionary) -> void:
 		nom += "_f"
 	nom = demeure(nom, sim.joueurs[e.joueur]["civ"])
 	if e.type in Simulation.MURS:
-		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), age]
+		nom = "%s_%s_%d" % [e.type, _murs_sens.get(e.id, "t" if e.type == "mur" else "x"), mini(age, 9)]
 	var c: int = sim.carac(e)["temps"] * 100
 	var part := 1.0 if e.fini else clampf(float(e.avance) / c, 0, 1)
 	if v["nom"] != nom:
@@ -1241,6 +1241,8 @@ func matiere(e: Entite) -> String:
 	if e == null:
 		return ""
 	var age: int = sim.joueurs[e.joueur]["age"] if e.joueur >= 0 else 0
+	if e.type == "rover":
+		return "metal"
 	if e.genre == Entite.UNITE:
 		match Donnees.unites[e.type].get("famille", ""):
 			"marine": return "coque" if age < 5 else "metal"

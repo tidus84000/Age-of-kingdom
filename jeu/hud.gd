@@ -61,14 +61,14 @@ var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "rover"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const A_BATIR := [["Peuple", ["hutte", "foyer", "eglise", "universite"]], ["Récolte", ["depot", "champ", "enclos", "mine", "terraformeur"]],
 	["Industrie", ["marche", "port", "fonderie", "derrick", "plateforme", "centrale", "station"]], ["Armée", ["camp", "atelier", "aerodrome", "serveur", "silo"]],
 	["Défense", ["tour", "mur", "porte", "chateau", "pont", "piege", "obstacle", "dome"]], ["Espace", ["fusee", "portail"]]]
 const AU_MAXIMUM := 6  # onglet de ceux que l'on ne peut plus bâtir
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["rover", "titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -1352,7 +1352,7 @@ func _panneau_evoluer() -> void:
 		var ouverts := []
 		var jusque: int = mini(a["age"], e["age"])
 		for t in Donnees.batiments.keys() + LIGNES + CHAMPIONS:
-			var quand: int = s.stats[partie.moi][t].get("age", 0)
+			var quand: int = s.stats[partie.moi][t].get("age", 0) if t != "rover" else Donnees.colonie[Simulation.STADE_ROVER]["age"]
 			if quand > s.age_vecu(partie.moi) and quand <= jusque and t != "fusee" and (s.port_possible() or not (t in ["port", "plateforme", "pont"] or (Donnees.unites.has(t) and Simulation.milieu(t) == 1))):
 				ouverts.append(t)
 		v.add_child(Style.etiquette("Ta colonie saura faire", 18, Style.OCRE))
@@ -1835,7 +1835,7 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Piraté", "%d s" % ceili((e.panne - s.tour) / 10.0)])
 	if s.soute(e) > 0 and e.genre == Entite.UNITE:
 		l.append(["À bord", "%d / %d" % [s.abrites(e), s.soute(e)]])
-	if e.type in ["villageois", "peche"]:
+	if e.type in ["villageois", "peche", "rover"]:
 		l.append(["Transporte", "%d / %d%s" % [e.charge / 1000, c["charge"] + (s.stats[e.joueur]["portage"][e.charge_type] if e.type == "villageois" and e.charge_type >= 0 else 0), "" if e.charge < 1000 else " " + Donnees.ressources["noms"][e.charge_type].to_lower()]])
 	for x in l:
 		var h := HBoxContainer.new()

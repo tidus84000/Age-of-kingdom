@@ -119,7 +119,7 @@ func _economie(s: Simulation) -> void:
 	if foyer == null:
 		return
 	var stock: Array = s.joueurs[j]["stock"]
-	var marins := s.nombre(j, "charrette") + s.nombre(j, "marchand") + s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde") + s.nombre(j, "transport")
+	var marins := s.nombre(j, "charrette") + s.nombre(j, "rover") + s.nombre(j, "marchand") + s.nombre(j, "peche") + s.nombre(j, "navire") + s.nombre(j, "bombarde") + s.nombre(j, "transport")
 	var guerriers := s.population(j) - vill - marins
 	var age: int = s.age_vecu(j)
 
@@ -232,6 +232,8 @@ func _economie(s: Simulation) -> void:
 				var avions := s.nombre(j, "chasseur") + s.nombre(j, "bombardier") + s.nombre(j, "helico")
 				if avions < r["armee"] / 7:
 					_ordre(s, {"t": "former", "type": "bombardier" if avions % 3 == 0 or not s.debloque(j, "chasseur") else ("helico" if avions % 3 == 1 and s.debloque(j, "helico") else "chasseur"), "batiments": [b.id]})
+			elif b.type == "atelier" and b.fini and b.file.is_empty() and s.debloque(j, "rover") and s.nombre(j, "rover") < 3 and s.nombre(j, "villageois") >= 10:
+				_ordre(s, {"t": "former", "type": "rover", "batiments": [b.id]})
 			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "robot") < 2:
 				_ordre(s, {"t": "former", "type": "robot", "batiments": [b.id]})
 			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "drone") < r["armee"] / 9:

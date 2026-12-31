@@ -54,6 +54,8 @@ func _init() -> void:
 		ok = _champions()
 	elif a[0] == "paliers":
 		ok = _paliers()
+	elif a[0] == "rovers":
+		ok = _rovers()
 	elif a[0] == "peuples":
 		ok = _peuples()
 	elif a[0] == "uniques":
@@ -467,6 +469,7 @@ func _verifier() -> bool:
 	ok = _champions() and ok
 	ok = _uniques() and ok
 	ok = _peuples() and ok
+	ok = _rovers() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1124,6 +1127,42 @@ func _paliers() -> bool:
 				longs.append("%d %s : %s" % [age, Donnees.nom_tech(x, age), t])
 	ok = _dire("améliorations nommées selon l'âge : %s, %s %s" % [Donnees.nom_tech("lames", 7), Donnees.texte_tech("lames", 7), "" if longs.is_empty() else str(longs)], longs.is_empty()) and ok
 	return _dire("nouveautés par âge %s" % str(detail), ok)
+
+func _rovers() -> bool:
+	## Quand on les a, ce qu'ils ramassent, et ce qu'ils refusent.
+	var ok := true
+	var libre := func(age: int) -> Simulation: return Simulation.nouvelle(61, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": age, "relief": "terres", "apres": true})
+	ok = _dire("rover : pas à l'âge spatial, mais aux colonies orbitales", not libre.call(9).debloque(0, "rover") and libre.call(10).debloque(0, "rover")) and ok
+	var c := Simulation.nouvelle(62, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": 10, "relief": "terres", "planete": "lune", "colonie": true, "apres": true})
+	var stades := []
+	for x in 4:
+		c.joueurs[0]["stade"] = x
+		c._recalculer(0)
+		stades.append(c.debloque(0, "rover"))
+	ok = _dire("rover : au comptoir de la colonie (%s)" % str(stades), stades == [false, false, true, true]) and ok
+	var s: Simulation = libre.call(10)
+	var f: Entite = s.batiments[0][0]
+	for u in s.unites[0]:
+		u.pv = 0
+	s._morts = true
+	s.avancer()
+	s.joueurs[0]["stock"] = [500, 500, 0, 500, 500, 500]
+	var r := s._creer_unite("rover", 0, s.case_libre_autour(f, Vector2i(24, 24)))
+	for i in 1500:
+		s.avancer()
+	var pierre: int = s.joueurs[0]["stock"][2]
+	ok = _dire("rover : seul, il ramasse d'abord ce qui manque (%d pierre en 2 min 30)" % pierre, pierre >= 100) and ok
+	var arbre: Entite = s.gisements.filter(func(g): return g.type == "arbre")[0]
+	ok = _dire("rover : ni bois ni champ", not s._envoyer_recolter(r, arbre)) and ok
+	var la: Vector2i = s._places(Vector2i(24, 24), 1)[0]
+	s.commander({"j": 0, "t": "aller", "ids": [r.id], "x": la.x * 1000, "y": la.y * 1000})
+	for i in 200:
+		s.avancer()
+	ok = _dire("rover : il observe là où on l'envoie, puis repart", absi(s.case_de(r).x - la.x) <= 2 and absi(s.case_de(r).y - la.y) <= 2 and r.etat == Entite.REPOS) and ok
+	for i in 400:
+		s.avancer()
+	ok = _dire("rover : reparti au travail", r.etat != Entite.REPOS) and ok
+	return ok
 
 func _peuples() -> bool:
 	## La règle propre et le départ de chaque peuple.

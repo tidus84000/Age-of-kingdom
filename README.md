@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.23.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.24.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -88,6 +88,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Impulsion IEM et silo :** le centre de données pirate un bâtiment ou lance une impulsion (`_impulsion`) sur un endroit de la carte : ce qui est électronique (`electronique`) est paralysé, les tourelles tombent en panne. Les deux pouvoirs partagent la même recharge ; le pare-feu adverse écourte la panne de 60 % (`duree_panne`). Le silo garde jusqu'à trois missiles chargés d'avance.
 
 **Peuples :** chacun a sa règle propre et son départ (`sim/peuples.gd`), son style d'adversaire (`Bot.PEUPLES`), son architecture (`outils/rendu/peuples.py`, images `type_age_peuple`), ses thèmes et son cor (`outils/generer_musique.py peuples`), sa langue (`data/voix.json`, `outils/generer_voix_peuples.py`) et un dirigeant de fiction (`outils/rendu/chefs.py`, répliques dans `data/civilisations.json`). L'Europe garde les dessins, les musiques et les voix d'origine. Avant de toucher à une règle : `simuler.gd -- duels 10`, chaque peuple doit rester entre 40 et 60 % de victoires.
+
+**Rover :** véhicule civil (`_rover`), formé à l'atelier dès les Colonies orbitales, ou dès le comptoir d'une colonie (`STADE_ROVER`). Il ramasse seul pierre, métal, or et énergie, en commençant par ce qui manque. Six au plus.
 
 **Château :** chaque civilisation y forme deux unités uniques et un champion, et y étudie deux savoirs que les autres n'ont pas (champ `civ` dans `data/technologies.json`). Les talents se règlent dans `data/unites.json` : `aura` soigne, `releve` ressuscite une fois, `rebonds`, `zone`, `etourdit`, `furtif`.
 
