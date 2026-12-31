@@ -15,6 +15,7 @@ static var conquis: Array = []
 static var etoiles := {}  # par monde, la meilleure victoire
 static var matiere := 0  # carburant des fusées : ne se dépense que dans les menus
 static var vol := {}  # le voyage en cours, tant qu'il n'est ni gagné ni perdu : {"id", "cout"}
+static var vues: Array = []  # surprises déjà montrées : "solaire", "annonce" (la galaxie), "galaxie"
 static var course := 0  # ce qu'a coûté la course galactique en cours
 
 static func charger() -> void:
@@ -25,6 +26,7 @@ static func charger() -> void:
 	matiere = 0
 	vol = {}
 	course = 0
+	vues = []
 	if c.load(FICHIER) == OK:
 		conquis = c.get_value("espace", "conquis", [])
 		matiere = c.get_value("espace", "matiere", PAR_MONDE[2] * conquis.size())  # conquêtes d'avant la 0.25
@@ -34,6 +36,8 @@ static func charger() -> void:
 				etoiles[id] = 2
 		vol = c.get_value("espace", "vol", {})
 		course = c.get_value("espace", "course", 0)
+		# Progression d'avant la 0.29 : ce qui était déjà connu ne se révèle pas une seconde fois
+		vues = c.get_value("espace", "vues", ["solaire", "annonce", "galaxie"] if conquis.size() >= MONDES_COURSE else ["solaire"] if not conquis.is_empty() else [])
 
 static func _enregistrer() -> void:
 	var c := ConfigFile.new()
@@ -42,6 +46,7 @@ static func _enregistrer() -> void:
 	c.set_value("espace", "matiere", matiere)
 	c.set_value("espace", "vol", vol)
 	c.set_value("espace", "course", course)
+	c.set_value("espace", "vues", vues)
 	c.save(FICHIER)
 
 static func crediter(nb: int) -> int:
@@ -117,6 +122,14 @@ static func conseil(manque: int) -> String:
 
 static func galaxie_ouverte() -> bool:
 	return ouverte and conquis.size() >= MONDES_COURSE
+
+static func a_annoncer() -> bool:
+	return galaxie_ouverte() and not "annonce" in vues
+
+static func voir(quoi: String) -> void:
+	if not quoi in vues:
+		vues.append(quoi)
+		_enregistrer()
 
 static func cout_course(taille: int) -> int:
 	return COURSES[taille] / (2 if conquis.size() >= Donnees.planetes.size() else 1)

@@ -47,6 +47,8 @@ func _ready() -> void:
 func _notification(quoi: int) -> void:
 	if quoi == NOTIFICATION_WM_GO_BACK_REQUEST:
 		if _nom_page != "Accueil":
+			if _nom_page == "Annonce":
+				Conquete.voir("annonce")
 			accueil()
 		else:
 			get_tree().quit()
@@ -87,6 +89,9 @@ func _nouvelle_page(nom: String) -> MarginContainer:
 func accueil() -> void:
 	Son.se_taire()
 	reseau.fermer()
+	if Conquete.a_annoncer():
+		annonce()
+		return
 	var m := _nouvelle_page("Accueil")
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
@@ -135,7 +140,6 @@ func accueil() -> void:
 	h.add_child(g)
 	var galactique: Globe = Globe.creer(30, Color("8f7be0"), 11, true, true, 0.0)
 	var solaire: Globe = Globe.creer(33, Color("d3603c"), 21, false, false, 0.2)
-	var verrou := "Finis la campagne : %d / %d" % [faites, Campagne.etoiles.size()]
 	var cartes := []
 	if suite or not Campagne.forme:
 		cartes.append(["Campagne", "%d mission%s sur %d" % [faites, "s" if faites > 1 else "", Campagne.etoiles.size()], Style.portrait("foyer", 96, civ, 2), func(): campagne(Campagne.prochaine())])
@@ -144,21 +148,91 @@ func accueil() -> void:
 	cartes.append(["Partie libre", "Carte, rivaux et âge au choix", Style.portrait("melee", 96, civ, 3), preparation])
 	cartes.append(["Grande bataille", "Cinq ennemis, carte immense", Style.portrait("monte", 96, civ, 3), func():
 		_partir({"civ": choix["civ"], "niveau": choix["niveau"], "ennemis": 5, "taille": 3, "relief": choix["relief"], "age": choix["age"], "allie": 0})])
-	cartes.append(["Système solaire", ("Prochaine étape : %s" % Donnees.planetes[Conquete.suivant()]["nom"] if Conquete.suivant() >= 0 else "Les huit mondes sont à toi") if Conquete.ouverte else verrou, _vignette(solaire), func(): espace()])
-	cartes.append(["Course galactique", ("Course en cours" if Galactique.existe() else ("Évolue vite, envahis tout" if Conquete.galaxie_ouverte() else "Conquiers des mondes : %d / %d" % [Conquete.conquis.size(), Conquete.MONDES_COURSE])) if Conquete.ouverte else verrou, _vignette(galactique), func(): course()])
+	# Rien ne dit ce qui attend : une seule carte mystère, jusqu'à ce que le mode s'ouvre
+	var secret := ""
+	if not Conquete.ouverte:
+		secret = "Finis la campagne : %d / %d" % [faites, Campagne.etoiles.size()]
+	elif not Conquete.galaxie_ouverte() and not Galactique.existe():
+		secret = "Conquiers des mondes : %d / %d" % [Conquete.conquis.size(), Conquete.MONDES_COURSE]
+	if Conquete.ouverte:
+		cartes.append(["Système solaire", ("Prochaine étape : %s" % Donnees.planetes[Conquete.suivant()]["nom"] if Conquete.suivant() >= 0 else "Les huit mondes sont à toi"), _vignette(solaire), func(): espace()])
+	if secret != "":
+		cartes.append(["???", secret])
+	else:
+		cartes.append(["Course galactique", "Course en cours" if Galactique.existe() else "Évolue vite, envahis tout", _vignette(galactique), func(): course()])
 	cartes.append(["Entre amis", "Sur le même Wi-Fi", Style.portrait("villageois", 96, civ, 2), func(): amis()])
 	# Deux rangées qui remplissent toute la largeur, qu'il y ait cinq ou six cartes
 	var haut_ := cartes.size() / 2
+	var neuves := []
 	for rang in [cartes.slice(0, haut_), cartes.slice(haut_)]:
 		var l := HBoxContainer.new()
 		l.add_theme_constant_override("separation", 12)
 		g.add_child(l)
 		for x in rang:
-			var ca := _carte(x[0], x[1], x[2], x[3], Vector2(0, 160), false)
-			if x[1] == verrou:
-				ca.disabled = true
-				ca.get_child(0).modulate.a = 0.45
+			var ca := _mystere(x[1]) if x[0] == "???" else _carte(x[0], x[1], x[2], x[3], Vector2(0, 160), false)
 			l.add_child(ca)
+			var cle: String = {"Système solaire": "solaire", "Course galactique": "galaxie"}.get(x[0], "")
+			if cle != "" and not cle in Conquete.vues:
+				neuves.append([ca, cle])
+	for i in neuves.size():
+		_reveler(neuves[i][0], neuves[i][1], 0.7 + i * 1.1)
+
+func _mystere(detail: String) -> Button:
+	## Un mode qu'on n'a pas encore découvert : un ciel étoilé, et rien d'autre.
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(96, 96)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	var q := Style.etiquette("?", 72, Color("b9c8ff"), Style.titre)
+	q.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	q.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	q.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	c.add_child(q)
+	var b := _carte("???", detail, c, func(): pass, Vector2(0, 160), false)
+	b.disabled = true
+	b.add_theme_stylebox_override("disabled", Style.boite(Color("0a1024"), Color("5566a8"), 1, 22))
+	var ciel := Ciel.new()
+	ciel.mouse_filter = MOUSE_FILTER_IGNORE
+	ciel.libre = Rect2(0.3, 0.2, 0.7, 0.62)
+	b.add_child(ciel)
+	b.move_child(ciel, 0)
+	ciel.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 8)
+	return b
+
+func _reveler(ca: Button, cle: String, delai: float) -> void:
+	## La carte mystère se retourne et montre le mode, une seule fois.
+	var dos := _mystere("")
+	dos.mouse_filter = MOUSE_FILTER_IGNORE
+	ca.add_child(dos)
+	dos.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+	var t := ca.create_tween()
+	t.tween_interval(delai)
+	t.tween_callback(func(): ca.pivot_offset = ca.size / 2)
+	t.tween_property(ca, "scale", Vector2(0.0, 1.08), 0.28).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	t.tween_callback(func():
+		dos.queue_free()
+		Son.jouer("tresor")
+		Conquete.voir(cle))
+	t.tween_property(ca, "scale", Vector2(1.06, 1.06), 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	t.parallel().tween_property(ca, "modulate", Color(1.7, 1.55, 1.2), 0.15)
+	t.tween_property(ca, "scale", Vector2.ONE, 0.25)
+	t.parallel().tween_property(ca, "modulate", Color.WHITE, 0.5)
+
+class Ciel extends Control:
+	## Quelques étoiles qui scintillent.
+	var _t := 0.0
+	var libre := Rect2()  # la place du texte, en parts de la taille : pas d'étoile derrière les mots
+
+	func _process(dt: float) -> void:
+		_t += dt
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in 70:
+			var p := Vector2(fposmod(i * 0.6180339, 1.0), fposmod(i * 0.7548776 + 0.13, 1.0))
+			if libre.has_point(p):
+				continue
+			p *= size
+			draw_circle(p, 0.8 + (i % 4) * 0.45, Color(0.8, 0.87, 1.0, 0.2 + 0.3 * (1.0 + sin(_t * (0.7 + i % 5 * 0.3) + i))))
 
 func _vignette(b: Globe) -> Control:
 	var c := Control.new()
@@ -357,6 +431,9 @@ func course() -> void:
 # ---------------------------------------------------------------- système solaire
 
 func espace(choisi := "") -> void:
+	if Conquete.a_annoncer():
+		annonce()
+		return
 	var m := _nouvelle_page("Espace")
 	if choisi == "":
 		choisi = Donnees.planetes[maxi(0, Conquete.suivant())]["id"]
@@ -841,7 +918,7 @@ func epilogue(etoiles: int) -> void:
 	p.add_child(v)
 	for x in [["Campagne terminée", 44, Style.OCRE], ["★".repeat(etoiles) + "☆".repeat(3 - etoiles), 44, Style.OCRE], [Donnees.campagne["missions"][-1]["fin"], 21, Style.CREME], ["Tu viens d'ouvrir :", 19, Style.GRIS],
 			["Cinq âges après la fusée, dans toutes les parties : " + ", ".join(Donnees.ages.slice(10).map(func(a): return a["nom"].to_lower())), 21, Style.VERT],
-			["Le système solaire : huit mondes à conquérir", 21, Style.VERT], ["La course galactique", 21, Style.VERT]]:
+			["Le système solaire : huit mondes à conquérir", 21, Style.VERT], ["Et plus loin encore ? Conquiers quatre mondes pour le savoir.", 19, Style.GRIS]]:
 		var l := _texte(x[0], x[1], x[2])
 		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		v.add_child(l)
@@ -856,6 +933,53 @@ func epilogue(etoiles: int) -> void:
 		var b := Style.bouton(x[0], x[1], Vector2(0, 72), x[2])
 		b.size_flags_horizontal = SIZE_EXPAND_FILL
 		h.add_child(b)
+
+func annonce() -> void:
+	## Quatre mondes conquis : la galaxie se découvre, une seule fois.
+	Son.jouer("victoire")
+	var m := _nouvelle_page("Annonce")
+	var c := CenterContainer.new()
+	m.add_child(c)
+	var p := PanelContainer.new()
+	p.custom_minimum_size.x = 820
+	c.add_child(p)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 12)
+	p.add_child(v)
+	var ciel := Ciel.new()
+	ciel.custom_minimum_size = Vector2(0, 170)
+	v.add_child(ciel)
+	var globes := []
+	for x in [[-250, 20, "d3603c", 21, false, false], [-120, -30, "5fae8c", 5, false, false], [0, 0, "8f7be0", 11, true, true], [135, 35, "4d8fd6", 8, true, false], [255, -20, "e0a94a", 3, false, false]]:
+		var b := Globe.creer(52 if x[0] == 0 else 24, Color(x[2]), x[3], x[4], x[5], 0.2)
+		ciel.add_child(b)
+		globes.append([b, Vector2(x[0], x[1])])
+	var poser := func():
+		for x in globes:
+			x[0].placer(ciel.size / 2 + x[1])
+	ciel.resized.connect(poser)
+	for x in [["La galaxie t'appelle", 44, Style.OCRE], ["Quatre mondes portent ton feu. Vu d'ici, le Soleil n'est plus qu'une étoile parmi les autres. Et les autres ont aussi leurs mondes.", 21, Style.CREME],
+			["Tu viens d'ouvrir : la course galactique", 23, Style.VERT]]:
+		var l := _texte(x[0], x[1], x[2])
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		v.add_child(l)
+	v.get_child(1).add_theme_font_override("font", Style.titre)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	v.add_child(h)
+	for x in [["Retour au menu", accueil, false], ["Système solaire", func(): espace(), false], ["Voir la course", func(): course(), true]]:
+		var b := Style.bouton(x[0], func():
+			Conquete.voir("annonce")
+			x[1].call(), Vector2(0, 72), x[2])
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		h.add_child(b)
+	# Les mondes s'allument un à un
+	for i in globes.size():
+		var b: Globe = globes[i][0]
+		b.modulate.a = 0.0
+		var t := b.create_tween()
+		t.tween_interval(0.3 + 0.25 * i)
+		t.tween_property(b, "modulate:a", 1.0, 0.6)
 
 func preparation() -> void:
 	var m := _nouvelle_page("Preparation")

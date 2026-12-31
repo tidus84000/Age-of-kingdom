@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.28.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.29.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -57,7 +57,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Église :** les prêtres soignent les tiens et convertissent les unités adverses.
 
-**Système solaire et course galactique :** ils s'ouvrent quand les trente missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
+**Système solaire et course galactique :** l'accueil n'en dit rien, une seule carte mystère attend. Le système solaire se révèle quand les trente missions de la campagne sont gagnées, la galaxie quand quatre mondes sont conquis. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
 
 **Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. Cinq âges se suivent : colonies orbitales, terraformation, fusion, vaisseaux-mondes, voyage interstellaire. Chacun apporte un vaisseau et un pouvoir (ravitailler, terraformer, bouclier, frappe orbitale, saut). On gagne en tenant 75 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
 
