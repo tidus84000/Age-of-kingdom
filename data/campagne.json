@@ -4634,5 +4634,75 @@
    }
   ],
   "textes": []
+ },
+ "manoeuvres": {
+  "cle": "manoeuvres",
+  "nom": "Mieux commander",
+  "age": 3,
+  "age_max": 3,
+  "taille": 64,
+  "graine": 45,
+  "relief": "terres",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
+ },
+ "ouvrages": {
+  "cle": "ouvrages",
+  "nom": "Terrain et pièges",
+  "age": 5,
+  "age_max": 5,
+  "taille": 64,
+  "graine": 35,
+  "relief": "iles",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
  }
 }

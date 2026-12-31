@@ -2,7 +2,7 @@
 """Répliques et leçons, dites par les mêmes voix que les films (voir films/voix.py), sans effet qui les déforme.
 
 pip install sherpa-onnx numpy scipy ; $VOIX : dossier du modèle Supertonic 3, $ECOUTE : Whisper, pour garder la meilleure prise.
-    python3 outils/generer_voix.py [villageois|guerriers|lecons]
+    python3 outils/generer_voix.py [villageois|guerriers|lecons [clé...]]
 """
 import os, re, sys
 import numpy as np
@@ -45,11 +45,13 @@ if __name__ == "__main__":
     quoi = sys.argv[1:] or ["lecons", "villageois", "guerriers"]
     if "lecons" in quoi:
         # Leçons du didacticiel, dites par Ama ; les noms sont ceux du premier âge
-        noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte"}
+        noms = {"hutte": "Hutte", "camp": "Camp de guerre", "lance": "lancier", "foyer": "foyer", "mur": "palissade", "porte": "porte", "tir": "Arbalétrier", "mine": "Puits de mine", "pont": "Pont d'acier", "piege": "Fosse cachée", "obstacle": "Barbelés"}
         source = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "jeu", "didacticiel.gd")).read()
-        for cle, texte in re.findall(r'\[\d, "(\w+)", "[^"]*", "([^"]*)"\]', source):
+        for ch, cle, texte in re.findall(r'\[(\d), "(\w+)", "[^"]*", "([^"]*)"\]', source):
+            if [q for q in quoi if q != "lecons"] and cle not in quoi: continue
+            if ch == "6": texte = texte.replace("{lance}", "Hallebardier")
             for k, n in noms.items(): texte = texte.replace("{" + k + "}", n)
-            dire(f"lecon_{cle}", texte.replace("x1", "fois un").replace("+ et −", "plus et moins"), AMA, 1.0, .8, 4)
+            dire(f"lecon_{cle}", texte.replace("x1", "fois un").replace("x5", "fois cinq").replace("+1", "plus un").replace("+ et −", "plus et moins"), AMA, 1.0, .8, 4)
     if "villageois" in quoi:
         for theme, lignes in VILLAGEOIS.items():
             for i, l in enumerate(lignes):

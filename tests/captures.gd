@@ -113,7 +113,7 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 				await doigt(Vector2(1000, 360), Vector2(500, 330))
 			"zoom":
 				e.zoomer(1.3, Vector2(700, 360))
-			"marcher" when not e.choix_militaires().is_empty():
+			"marcher", "foncer" when not e.choix_militaires().is_empty() and (cle == "marcher" or not e.hud.combat):
 				await doigt(libre(e))
 			"attendre_age":
 				await attendre(0.4)
@@ -131,7 +131,7 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 				await doigt(libre(e))
 			"consigne" when e.hud.visee != "":
 				await doigt(libre(e))
-			"mur" when e.tracer_mur and e.monde.trace.is_empty():
+			"mur", "piege", "obstacle" when e.tracer_mur and e.tracer_type == cle and e.monde.trace.is_empty():
 				var a := Vector2(randf_range(500, 1000), randf_range(200, 420))
 				await doigt(a, a + Vector2(200, 100))
 			_:
@@ -140,6 +140,8 @@ func jouer_lecons(e: Partie, attendues: int) -> void:
 					var c: Vector2 = d._cible.get_center()
 					var tenir := 0.6 if (cle == "priorites" and e.hud.onglet != "repartition") or (cle == "groupe" and not e.choix_militaires().is_empty()) else 0.0
 					await doigt(c, Vector2.INF, tenir)
+					if cle in ["jumeaux", "double"]:
+						await doigt(c)
 		await attendre(0.15)
 	verifier("didacticiel terminé (%d leçons vues sur %d)" % [vues.size(), attendues], is_instance_valid(e) and e.finie and vues.size() == attendues)
 
@@ -366,9 +368,7 @@ func lecons() -> void:
 	await image("00_fini")
 	await bouton("Commencer la campagne")
 	verifier("le didacticiel mène à la campagne", p.ecran is Menu and Campagne.forme)
-	p.didacticiel(Didacticiel.AVANCE)
-	await jouer_lecons(p.ecran, Didacticiel.LECONS.size() - Didacticiel.premiere(Didacticiel.AVANCE))
-	await image("00_fini_avance")
+	await lecons_avancees()
 	await ages_tardifs()
 	await carcasses()
 	await peche()
@@ -385,6 +385,17 @@ func lecons() -> void:
 		var s := Simulation.charger(bytes_to_var(var_to_bytes(p.ecran.sim.sauver())))
 		if s.empreinte() != p.ecran.sim.empreinte() or p.ecran.hud.didacticiel.rang() != Didacticiel.premiere(k):
 			verifier("chapitre %d" % (k + 1), false)
+	p.menu()
+
+func lecons_avancees() -> void:
+	## Les chapitres avancés s'enchaînent, chacun sur sa carte.
+	p.didacticiel(Didacticiel.SUITE[0])
+	for ch in Didacticiel.SUITE:
+		verifier("chapitre « %s »" % Didacticiel.CHAPITRES[ch][0], p.ecran is Partie and Didacticiel.LECONS[p.ecran.hud.didacticiel.rang()][0] == ch)
+		await jouer_lecons(p.ecran, Didacticiel.LECONS.filter(func(l): return l[0] == ch).size())
+		await image("00_fini_%d" % ch)
+		if ch != Didacticiel.SUITE[-1]:
+			await bouton("Suite : " + Didacticiel.CHAPITRES[Didacticiel.SUITE[Didacticiel.SUITE.find(ch) + 1]][0])
 	p.menu()
 
 func libre(e: Partie) -> Vector2:

@@ -78,7 +78,7 @@ func film(acte: int, suite: Callable) -> void:
 
 func commencer(id: int) -> void:
 	if id < 0:
-		didacticiel(0 if id == Mission.DIDACTICIEL else Didacticiel.AVANCE)
+		didacticiel(Didacticiel.chapitre_de(id))
 		return
 	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
 	o[1]["climat"] = 1

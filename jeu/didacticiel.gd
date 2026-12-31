@@ -5,8 +5,11 @@ extends Control
 
 const CHAPITRES := [["La carte", "Se déplacer et regarder", "i_cadre"], ["Les villageois", "Choisir, récolter, chasser", "i_ouvrier"], ["Le village", "Former et construire", "i_batir"],
 	["L'armée", "Commander et défendre", "i_armee"], ["Grandir", "Âges, améliorations, murs", "i_evoluer"],
-	["Aller plus loin", "Marché, mer, ciel, missile", "i_missile"]]
-const AVANCE := 5  # chapitre à part : autre carte, autre époque
+	["Aller plus loin", "Marché, mer, ciel, piratage, missile", "i_missile"],
+	["Mieux commander", "Raccourcis, tri, consignes, repli", "i_groupe"],
+	["Terrain et pièges", "Mine, pont-levis, pièges, siège", "r_mine"]]
+const AVANCE := 5  # à partir d'ici, chaque chapitre est à part : autre carte, autre époque
+const SUITE := [6, 7, 5]  # les chapitres avancés, dans l'ordre des époques
 
 # chapitre, clé, titre, explication. {x} : nom de l'unité ou du bâtiment pour le peuple choisi.
 const LECONS := [
@@ -46,10 +49,35 @@ const LECONS := [
 	[5, "avion", "Dans le ciel", "Touche ton aérodrome et forme un hélicoptère. Ni les murs ni la mer ne l'arrêtent."],
 	[5, "bombarder", "Bombarder", "Touche ton bombardier, puis un bâtiment ennemi. Il craint les tours, les tireurs et les chasseurs."],
 	[5, "pirater", "Pirater", "Touche ton centre de données, puis Pirater, puis une tour ennemie : elle tombe en panne 25 secondes."],
+	[5, "impulsion", "L'impulsion", "Touche ton centre de données, puis Impulsion, puis les machines ennemies : toutes celles que l'onde touche restent paralysées."],
+	[5, "charger", "Garder un missile", "Touche ton silo, puis Charger : un missile attendra, prêt à partir. Le silo en garde jusqu'à trois."],
 	[5, "missile", "Le missile", "Touche ton silo, puis Lancer, puis la base ennemie. Tout le monde voit la cible, et seul un dôme peut l'arrêter."],
+	[6, "jumeaux", "Toutes les casernes d'un coup", "Touche deux fois de suite une caserne : elles sont toutes choisies ensemble. C'est pareil pour les ateliers et les ports."],
+	[6, "serie", "Commander en série", "Touche « Par toucher » jusqu'à lire x5, puis {lance}. Tes casernes se partagent le travail."],
+	[6, "annuler", "Changer d'avis", "Trop de soldats ? Touche la case « En file » : la dernière commande s'annule, et son prix t'est rendu."],
+	[6, "armee", "Toute l'armée", "Touche « Toute l'armée » : tous tes guerriers répondent, où qu'ils soient. « À l'écran » ne prend que ceux que tu vois."],
+	[6, "trier", "Trier la troupe", "Chaque case est un type de guerrier. Touche {tir} : ceux-là restent de côté, les autres sont toujours choisis."],
+	[6, "double", "Tous les mêmes", "Touche deux fois de suite un guerrier : tous ceux du même type, à l'écran, sont choisis avec lui."],
+	[6, "retrouver", "Retrouver une troupe", "Une troupe est déjà retenue sur le 1. Touche 1 pour la choisir, puis encore 1 : la vue file jusqu'à elle."],
+	[6, "foncer", "Passer sans se battre", "Choisis tes guerriers, touche « Combat : oui » pour le couper, puis touche le sol. Ils iront droit au but, sans s'arrêter en route."],
+	[6, "repli", "Battre en retraite", "Choisis tes guerriers, puis Repli : ils rentrent aussitôt près de ton bâtiment principal. Mieux vaut reculer que tout perdre."],
+	[6, "proteger", "Escorter quelqu'un", "Choisis tes guerriers, touche Consignes, puis Protéger, puis un villageois. Ils le suivront partout."],
+	[6, "garnir", "Renforcer une tour", "Touche un villageois, puis ta tour : il s'y abrite et aide à tirer. Elle peut en accueillir cinq."],
+	[6, "ajouter", "Un bras de plus, ici", "Sans rien choisir, touche un arbre, puis « +1 villageois ». Le mieux placé s'en charge."],
+	[6, "tout_reparer", "Tout réparer", "Deux bâtiments ont souffert. Touche Construire, puis « Tout réparer », au bout de la liste."],
+	[7, "mine", "Ouvrir une mine", "Touche Construire, puis Récolte, puis {mine}. Elle se place seule sur un gisement : valide avec la coche."],
+	[7, "mineur", "Envoyer un mineur", "Touche ta mine, puis « +1 villageois ». À l'abri sous terre, on creuse sans perdre de temps en aller-retour."],
+	[7, "pont", "Un pont-levis", "Touche Construire, puis Défense, puis {pont}. Active « Pont-levis », touche l'eau entre les deux rives, et valide."],
+	[7, "lever", "Lever le pont", "Touche ton pont, puis Lever : plus personne ne traverse, mais les bateaux passent. Toi seul peux le manœuvrer."],
+	[7, "piege", "Poser des pièges", "Touche Construire, puis Défense, puis {piege}. Trace une courte ligne du doigt et valide. L'ennemi ne la verra pas, sauf près d'une tour ou d'un ballon."],
+	[7, "obstacle", "Barrer la route", "Touche Terminé, puis Construire, puis {obstacle}. Trace et valide. L'ennemi est gêné, les tiens passent sans souci."],
+	[7, "muraille", "Percer un mur", "Contre un mur, rien ne vaut un engin de siège. Touche l'un des tiens, puis le mur ennemi."],
+	[7, "epave", "Démonter une épave", "Une machine détruite laisse du métal. Touche un villageois, puis l'épave, avant que la rouille la gagne."],
 ]
 
-const RESERVES := {"former": [200, 0, 0], "hutte": [150, 250, 100], "camp": [150, 350, 200], "guerriers": [400, 350, 150], "evoluer": [800, 400, 300], "ameliorer": [600, 500, 400], "mur": [300, 400, 500], "porte": [200, 300, 300]}
+const RESERVES := {"former": [200, 0, 0], "hutte": [150, 250, 100], "camp": [150, 350, 200], "guerriers": [400, 350, 150], "evoluer": [800, 400, 300], "ameliorer": [600, 500, 400], "mur": [300, 400, 500], "porte": [200, 300, 300],
+	"serie": [1500, 1500, 1500, 1500, 1500], "tout_reparer": [500, 500, 500, 500], "mine": [500, 500, 500], "pont": [1500, 1500, 1500, 1500, 1500, 1500], "piege": [500, 800, 500, 500], "obstacle": [500, 800, 500, 500],
+	"impulsion": [500, 500, 500, 500, 500, 600], "charger": [500, 500, 500, 800, 800, 800]}
 
 var hud: Hud
 var partie: Partie
@@ -74,8 +102,8 @@ static func premiere(chapitre: int) -> int:
 
 static func partie_neuve(chapitre: int, civ: String) -> Simulation:
 	## Une partie prête pour ce chapitre : on n'a pas à refaire les précédents.
-	if chapitre == AVANCE:
-		return _partie_avancee(civ)
+	if chapitre >= AVANCE:
+		return _partie_avancee(chapitre, civ)
 	var o := Mission.options(Mission.DIDACTICIEL, civ, 1)
 	var s := Simulation.nouvelle(int(Mission.donnees(Mission.DIDACTICIEL)["graine"]), o[0], o[1])
 	s.mission["lecon"] = premiere(chapitre)
@@ -87,12 +115,29 @@ static func partie_neuve(chapitre: int, civ: String) -> Simulation:
 		Mission._garnison(s, 0, centre, {"lance": 4}, false)
 	return s
 
-static func _partie_avancee(civ: String) -> Simulation:
-	var o := Mission.options(Mission.AVANCE, civ, 1)
-	var s := Simulation.nouvelle(int(Mission.donnees(Mission.AVANCE)["graine"]), o[0], o[1])
-	s.mission["lecon"] = premiere(AVANCE)
+static func mission_de(chapitre: int) -> int:
+	## Les chapitres avancés sont des missions négatives : -2, -3, -4.
+	return Mission.AVANCE + AVANCE - chapitre if chapitre >= AVANCE else Mission.DIDACTICIEL
+
+static func chapitre_de(id: int) -> int:
+	return AVANCE + Mission.AVANCE - id if id <= Mission.AVANCE else 0
+
+static func _partie_avancee(chapitre: int, civ: String) -> Simulation:
+	var id := mission_de(chapitre)
+	var o := Mission.options(id, civ, 1)
+	var s := Simulation.nouvelle(int(Mission.donnees(id)["graine"]), o[0], o[1])
+	s.mission["lecon"] = premiere(chapitre)
 	var ici: Vector2i = s.departs[0] + Vector2i(1, 1)
 	var la: Vector2i = s.departs[1] + Vector2i(1, 1)
+	if chapitre == 6:
+		for t in ["camp", "camp", "tour", "hutte", "hutte", "hutte", "hutte"]:
+			Mission._poser(s, 0, t, ici, 4)
+		Mission._garnison(s, 0, ici + Vector2i(signi(s.n / 2 - ici.x), signi(s.n / 2 - ici.y)) * 6, {"lance": 4, "tir": 4, "melee": 3}, false)
+		return s
+	if chapitre == 7:
+		for t in ["hutte", "hutte", "camp"]:
+			Mission._poser(s, 0, t, ici, 4)
+		return s
 	for t in ["marche", "hutte", "hutte", "port", "aerodrome", "serveur", "silo"]:
 		Mission._poser(s, 0, t, ici, 4)
 	Mission._garnison(s, 0, ici, {"melee": 4, "tir": 4, "pretre": 1, "transport": 1}, false)
@@ -102,9 +147,12 @@ static func _partie_avancee(civ: String) -> Simulation:
 	return s
 
 func _tranche() -> Vector2i:
-	## Première leçon et nombre de leçons du parcours en cours : les bases, ou le chapitre avancé.
+	## Première leçon et nombre de leçons du parcours en cours : les bases, ou un chapitre avancé.
 	var bases := premiere(AVANCE)
-	return Vector2i(0, bases) if rang() < bases else Vector2i(bases, LECONS.size() - bases)
+	if rang() < bases:
+		return Vector2i(0, bases)
+	var ch: int = LECONS[rang()][0]
+	return Vector2i(premiere(ch), LECONS.filter(func(l): return l[0] == ch).size())
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
@@ -155,7 +203,7 @@ func _commencer() -> void:
 	_suivi.text = "%s   %d / %d" % [CHAPITRES[l[0]][0], rang() + 1 - _tranche().x, _tranche().y]
 	_titre.text = l[2]
 	var t: String = l[3]
-	for x in ["hutte", "camp", "lance", "foyer", "mur", "porte"]:
+	for x in ["hutte", "camp", "lance", "foyer", "mur", "porte", "tir", "mine", "pont", "piege", "obstacle"]:
 		t = t.replace("{%s}" % x, _nom(x))
 	_texte.text = t
 	_barre.value = rang() - _tranche().x
@@ -166,8 +214,98 @@ func _commencer() -> void:
 		"choisir", "cadre", "guerriers", "former", "hutte", "camp", "ameliorer", "mur", "peche", "embarquer", "avion", "bombarder", "pirater", "missile":
 			hud.onglet = ""
 			partie.selectionner([])
+			if l[1] == "missile":
+				for b in s.batiments[0]:
+					if b.type == "silo":
+						b.charges = maxi(1, b.charges + b.a_charger)
+						b.a_charger = 0
+						b.recharge = 0
 		"marche", "debarquer":
 			partie.monde.tout_reveler()
+		"jumeaux", "armee", "double", "proteger", "garnir", "ajouter", "epave", "mineur":
+			hud.onglet = ""
+			for u in s.unites[0]:
+				u.consigne = Entite.LIBRE
+			partie.selectionner([])
+			partie.monde.tout_reveler()
+			if l[1] == "mineur":
+				_finir(_ma_mine())
+			elif l[1] == "epave" and not s.gisements.any(func(g): return g.type == "epave"):
+				var machine := Entite.new()
+				machine.type = "siege"
+				Economie._abandonner(s, machine, "epave", s._places(s.departs[0] + Vector2i(7, 3), 1)[0], 300)
+		"serie":
+			hud.par = 1
+			partie.selectionner(partie.tous_les("camp"))
+		"annuler":
+			for b in s.batiments[0]:
+				if b.type == "camp" and b.file.size() < 2:
+					b.file.append("lance")
+					b.file.append("lance")
+			partie.selectionner(partie.tous_les("camp"))
+		"trier":
+			partie.selectionner(partie.guerriers())
+		"retrouver":
+			hud.groupes[0] = s.unites[0].filter(func(u): return u.type == "tir").map(func(u): return u.id)
+			partie.selectionner([])
+			partie.monde.tout_reveler()
+			partie.centre = Monde.vers_ecran(s.n * 500, s.n * 500)
+			_memo["centre"] = partie.centre
+		"foncer", "repli":
+			hud.combat = l[1] == "foncer"
+			hud.onglet = ""
+			partie.selectionner([])
+		"tout_reparer":
+			hud.onglet = ""
+			partie.selectionner([])
+			for b in s.batiments[0].filter(func(x): return x.type == "hutte").slice(0, 2):
+				b.pv = b.pv_max * 45 / 100
+		"mine":
+			partie.monde.tout_reveler()
+			hud.onglet = ""
+			partie.selectionner([])
+		"pont":
+			partie.monde.tout_reveler()
+			hud.onglet = ""
+			partie.selectionner([])
+			partie.levis = false
+			_memo["eau"] = _passage()
+		"lever":
+			_pont_pret()
+			partie.selectionner([])
+		"piege", "obstacle":
+			if partie.tracer_pont or partie.tracer_type != l[1]:
+				partie.selectionner([])
+			partie.centre = Monde.vers_ecran(s.departs[0].x * 1000 + 6000, s.departs[0].y * 1000 - 2000)
+		"muraille":
+			if partie.tracer_mur:
+				partie.finir_mur()
+			hud.onglet = ""
+			partie.selectionner([])
+			if not s.batiments[1].any(func(b): return b.type == "mur"):
+				var ici: Vector2i = s.departs[0] + Vector2i(5, -4)
+				Mission._garnison(s, 0, ici, {"siege": 2}, false)
+				for k in range(-2, 3):
+					var c := ici + Vector2i(4 + k, -4 + k)
+					for q in [c, c + Vector2i(1, 0)]:
+						if s.peut_placer("mur", q.x, q.y):
+							s._creer_batiment("mur", 1, q.x, q.y, true)
+			partie.monde.tout_reveler()
+		"impulsion":
+			var ou: Vector2i = s._places(s.departs[1] + Vector2i(-2, -2), 1)[0]
+			for q in s._places(ou, 3):
+				var m := s._creer_unite("robot", 1, q)
+				m.consigne = Entite.TENIR
+				m.recharge = 100000
+				_memo["u"] = m.id
+			partie.monde.tout_reveler()
+			for b in s.batiments[0]:
+				if b.type == "serveur":
+					b.recharge = 0  # il vient de servir : on n'attend pas
+			partie.selectionner([])
+		"charger":
+			hud.onglet = ""
+			partie.selectionner([])
 		"reparer":
 			for b in s.batiments[0]:
 				if b.type == "hutte":
@@ -202,6 +340,70 @@ func _commencer() -> void:
 				s.evenements.append({"t": "vague", "j": 1, "x": ou.x * 1000, "y": ou.y * 1000})
 	Son.lecon(l[1])
 
+func _finir(b: Entite) -> void:
+	## Un chantier de la leçon d'avant : inutile de l'attendre.
+	if b == null or b.fini:
+		return
+	b.fini = true
+	b.pv = b.pv_max
+	if b.type == "pont":
+		Ponts.achever(partie.sim, b)
+	partie.sim._bat_change = true
+
+func _ma_mine() -> Entite:
+	var s := partie.sim
+	var l: Array = s.batiments[0].filter(func(b): return b.type == "mine")
+	if l.is_empty():
+		var p := partie._chercher_place("mine", s.departs[0], 0)
+		if p.x < 0:
+			return null
+		s.commander({"t": "construire", "j": 0, "type": "mine", "x": p.x, "y": p.y})
+		s.avancer()
+		l = s.batiments[0].filter(func(b): return b.type == "mine")
+	return null if l.is_empty() else l[0]
+
+func _passage() -> Vector2i:
+	## Le bras de mer le plus proche qu'un pont peut franchir. On fait comme si l'autre rive était connue.
+	var s := partie.sim
+	var chez: Vector2i = s.departs[0]
+	var mieux := Vector2i(-1, -1)
+	Ponts.explorer(s)
+	var connus: Dictionary = s.joueurs[0]["visites"].duplicate()
+	for i in s._sols.values():
+		s.joueurs[0]["visites"][i] = true
+	var rives := []
+	for p in s.eau:
+		if mieux.x >= 0 and (p - chez).length_squared() >= (mieux - chez).length_squared():
+			continue
+		var x := Ponts.travee(s, 0, p, 0)
+		var y := Ponts.travee(s, 0, p, 1)
+		var note := func(t: Dictionary) -> int: return t["cases"].size() + (0 if t["motif"] == "" else 1000)
+		var t: Dictionary = x if note.call(x) <= note.call(y) else y
+		if t["motif"] != "" or t["cases"].size() < 3 or t["cases"].size() > 9 or p != t["cases"][t["cases"].size() / 2]:
+			continue
+		if s._sols.get(t["rives"][0], 0) == s._sols.get(t["rives"][1], 0) or not s._sols.get(chez + Vector2i(4, 4), 0) in t["rives"].map(func(c): return s._sols.get(c, 0)):
+			continue
+		mieux = p
+		rives = t["rives"]
+	s.joueurs[0]["visites"] = connus
+	for c in rives:
+		s.joueurs[0]["visites"][s._sols.get(c, 0)] = true
+	return mieux
+
+func _pont_pret() -> void:
+	var s := partie.sim
+	if not s.batiments[0].any(func(b): return b.type == "pont" and b.levis == Ponts.MOBILE):
+		var p := _passage()
+		if p.x >= 0:
+			for b in s.batiments[0].filter(func(b): return b.type == "pont"):
+				b.levis = Ponts.BAS
+			var x := Ponts.travee(s, 0, p, 0)
+			s.joueurs[0]["stock"] = [3000, 3000, 3000, 3000, 3000, 3000]
+			Ponts.batir(s, 0, p, 0 if x["motif"] == "" and x["cases"].size() <= 9 else 1, true)
+	for b in s.batiments[0].duplicate():
+		if b.type == "pont":
+			_finir(b)
+
 func _renfort(n: int) -> void:
 	Mission._garnison(partie.sim, 0, partie.sim.departs[0] + Vector2i(1, 4), {"lance": n}, false)
 
@@ -220,14 +422,21 @@ func terminer() -> void:
 	DirAccess.remove_absolute("user://partie.sav")
 	Son.jouer("victoire")
 	var avance := _tranche().x > 0
-	var v := hud._fenetre("Plus rien ne t'arrête !" if avance else "Tu es prêt !")
+	var ch: int = LECONS[rang()][0]
+	var apres: int = SUITE[0] if not avance else (SUITE[SUITE.find(ch) + 1] if ch != SUITE[-1] else -1)
+	var v := hud._fenetre("Chapitre terminé" if apres >= 0 and avance else "Plus rien ne t'arrête !" if avance else "Tu es prêt !")
 	v.custom_minimum_size.x = 620
-	var t := Style.etiquette("Marché, mer, ciel et missiles : tu connais maintenant tout le jeu." if avance else "Tu connais toutes les commandes de base. Ama compte sur toi : la campagne commence avec elle, au coin du feu.", 21)
+	var t := Style.etiquette({5: "Marché, mer, ciel et missiles : Ama n'a plus rien à t'apprendre.", 6: "Ton armée t'obéit au doigt et à l'œil.", 7: "Le terrain est devenu ton meilleur allié."}[ch] if avance else "Tu connais toutes les commandes de base. Ama compte sur toi : la campagne commence avec elle, au coin du feu.", 21)
 	t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	v.add_child(t)
-	v.add_child(Style.bouton("Commencer la campagne", func(): partie.mission_suivante.emit(0), Vector2(0, 76), true))
-	if not avance:
-		v.add_child(Style.bouton("Leçons avancées", func(): partie.rejouer_mission.emit(Mission.AVANCE), Vector2(0, 66)))
+	var suite := Style.bouton("" if apres < 0 else ("Leçons avancées" if not avance else "Suite : " + CHAPITRES[apres][0]), func(): partie.rejouer_mission.emit(mission_de(apres)), Vector2(0, 76), avance)
+	var debut := Campagne.etoiles.all(func(x): return x == 0)
+	var camp := Style.bouton("Commencer la campagne" if debut else "Retourner à la campagne", func(): partie.mission_suivante.emit(Campagne.prochaine()), Vector2(0, 76), not avance or apres < 0)
+	for b in ([suite, camp] if avance else [camp, suite]):
+		if b == suite and apres < 0:
+			b.free()
+		else:
+			v.add_child(b)
 	v.add_child(Style.bouton("Retour au menu", func(): partie.quitter.emit(), Vector2(0, 66)))
 
 # ---------------------------------------------------------------- ce que le joueur a fait
@@ -266,6 +475,23 @@ func _ordre(c: Dictionary) -> void:
 		"bombarder": bon = c["t"] == "attaquer" and c["ids"].any(func(i): return s.ents.has(i) and s.ents[i].type == "bombardier")
 		"pirater": bon = c["t"] == "tirer" and s.ents[c["batiment"]].type == "serveur"
 		"missile": bon = c["t"] == "tirer" and s.ents[c["batiment"]].type == "silo"
+		"impulsion", "charger", "lever": bon = c["t"] == cle()
+		"serie": bon = c["t"] == "former" and c.get("nombre", 1) >= 5
+		"annuler": bon = c["t"] in ["annuler", "annuler_attente"]
+		"foncer": bon = c["t"] == "aller" and not hud.combat and c["ids"].any(func(i): return s.ents.has(i) and s.est_militaire(s.ents[i]))
+		"repli":
+			var f: Entite = _mien("foyer")
+			bon = c["t"] == "aller" and f != null and maxi(absi(c["x"] - f.x), absi(c["y"] - f.y)) <= 4000
+		"proteger": bon = c["t"] == "consigne" and c["m"] == "proteger"
+		"garnir": bon = c["t"] == "abriter" and s.ents[c["cible"]].type == "tour"
+		"ajouter": bon = c["t"] == "renfort"
+		"tout_reparer": bon = c["t"] == "tout_reparer"
+		"mine": bon = c["t"] == "construire" and c["type"] == "mine"
+		"mineur": bon = c["t"] in ["renfort", "recolter"] and s.ents.has(c["cible"]) and s.ents[c["cible"]].type == "mine"
+		"pont": bon = c["t"] == "ponter" and c["levis"]
+		"piege", "obstacle": bon = c["t"] == "pieger" and c["type"] == cle()
+		"muraille": bon = c["t"] == "attaquer" and s.ents.has(c["cible"]) and s.ents[c["cible"]].type == "mur" and c["ids"].any(func(i): return s.ents.has(i) and s.ents[i].type == "siege")
+		"epave": bon = c["t"] in ["recolter", "renfort"] and s.ents.has(c["cible"]) and s.ents[c["cible"]].type == "epave"
 	if bon:
 		_reussir()
 
@@ -293,13 +519,29 @@ func _constater() -> bool:
 			if a_bord == 0 and en_route == 0 and s.tour > _memo["parti"] + 5:
 				_memo.erase("parti")  # personne n'a pu monter : on recommence
 			return a_bord > 0 and (en_route == 0 or s.tour > _memo["parti"] + 200)
+		"jumeaux": return partie.batiments_choisis().filter(func(i): return s.ents[i].type == "camp").size() >= 2
+		"armee": return partie.choix_militaires().size() >= partie.guerriers().size() and partie.guerriers().size() > 0
+		"trier":
+			var pris := _types(partie.choix_militaires())
+			return not pris.is_empty() and pris.size() < _types(partie.guerriers()).size()
+		"double": return partie.choix_militaires().size() >= 2 and _types(partie.choix_militaires()).size() == 1
+		"retrouver":
+			var g: Array = hud.groupes[0].filter(func(i): return s.ents.has(i))
+			return not g.is_empty() and partie.monde.selection == g and partie.centre.distance_to(partie.monde.pos(s.ents[g[0]])) < 60
 		"pretre": return _memo.has("u") and (not s.ents.has(_memo["u"]) or s.ents[_memo["u"]].joueur == 0)
 	return false
+
+func _types(ids: Array) -> Array:
+	var r := []
+	for i in ids:
+		if not partie.sim.ents[i].type in r:
+			r.append(partie.sim.ents[i].type)
+	return r
 
 func _reussir() -> void:
 	if _reussie > 0:
 		return
-	_reussie = {"pretre": 4.0, "embarquer": 1.5, "debarquer": 5.0, "bombarder": 5.0, "pirater": 3.0, "missile": 12.0}.get(cle(), 1.1)  # le temps de voir
+	_reussie = {"pretre": 4.0, "embarquer": 1.5, "debarquer": 5.0, "bombarder": 5.0, "pirater": 3.0, "missile": 12.0, "impulsion": 4.0, "retrouver": 1.6, "foncer": 2.0, "repli": 2.0, "garnir": 2.5, "lever": 3.0, "muraille": 5.0, "epave": 2.5}.get(cle(), 1.1)  # le temps de voir
 	if cle() in ["guerriers", "former"]:
 		partie.sim.joueurs[0]["attente"].clear()
 	Son.jouer("fini", -3)
@@ -430,8 +672,9 @@ func _choisis(type: String) -> bool:
 	return partie.monde.selection.any(func(i): return partie.sim.ents.has(i) and partie.sim.ents[i].type == type and partie.sim.ents[i].joueur == 0)
 
 func _batir(type: String):
-	if not partie.monde.fantome.is_empty() or (type == "mur" and partie.tracer_mur):
-		if type == "mur" and partie.monde.trace.is_empty():
+	var ligne: bool = type in ["mur", "piege", "obstacle"]
+	if not partie.monde.fantome.is_empty() or (ligne and partie.tracer_mur and not partie.tracer_pont and partie.tracer_type == type):
+		if ligne and partie.monde.trace.is_empty():
 			return null
 		return _cadre_de(_bouton_image("i_valider"))
 	if partie.tracer_mur:
@@ -450,6 +693,10 @@ func _troupe():
 	## Pour les leçons qui demandent une troupe déjà choisie.
 	return _cadre_de(hud._cadre if not hud.cadre else null) if partie.choix_militaires().is_empty() else null
 
+func _armee():
+	var b := _bouton("Toute l'armée")
+	return _cadre_de(b if b else _bouton_image("i_fermer"))
+
 func _montrer():
 	var s := partie.sim
 	var vill := func(u): return u.type == "villageois" and u.abri == 0
@@ -465,7 +712,7 @@ func _montrer():
 				return _cadre_de(_bouton(_nom("villageois")))
 			var b := _bouton("Former")
 			return _cadre_de(b if b else (_bouton("Fermer") if hud._flottant else _bouton_image("i_fermer")))
-		"hutte", "camp", "mur", "porte": return _batir(cle())
+		"hutte", "camp", "mur", "porte", "mine", "piege", "obstacle": return _batir(cle())
 		"vitesse": return _cadre_de(hud._vitesse)
 		"guerriers", "ralliement":
 			if cle() == "guerriers" and s.nombre(0, "lance") + s.en_file(0) + s.joueurs[0]["attente"].size() >= 4:
@@ -516,6 +763,58 @@ func _montrer():
 			if hud.tir != 0:
 				return _sur(_proche(s.batiments[1], func(b): return b.type == "tour"))
 			return _cadre_de(_bouton("Pirater")) if _choisis("serveur") else _sur(_mien("serveur"))
+		"impulsion":
+			if hud.tir != 0 and hud.iem:
+				return _sur(s.ents.get(_memo.get("u", 0)))
+			return _cadre_de(_bouton("Impulsion")) if _choisis("serveur") else _sur(_mien("serveur"))
+		"charger": return _cadre_de(_bouton("Charger")) if _choisis("silo") else _sur(_mien("silo"))
+		"jumeaux": return _sur(_mien("camp"))
+		"serie":
+			if not _choisis("camp"):
+				return _sur(_mien("camp"))
+			return _cadre_de(_bouton("Par toucher") if hud.par < 5 else _bouton(_nom("lance")))
+		"annuler":
+			if not _choisis("camp"):
+				return _sur(_mien("camp"))
+			return _cadre_de(_trouver(hud._contenu, func(b: Button) -> bool: return b.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("En file") or "%" in l.text or l.text == "Plus de place")))
+		"armee": return _armee()
+		"trier":
+			if partie.choix_militaires().is_empty():
+				return _armee()
+			return _cadre_de(_bouton(_nom("tir")))
+		"double": return _sur(_proche(s.unites[0], func(u): return u.type == "lance"))
+		"retrouver": return _cadre_de(hud._groupes[0])
+		"foncer":
+			if partie.choix_militaires().is_empty():
+				return _armee()
+			return _cadre_de(_bouton("Combat : oui")) if hud.combat else null
+		"repli": return _armee() if partie.choix_militaires().is_empty() else _cadre_de(_bouton("Repli"))
+		"proteger":
+			if partie.choix_militaires().is_empty():
+				return _armee()
+			if hud.visee == "proteger":
+				return _sur(_proche(s.unites[0], vill))
+			return _cadre_de(_bouton("Protéger") if hud.onglet == "ordres" else _bouton("Consignes"))
+		"garnir": return _sur(_mien("tour") if _choisis("villageois") else _proche(s.unites[0], vill))
+		"ajouter":
+			if partie.monde.selection.any(func(i): return s.ents.has(i) and s.ents[i].joueur == 0):
+				return _cadre_de(_bouton_image("i_fermer"))
+			var b := _bouton("+1 villageois")
+			return _cadre_de(b) if b else _sur(_proche(s.gisements, func(g): return g.type == "arbre" and not s.batiments[0].any(func(x): return s.distance(x, g) < 4500)))
+		"tout_reparer":
+			if hud.onglet != "batir":
+				return _batir("hutte")
+			return _cadre_de(_trouver(hud._contenu, func(b: Button) -> bool: return b.find_children("*", "Label", true, false).any(func(l): return l.text.begins_with("Tout réparer"))))
+		"mineur": return _cadre_de(_bouton("+1 villageois")) if _choisis("mine") else _sur(_mien("mine"))
+		"pont":
+			if not partie.tracer_pont:
+				return _batir("pont")
+			if not partie.levis:
+				return _cadre_de(_bouton("Pont-levis : non"))
+			return _sur_case(_memo["eau"]) if partie.monde.trace_ok == 0 else _cadre_de(_bouton_image("i_valider"))
+		"lever": return _cadre_de(_bouton("Lever")) if _choisis("pont") else _sur(_proche(s.batiments[0], func(b): return b.type == "pont" and b.levis == Ponts.MOBILE))
+		"muraille": return _sur(_proche(s.batiments[1], func(b): return b.type == "mur")) if _choisis("siege") else _sur(_proche(s.unites[0], func(u): return u.type == "siege"))
+		"epave": return _sur(_proche(s.gisements, func(g): return g.type == "epave") if _choisis("villageois") else _proche(s.unites[0], vill))
 		"missile":
 			if hud.tir != 0:
 				return _sur(_proche(s.batiments[1], func(_b): return true))

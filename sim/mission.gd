@@ -6,13 +6,14 @@ extends RefCounted
 const RENFORT := [70, 95, 130]  # taille des vagues ennemies selon la difficulté, en %
 const PLUS_TARD := 1 << 30  # vague qui attend qu'un objectif soit rempli
 const DIDACTICIEL := -1
-const AVANCE := -2  # chapitre avancé du didacticiel
+const AVANCE := -2  # chapitres avancés du didacticiel : -2, -3 et -4
+const CHAPITRES := ["didacticiel", "avance", "manoeuvres", "ouvrages"]
 const PAS := 10  # tours entre deux vérifications
 # Ordre des dix missions d'avant la 0.9, pour relire les anciennes sauvegardes
 const ANCIENNES := ["premier_feu", "nuit_cendre", "route_or", "siege", "carte_perdue", "vapeur", "ligne", "atome", "silence", "etoiles"]
 
 static func donnees(id: int) -> Dictionary:
-	return Donnees.campagne["didacticiel" if id == DIDACTICIEL else "avance"] if id < 0 else Donnees.campagne["missions"][id]
+	return Donnees.campagne[CHAPITRES[-1 - id]] if id < 0 else Donnees.campagne["missions"][id]
 
 static func rang(cle: String) -> int:
 	var l: Array = Donnees.campagne["missions"]

@@ -765,23 +765,27 @@ func salon() -> void:
 	a.add_child(go)
 
 func didacticiel() -> void:
-	## Cinq chapitres : tout d'un trait, ou seulement celui qu'on veut revoir.
+	## Cinq chapitres de base, puis trois avancés : tout d'un trait, ou seulement celui qu'on veut revoir.
 	var m := _nouvelle_page("Didacticiel")
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 12)
 	m.add_child(v)
 	v.add_child(_texte("Didacticiel", 40, Style.OCRE))
 	v.get_child(0).add_theme_font_override("font", Style.titre)
-	v.add_child(_texte("Un repère doré te montre quoi toucher. Compte une dizaine de minutes pour les cinq premiers chapitres. Le sixième, plus avancé, peut attendre.", 21, Style.CREME))
-	var h := HBoxContainer.new()
-	h.add_theme_constant_override("separation", 12)
-	h.size_flags_vertical = SIZE_EXPAND_FILL
-	v.add_child(h)
-	for i in Didacticiel.CHAPITRES.size():
-		var x: Array = Didacticiel.CHAPITRES[i]
-		var c := _carte("%d. %s" % [i + 1, x[0]], x[1], Style.icone(x[2], 96), func(): didacticiel_choisi.emit(i), Vector2(0, 0), true)
-		c.size_flags_horizontal = SIZE_EXPAND_FILL
-		h.add_child(c)
+	v.add_child(_texte("Un repère doré te montre quoi toucher. Compte une dizaine de minutes pour les bases. Le reste peut attendre que tu aies joué quelques missions.", 21, Style.CREME))
+	var numero := 0
+	for rang in [["Les bases", range(Didacticiel.AVANCE)], ["Commandes avancées", Didacticiel.SUITE]]:
+		v.add_child(Style.etiquette(rang[0], 22, Style.OCRE))
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 12)
+		h.size_flags_vertical = SIZE_EXPAND_FILL
+		v.add_child(h)
+		for i in rang[1]:
+			numero += 1
+			var x: Array = Didacticiel.CHAPITRES[i]
+			var c := _carte("%d. %s" % [numero, x[0]], x[1], Style.icone(x[2], 64), func(): didacticiel_choisi.emit(i), Vector2(0, 0), false)
+			c.size_flags_vertical = SIZE_EXPAND_FILL
+			h.add_child(c)
 	var a := HBoxContainer.new()
 	a.add_theme_constant_override("separation", 10)
 	v.add_child(a)
