@@ -243,7 +243,9 @@
    "melee",
    "lance",
    "tir",
-   "soin"
+   "soin",
+   "bouclier",
+   "sauteur"
   ],
   "armure": 0
  },
@@ -280,8 +282,11 @@
    "monte",
    "siege",
    "belier",
+   "foreur",
    "rover",
-   "titan"
+   "titan",
+   "glacier",
+   "araignee"
   ],
   "armure": 0
  },
@@ -609,7 +614,8 @@
    "tigre",
    "renard",
    "melee",
-   "belier"
+   "belier",
+   "foreur"
   ],
   "pluriels": [
    [
@@ -710,7 +716,8 @@
   "vision": 6,
   "armure": 0,
   "forme": [
-   "pretre"
+   "pretre",
+   "tisseur"
   ]
  },
  "universite": {
@@ -905,7 +912,9 @@
   "limite": 1,
   "forme": [
    "drone",
-   "robot"
+   "robot",
+   "mirage",
+   "passeur"
   ],
   "pouvoir": "piratage",
   "tir": {

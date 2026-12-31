@@ -740,6 +740,7 @@ func _derouler() -> void:
 	await peuples()
 	await espace_visible()
 	await rover_a_gue()
+	await pionniers()
 	await zone()
 	await progression()
 	await histoire()
@@ -2229,7 +2230,7 @@ func rover_a_gue() -> void:
 		var o := Conquete.partie("europe", "japon")  # la lune glacée et ses îles
 		o[0][1]["niveau"] = 0
 		var s := Simulation.nouvelle(g, o[0], o[1])
-		s.joueurs[0]["stade"] = Simulation.STADE_ROVER
+		s.joueurs[0]["stade"] = 2
 		s._recalculer(0)
 		var depart: Vector2i = s._places(s.departs[0] + Vector2i(4, 4), 1)[0]
 		var r := s._creer_unite("rover", 0, depart)
@@ -2289,3 +2290,158 @@ func rover_a_gue() -> void:
 		await attendre(0.2)
 		return
 	verifier("une carte à passer à gué", false)
+
+func pionniers() -> void:
+	## Les huit unités d'après la fusée, commandées du doigt sur un autre monde.
+	var o := Conquete.partie("titan", "japon")
+	o[0] = o[0].slice(0, 2)
+	o[0][1]["niveau"] = 0
+	o[1]["age"] = 14
+	o[1]["veilleurs"] = 0
+	p._partie(Simulation.nouvelle(5, o[0], o[1]), {})
+	var e: Partie = p.ecran
+	var s := e.sim
+	s.joueurs[0]["stade"] = 4
+	s._recalculer(0)
+	riche(e)
+	e.hud.fermer_fenetre()
+	e.pause = false
+	e.monde.tout_reveler()
+	var c: Vector2i = s._places(s.departs[0] + Vector2i(8, 6), 1)[0]
+	var viser := func(q: Vector2i):
+		e.elan = Vector2.ZERO
+		e.zoom = 1.0
+		e.centre = Monde.vers_ecran(q.x * 1000 + 500, q.y * 1000 + 500)
+		e._cadrer()
+	var toucher := func(q: Vector2i) -> Vector2: return Monde.vers_ecran(q.x * 1000 + 500, q.y * 1000 + 500) * e.zoom + e.monde.position
+	viser.call(c)
+	var u := {}
+	var types := ["foreur", "bouclier", "glacier", "araignee", "sauteur", "mirage", "tisseur", "passeur"]
+	var pl: Array = s._places(c, 60)
+	for i in 8:
+		u[types[i]] = s._creer_unite(types[i], 0, pl[i * 6])
+	var gens := []
+	for i in 3:
+		gens.append(s._creer_unite(["melee", "tir", "lance"][i], 0, pl[50 + i]))
+	await attendre(0.5)
+	await image("zp0_tous")
+	var noms := u.keys().map(func(t): return s.stats[0][t]["nom"])
+	verifier("les huit pionniers sont là %s" % str(noms), noms.size() == 8 and u.values().all(func(x): return e.monde.vues[x.id].has("base")))
+	# Toucher le foreur avec des guerriers choisis les fait monter
+	for t in types.slice(1):
+		u[t].x += 6000 if u[t].x + 7000 < s.n * 1000 else -6000
+	e.selectionner([gens[0].id, gens[1].id])
+	await attendre(0.3)
+	await doigt(e.monde.position + (e.monde.pos(u["foreur"]) + Vector2(0, -14)) * e.zoom)
+	await attendre(0.3)
+	verifier("guerriers envoyés vers le foreur", gens[0].etat == Entite.EMBARQUE or gens[0].abri == u["foreur"].id)
+	avancer(80)
+	verifier("deux guerriers dans le foreur", s.abrites(u["foreur"]) == 2)
+	e.selectionner([u["foreur"].id])
+	await attendre(0.3)
+	await image("zp1_foreur")
+	await bouton("Creuser")
+	verifier("on choisit où ressortir", e.hud.geste == "creuser")
+	var la: Vector2i = s._places(s.case_de(u["foreur"]) + Vector2i(-2, 5), 1)[0]
+	viser.call(la)
+	await attendre(0.2)
+	await doigt(toucher.call(la))
+	await attendre(0.3)
+	verifier("le foreur est sous terre", u["foreur"].mode == Espace.SOUS_TERRE)
+	for i in 200:
+		avancer(1)
+		if u["foreur"].mode_t > 0:
+			break
+	await attendre(0.2)
+	await image("zp2_tremble")
+	avancer(40)
+	verifier("ressorti avec ses guerriers", u["foreur"].abri == 0 and s.abrites(u["foreur"]) == 0)
+	# Leurres, dôme, gravité
+	var ici: Vector2i = s._places(c + Vector2i(2, 2), 1)[0]
+	for k in 5:
+		var x: Entite = [u["bouclier"], u["mirage"], u["tisseur"], gens[2], gens[0]][k]
+		var q: Vector2i = s._places(ici, 9)[k]
+		x.x = q.x * 1000 + 500
+		x.y = q.y * 1000 + 500
+		x.dest = Vector2i(x.x, x.y)
+		x.etat = Entite.REPOS
+		x.chemin = PackedInt32Array()
+	viser.call(ici)
+	e.selectionner([u["mirage"].id])
+	await attendre(0.3)
+	await bouton("Leurres")
+	await attendre(0.4)
+	verifier("des images apparaissent", s.unites[0].any(func(x): return x.leurre > 0))
+	for k in 6:
+		s._creer_unite("melee", 1, s._places(ici + Vector2i(5, -2 + k), 1)[0])
+	avancer(14)
+	await attendre(0.2)
+	await image("zp3_melee")
+	for x in s.unites[1]:
+		if x.type == "melee":
+			x.pv = 0
+	s._morts = true
+	avancer(3)
+	e.selectionner([u["tisseur"].id])
+	await attendre(0.3)
+	await bouton("Gravité")
+	await attendre(0.3)
+	verifier("le tisseur passe à la conversion", u["tisseur"].mode == Espace.CONVERSION)
+	await image("zp4_conversion")
+	await bouton("Conversion")
+	await attendre(0.3)
+	verifier("puis revient à la gravité", u["tisseur"].mode == Espace.ORDINAIRE)
+	# Bond
+	e.selectionner([u["sauteur"].id])
+	var d: Vector2i = s._places(s.case_de(u["sauteur"]) + Vector2i(3, 3), 1)[0]
+	viser.call(d)
+	await attendre(0.3)
+	await bouton("Bondir")
+	await doigt(toucher.call(d))
+	await attendre(0.15)
+	avancer(3)
+	await attendre(0.05)
+	await image("zp5_bond")
+	avancer(30)
+	verifier("le sauteur a bondi", u["sauteur"].pret > s.tour)
+	# Porte
+	e.selectionner([u["passeur"].id, gens[2].id])
+	var fin: Vector2i = s._places(s.case_de(u["passeur"]) + Vector2i(4, 4), 1)[0]
+	viser.call(fin)
+	await attendre(0.3)
+	await bouton("Ouvrir une porte")
+	await doigt(toucher.call(fin))
+	await attendre(0.3)
+	verifier("deux portes s'ouvrent", s.portails.size() == 1)
+	avancer(34)
+	await attendre(0.3)
+	await image("zp6_porte")
+	# Glace : du doigt, vers l'autre rive
+	var rive := Vector2i(-1, -1)
+	for x in s.n:
+		for y in s.n:
+			var q := Vector2i(x, y)
+			if rive.x < 0 and s.mers.has(q) and s.gues.has(q) and not s._mer.is_point_solid(q) and x > 8 and y > 8 and not s.grille.is_point_solid(q + Vector2i(0, 1)):
+				rive = q
+	verifier("une rive où geler l'eau", rive.x >= 0)
+	if rive.x >= 0:
+		var gl: Entite = u["glacier"]
+		gl.x = rive.x * 1000 + 500
+		gl.y = rive.y * 1000 + 1500
+		gl.dest = Vector2i(gl.x, gl.y)
+		for k in range(0, 9):
+			gl.y = rive.y * 1000 + 500 - k * 700
+			if not s.eau.has(s.case_de(gl)):
+				break
+			Espace.geler(s, gl)
+		viser.call(rive)
+		await attendre(0.4)
+		await image("zp7_glace")
+		verifier("l'eau gèle sous ses pas (%d cases)" % s.glaces.size(), s.glaces.size() > 5)
+	e.selectionner([])
+	e.hud.cat_former = 4
+	e.hud._basculer("former")
+	await attendre(0.3)
+	await image("zp8_former")
+	e.quitter.emit()
+	await attendre(0.2)

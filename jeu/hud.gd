@@ -12,6 +12,7 @@ var combat := false  # avancer en combattant au lieu d'aller tout droit
 var _defile := 0  # position du défilement des types d'unités
 var visee := ""  # consigne en attente d'un endroit ou d'une unité à toucher
 var tir := 0  # silo ou centre de données dont on choisit la cible
+var geste := ""  # le prochain toucher choisit où creuser, bondir ou ouvrir une porte
 var debarquement := false  # le prochain toucher choisit où débarquer
 var par := 1  # unités formées par toucher
 var cat_batir := 0
@@ -61,14 +62,14 @@ var _payants: Array = []  # [bouton, coût, condition, contenu]
 var _appui := {}
 
 const UNIQUES := ["paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja"]
-const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "rover"]
+const LIGNES := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "peche", "transport", "navire", "bombarde", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "rover", "foreur", "bouclier", "glacier", "araignee", "sauteur", "mirage", "tisseur", "passeur"]
 const CHAMPIONS := ["tortue", "aigle", "ours", "dragon", "tigre", "renard"]
-const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
+const ARMEE := ["melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "siege", "belier", "soin", "pretre", "navire", "bombarde", "transport", "ballon", "cargo", "chasseur", "bombardier", "helico", "vaisseau", "drone", "titan", "robot", "foreur", "bouclier", "glacier", "araignee", "sauteur", "mirage", "tisseur", "passeur", "heros", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]
 const A_BATIR := [["Peuple", ["hutte", "foyer", "eglise", "universite"]], ["Récolte", ["depot", "champ", "enclos", "mine", "terraformeur"]],
 	["Industrie", ["marche", "port", "fonderie", "derrick", "plateforme", "centrale", "station"]], ["Armée", ["camp", "atelier", "aerodrome", "serveur", "silo"]],
 	["Défense", ["tour", "mur", "porte", "chateau", "pont", "piege", "obstacle", "dome"]], ["Espace", ["fusee", "portail"]]]
 const AU_MAXIMUM := 6  # onglet de ceux que l'on ne peut plus bâtir
-const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["rover", "titan", "siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]]]
+const A_FORMER := [["Troupes", ["villageois", "melee", "lance", "tir", "paladin", "trappeur", "droujinnik", "repetition", "elephant", "samourai", "hospitalier", "plaines", "orgue", "terrecuite", "chakram", "ninja", "monte", "tortue", "aigle", "ours", "dragon", "tigre", "renard"]], ["Engins et soins", ["siege", "belier", "soin", "pretre", "robot", "charrette"]], ["En mer", ["peche", "marchand", "transport", "navire", "bombarde"]], ["Dans le ciel", ["ballon", "cargo", "chasseur", "bombardier", "helico", "drone", "vaisseau"]], ["Pionniers", ["rover", "titan", "foreur", "bouclier", "glacier", "araignee", "sauteur", "mirage", "tisseur", "passeur"]]]
 const CONSIGNES := [["patrouille", "Patrouiller", "Aller-retour entre ici et l'endroit touché", "i_echange"], ["proteger", "Protéger", "Suivre un villageois, une unité ou un bâtiment", "i_population"],
 	["zone", "Garder une zone", "Repousser ce qui approche, sans poursuivre", "i_cadre"], ["tenir", "Tenir la position", "Ne plus bouger, frapper à portée", "i_drapeau"], ["libre", "Libre", "Comportement ordinaire", "i_armee"]]
 const EN_VRAC := 9  # au-delà, les menus se rangent par catégories
@@ -724,7 +725,7 @@ func _signer() -> String:
 	## Le panneau n'est reconstruit que si ce qu'il montre a changé.
 	var s := partie.sim
 	var j := partie.moi
-	var r := [tir, _etat_tir(), visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement, partie.monde.selection.map(func(i): return s.ents[i].arret if s.ents.has(i) else false)]
+	var r := [tir, _etat_tir(), visee, partie.choix_militaires().map(func(i): return s.ents[i].consigne).hash(), par, partie.batiments_choisis().map(func(i): return s.ents[i].file.size()), cat_batir, cat_former, geste, debarquement, s.joueurs[j]["techs"].size(), onglet, s.joueurs[j]["age"], s.joueurs[j]["evolution"] > 0, ralliement, partie.monde.selection.map(func(i): return s.ents[i].arret if s.ents.has(i) else false)]
 	if onglet == "batir":
 		r.append(Donnees.batiments.keys().filter(_au_maximum))
 	var types := {}
@@ -743,6 +744,9 @@ func _signer() -> String:
 	if not partie.choix_militaires().is_empty():
 		for l in ARMEE:
 			r.append(s.nombre(j, l))
+		for i in partie.choix_militaires():
+			if Donnees.unites[s.ents[i].type].has("pouvoir"):
+				r.append([s.ents[i].mode, maxi(0, s.ents[i].pret - s.tour) / 10])
 	if onglet == "former":
 		r.append(s.en_file(j))
 		for x in ["camp", "atelier", "eglise", "chateau", "port", "aerodrome", "serveur"]:
@@ -1013,6 +1017,7 @@ func _retour() -> void:
 		onglet = ""
 		ralliement = false
 		debarquement = false
+		geste = ""
 		visee = ""
 		tir = 0
 		partie.selectionner([]), Vector2(70, 112))
@@ -1354,7 +1359,7 @@ func _panneau_evoluer() -> void:
 		var ouverts := []
 		var jusque: int = mini(a["age"], e["age"])
 		for t in Donnees.batiments.keys() + LIGNES + CHAMPIONS:
-			var quand: int = s.stats[partie.moi][t].get("age", 0) if t != "rover" else Donnees.colonie[Simulation.STADE_ROVER]["age"]
+			var quand: int = s.stats[partie.moi][t].get("age", 0) if not Donnees.unites.get(t, {}).has("stade") else (Donnees.colonie[Donnees.unites[t]["stade"]]["age"] if s.stats[partie.moi][t]["age"] <= e["age"] else 999)
 			if quand > s.age_vecu(partie.moi) and quand <= jusque and t != "fusee" and (s.port_possible() or not (t in ["port", "plateforme", "pont"] or (Donnees.unites.has(t) and Simulation.milieu(t) == 1))):
 				ouverts.append(t)
 		v.add_child(Style.etiquette("Ta colonie saura faire", 18, Style.OCRE))
@@ -1369,7 +1374,12 @@ func _panneau_evoluer() -> void:
 	var suivant := Donnees.calculer(e["civ"], [], e["age"] + 1)
 	var neufs := []
 	var evolues := []
+	var partis := []  # remplacées par les nouvelles
 	for t in Donnees.batiments.keys() + LIGNES + CHAMPIONS:
+		if Donnees.unites.has(t) and Donnees.unites[t].get("retire", 99) <= e["age"] + 1:
+			if Donnees.unites[t]["retire"] == e["age"] + 1:
+				partis.append(t)
+			continue
 		if t in evolues or t in neufs or suivant[t].get("age", 0) > e["age"] + 1 or (Donnees.unites.has(t) and Simulation.milieu(t) == 1 and not s.port_possible()) or (t == "port" and not s.port_possible()) or (t == "fusee" and s.planete != ""):
 			continue
 		if suivant[t].get("age", 0) == e["age"] + 1:
@@ -1380,7 +1390,9 @@ func _panneau_evoluer() -> void:
 	for i in 6:
 		if Donnees.ressources["age"][i] == e["age"] + 1:
 			res.append(i)
-	for x in [["Nouveautés", neufs, true], ["Tes unités deviennent", evolues, false]]:
+	if not s.port_possible():
+		partis = partis.filter(func(t): return Simulation.milieu(t) != 1)
+	for x in [["Nouveautés", neufs, true], ["Tes unités deviennent", evolues, false], ["Remplacées : tu gardes celles que tu as", partis, false]]:
 		if x[1].is_empty() and not (x[2] and not res.is_empty()):
 			continue
 		v.add_child(Style.etiquette(x[0], 18, Style.OCRE if x[2] else Style.GRIS))
@@ -1390,7 +1402,7 @@ func _panneau_evoluer() -> void:
 			for i in res:
 				hn.add_child(_vignette_age(Style.icone("i_" + Donnees.ressources["ordre"][i], 58), Donnees.ressources["noms"][i]))
 		for t in x[1]:
-			hn.add_child(_vignette_age(Style.portrait(t, 62 if x[2] else 50, partie.monde.couleur(partie.moi), e["age"] + 1), suivant[t]["nom"]))
+			hn.add_child(_vignette_age(Style.portrait(t, 62 if x[2] else (50 if x[1] != partis else 38), partie.monde.couleur(partie.moi), e["age"] + 1), suivant[t]["nom"]))
 		v.add_child(hn)
 	_centrer_flottant.call_deferred()
 
@@ -1842,6 +1854,10 @@ func _fiche(e: Entite) -> Control:
 		l.append(["Missiles", "prêt" if e.recharge == 0 else "%d s" % ceili(e.recharge / 10.0)])
 	if e.panne > s.tour:
 		l.append(["Piraté", "%d s" % ceili((e.panne - s.tour) / 10.0)])
+	if e.type == "bouclier":
+		l.append(["Dôme", "%d %%" % (e.charge * 100 / Espace.capacite(s, e)) if e.mode_t <= s.tour else "tombé"])
+	if e.leurre > 0:
+		l.append(["Leurre", "%d s" % ceili((e.leurre - s.tour) / 10.0)])
 	if s.soute(e) > 0 and e.genre == Entite.UNITE:
 		l.append(["À bord", "%d / %d" % [s.abrites(e), s.soute(e)]])
 	if e.type in ["villageois", "peche", "rover"]:
@@ -1861,6 +1877,39 @@ static func bonus(c: Dictionary) -> String:
 		if c["bonus"][k] > 100:
 			r.append("+%d %% contre %s" % [c["bonus"][k] - 100, noms.get(k, k)])
 	return ", ".join(r)
+
+func _pouvoirs(choix: Array) -> void:
+	## Un bouton par pouvoir présent dans la troupe ; le sablier dit quand il revient.
+	var s := partie.sim
+	var vus := []
+	for i in choix:
+		var u: Entite = s.ents[i]
+		var d: Dictionary = Donnees.unites[u.type].get("pouvoir", {})
+		if d.is_empty() or u.type in vus:
+			continue
+		vus.append(u.type)
+		var tous: Array = choix.filter(func(k): return s.ents[k].type == u.type)
+		if u.type == "tisseur":
+			var conv: bool = tous.all(func(k): return s.ents[k].mode == Espace.CONVERSION)
+			_tuile("Conversion" if conv else "Gravité", Style.icone("i_echange", 52), func():
+				partie.ordre({"t": "mode", "ids": tous, "m": Espace.ORDINAIRE if conv else Espace.CONVERSION})
+				message("Il attire et ralentit l'ennemi" if conv else "Il soigne les tiens et convertit l'ennemi"), 122)
+			continue
+		var attente: int = tous.map(func(k): return maxi(0, s.ents[k].pret - s.tour)).min()
+		var b := _tuile("Touche où" if geste == d["quoi"] else (d["nom"] if attente == 0 else "%s : %d s" % [d["nom"], ceili(attente / 10.0)]), Style.portrait(u.type, 54, partie.monde.couleur(partie.moi)), func():
+			if tous.all(func(k): return not s.ents.has(k) or s.ents[k].pret > s.tour):
+				message("Pas encore prêt", Style.ROUGE)
+			elif d["quoi"] == "leurrer":
+				partie.ordre({"t": "geste", "ids": tous, "quoi": "leurrer", "x": 0, "y": 0})
+			else:
+				geste = "" if geste == d["quoi"] else d["quoi"]
+				if geste != "":
+					message(d["aide"])
+			rafraichir(), 136)
+		if geste == d["quoi"]:
+			b.add_theme_stylebox_override("normal", Style.boite(Style.CHOISI, Style.OCRE, 2))
+		elif attente > 0:
+			b.modulate.a = 0.6
 
 func _debarquer(nom: String) -> void:
 	var bd := _tuile("Touche où" if debarquement else nom, Style.icone("i_drapeau", 54), func():
@@ -1892,7 +1941,10 @@ func _panneau_armee() -> void:
 	var pleins := partie.monde.selection.filter(func(i): return s.ents.has(i) and s.ents[i].joueur == j).filter(func(i): return s.ents[i].genre == Entite.UNITE and s.abrites(s.ents[i]) > 0)
 	if not pleins.is_empty():
 		_debarquer("Parachuter" if pleins.all(func(i): return s.ents[i].type == "cargo") else "Débarquer")
-	if partie.peut_embarquer(choix):
+	_pouvoirs(choix)
+	if choix.any(func(i): return s.ents[i].type == "foreur" and s.abrites(s.ents[i]) < s.soute(s.ents[i])):
+		_tuile("Charger", Style.icone("i_groupe", 54), func(): partie.charger(choix.filter(func(i): return s.ents[i].type == "foreur")), 110)
+	elif partie.peut_embarquer(choix):
 		_tuile("Embarquer", Style.icone("i_groupe", 54), func(): partie.embarquer(partie.monde.selection.filter(func(i): return s.ents.has(i))), 120)
 	# Les types d'unités défilent du doigt quand il y en a beaucoup ; les ordres restent toujours visibles
 	var nb_types := 0

@@ -77,6 +77,8 @@ static func calculer(civ: String, voies: Array, age: int, techs := [], extra := 
 		var familles := ["unite", t]
 		if u.get("famille", "") != "":
 			familles.append(u["famille"])
+		if u.has("herite"):  # profite des améliorations de l'unité remplacée
+			familles.append(u["herite"])
 		if u.get("unique", false):
 			familles.append("unique")
 		if u.get("militaire", false):
@@ -129,10 +131,13 @@ static func texte_tech(x: String, age: int) -> String:
 		if cle == "guerriers":
 			n = "Guerriers" if age < 5 else "Soldats"
 		elif unites.has(cle):
+			if unites[cle].get("retire", 99) <= age:  # sa remplaçante profite de l'amélioration
+				for t2 in unites:
+					cle = t2 if unites[t2].get("herite", "") == cle and unites[t2]["formes"][0]["age"] <= age else cle
 			n = _a_l_age(unites[cle]["formes"].map(func(f): return [f["age"], f["pluriel"]]), age)
 		else:
 			n = _a_l_age(batiments[cle]["pluriels"], age)
-		t = t.replace("{%s}" % cle, n if i == 0 or t.substr(maxi(0, i - 2), 2) == ". " else n.to_lower())
+		t = t.replace(t.substr(i, t.find("}") - i + 1), n if i == 0 or t.substr(maxi(0, i - 2), 2) == ". " else n.to_lower())
 	return t
 
 static var _puissance: Array = []

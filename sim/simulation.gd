@@ -18,20 +18,20 @@ const MELEE := 900
 const VERSION := 7
 const MURS := ["mur", "porte"]
 const PASSIFS := ["mur", "porte", "pont", "piege", "obstacle"]  # on ne les attaque que sur ordre
+const POLAIRES := 30  # celles des marcheurs des glaces : toute l'eau leur est ouverte
 const AMPHIBIES := 20  # et de celles des rovers, qui passent à gué
 const GUE := 2  # cases d'eau peu profonde le long des rives
 const LOURDES := 10  # décalage des cartes de passage réservées aux montés et aux engins
-const ENGINS := ["siege", "belier"]  # ne visent que les bâtiments
+const ENGINS := ["siege", "belier", "foreur"]  # ne visent que les bâtiments
 const MARINE := ["peche", "navire", "bombarde", "transport", "marchand"]
 const CIVILS := ["villageois", "peche", "charrette", "marchand", "rover"]
 const AVIATION := ["ballon", "chasseur", "bombardier", "aigle", "helico", "drone", "cargo", "vaisseau"]
-const COMPTEES := ["charrette", "marchand", "rover", "titan", "vaisseau"]  # unités en nombre limité
-const STADE_ROVER := 2
+const COMPTEES := ["charrette", "marchand", "rover", "titan", "vaisseau", "passeur"]  # unités en nombre limité
 const GUET_ROVER := 300  # tours passés à observer là où on l'envoie
 const DERNIER := 14  # voyage interstellaire
 const FUSEE := 9  # au-delà, il faut avoir décollé
 const LAISSE := 9  # en cases : une troupe en faction ne poursuit pas plus loin
-const PAISIBLES := ["transport", "ballon", "cargo"]  # n'attaquent jamais
+const PAISIBLES := ["transport", "ballon", "cargo", "passeur"]  # n'attaquent jamais
 const CONVERSION := 60  # tours de prière pour gagner une unité ordinaire
 const PLAN_D_EAU := 60  # en dessous, une mare n'est pas navigable
 const DUREE_FUSEE := 900  # 90 secondes à tenir
@@ -79,6 +79,10 @@ var inaccessibles: Dictionary = {}
 
 var grille := AStarGrid2D.new()  # commune : une porte y est un obstacle
 var mers := {}  # cases navigables
+var glaces := {}  # eau gelée : tour où elle fond
+var porteurs: Array = []  # unités à dôme, relevées à chaque tour
+var puits: Array = []  # [joueur, x, y, fin]
+var portails: Array = []  # [joueur, x, y, x2, y2, ouverture, fin, passeur]
 var gues := {}  # eau peu profonde : un rover la traverse
 var _mer := AStarGrid2D.new()
 var _grilles := {}  # par équipe : ses propres portes y sont ouvertes
@@ -251,13 +255,13 @@ func _creer_grille() -> void:
 			for y in range(-GUE, GUE + 1):
 				if dedans(p + Vector2i(x, y)) and not eau.has(p + Vector2i(x, y)):
 					gues[p] = true
-	for q in AMPHIBIES + 6:
+	for q in POLAIRES + 6:
 		if q % 10 >= 6:
 			continue
 		_grilles[q] = AStarGrid2D.new()
 		_preparer_grille(_grilles[q])
 		if q >= AMPHIBIES:
-			for p in gues:
+			for p in (gues if q < POLAIRES else eau):
 				_grilles[q].set_point_solid(p, false)
 
 func _preparer_grille(g: AStarGrid2D) -> void:
@@ -273,12 +277,16 @@ func _solidifier(p: Vector2i, oui: bool, amis := -1) -> void:
 	if ponts.has(p):
 		Ponts.poser(self, p)
 		return
-	var mouille := eau.has(p)
+	var mouille := eau.has(p) and not glaces.has(p)
 	grille.set_point_solid(p, oui or mouille)
 	for q in _grilles:
-		_grilles[q].set_point_solid(p, (mouille and (q < AMPHIBIES or not gues.has(p))) or (oui and q % LOURDES != amis))
+		_grilles[q].set_point_solid(p, noyee(q, p) or (oui and q % LOURDES != amis))
 	if mers.has(p):
 		_mer.set_point_solid(p, oui)
+
+func noyee(q: int, p: Vector2i) -> bool:
+	## Cette case d'eau arrête-t-elle ceux qui suivent la carte q ?
+	return eau.has(p) and not glaces.has(p) and (q < AMPHIBIES or (q < POLAIRES and not gues.has(p)))
 
 func _grille_de(j: int) -> AStarGrid2D:
 	return _grilles[joueurs[j]["equipe"]] if j >= 0 else grille
@@ -303,8 +311,8 @@ func _grille_pour(u: Entite) -> AStarGrid2D:
 	match milieu(u.type):
 		1: return _mer
 		2: return _ciel
-	if u.type == "rover":
-		return _grilles[joueurs[u.joueur]["equipe"] + AMPHIBIES]
+	if u.type in ["rover", "glacier"]:
+		return _grilles[joueurs[u.joueur]["equipe"] + (AMPHIBIES if u.type == "rover" else POLAIRES)]
 	if u.joueur >= 0 and Ponts.lourd(u):
 		return _grilles[joueurs[u.joueur]["equipe"] + LOURDES]
 	return _grille_de(u.joueur)
@@ -315,6 +323,8 @@ func _libre_pour(u: Entite) -> AStarGrid2D:
 
 func _peut_viser(u: Entite, v: Entite) -> bool:
 	## Entre la terre, l'eau et le ciel, on ne se touche qu'à distance.
+	if u.type == "araignee" and (v.genre != Entite.UNITE or not electronique(v)):
+		return false
 	if v.genre == Entite.UNITE and milieu(v.type) == 2:
 		return u.genre == Entite.BATIMENT or carac(u).get("ciel", false)
 	if u.genre == Entite.BATIMENT or milieu(u.type) == 2:
@@ -366,6 +376,8 @@ func _creer_unite(type: String, j: int, p: Vector2i) -> Entite:
 	u.px = u.x
 	u.py = u.y
 	u.dest = Vector2i(u.x, u.y)
+	if type == "bouclier":
+		u.charge = Espace.capacite(self, u)
 	return u
 
 func _creer_batiment(type: String, j: int, cx: int, cy: int, fini: bool) -> Entite:
@@ -386,7 +398,7 @@ func _creer_batiment(type: String, j: int, cx: int, cy: int, fini: bool) -> Enti
 		for l in unites:
 			for u in l:
 				var g := _libre_pour(u)
-				if u.abri == 0 and g.is_point_solid(case_de(u)) and not a_gue(u):
+				if u.abri == 0 and g.is_point_solid(case_de(u)) and not a_gue(u) and not (u.type == "glacier" and eau.has(case_de(u))):
 					var p := case_libre_autour(b, case_de(u), g)
 					u.x = p.x * CASE + CASE / 2
 					u.y = p.y * CASE + CASE / 2
@@ -398,7 +410,7 @@ func a_gue(u: Entite) -> bool:
 	if u.type != "rover":
 		return false
 	var p := case_de(u)
-	return gues.has(p) and not ponts.has(p) and not _grille_pour(u).is_point_solid(p)
+	return gues.has(p) and not ponts.has(p) and not glaces.has(p) and not _grille_pour(u).is_point_solid(p)
 
 func _bloquer(e: Entite, oui: bool) -> void:
 	for i in e.taille:
@@ -426,7 +438,10 @@ static func est_animal(type: String) -> bool:
 	return Donnees.unites.get(type, {}).get("animal", false)
 
 func population(j: int) -> int:
-	return unites[j].size()
+	var n_ := 0
+	for u in unites[j]:
+		n_ += 1 if u.leurre == 0 else 0
+	return n_
 
 func population_max(j: int) -> int:
 	var n := 0
@@ -473,7 +488,7 @@ func commandes_de(j: int, type: String) -> int:
 func nombre(j: int, type: String, finis_seulement := false) -> int:
 	var n := 0
 	for e in unites[j]:
-		if e.type == type:
+		if e.type == type and e.leurre == 0:
 			n += 1
 	for b in batiments[j]:
 		if b.type == type and (b.fini or not finis_seulement):
@@ -497,8 +512,11 @@ func debloque(j: int, type: String) -> bool:
 		return false
 	if type in mission.get("permis", []):
 		return true
-	if type == "rover" and joueurs[j].get("stade", -1) >= 0:
-		return joueurs[j]["stade"] >= STADE_ROVER  # une colonie attend son comptoir
+	var fiche: Dictionary = Donnees.unites.get(type, {})
+	if joueurs[j]["age"] >= fiche.get("retire", 99):
+		return false  # après la fusée, d'autres ont pris la relève
+	if fiche.has("stade") and joueurs[j].get("stade", -1) >= 0:
+		return joueurs[j]["stade"] >= fiche["stade"] and stats[j][type]["age"] <= joueurs[j]["age"]  # une colonie attend son heure
 	return stats[j][type].get("age", 0) <= age_vecu(j)
 
 func age_vecu(j: int) -> int:
@@ -757,7 +775,7 @@ func _executer(c: Dictionary) -> void:
 			if v == null or not ennemis(j, v.joueur) or v.genre == Entite.GISEMENT:
 				return
 			for u in _mes_unites(j, c["ids"]):
-				if a_bord(u) or u.type in PAISIBLES or u.type in Economie.RELAIS or not (_peut_viser(u, v) or u.type in ["soin", "robot", "pretre"]):
+				if a_bord(u) or u.type in PAISIBLES or u.type in Economie.RELAIS or not (_peut_viser(u, v) or u.type in ["soin", "robot", "pretre"] or (u.type == "tisseur" and v.genre == Entite.UNITE)):
 					continue
 				Economie.quitter(self, u)
 				u.etat = Entite.ATTAQUE
@@ -882,6 +900,18 @@ func _executer(c: Dictionary) -> void:
 					b.etude_t = 0
 				b.etudes.erase(c["tech"])
 				_payer(j, prix(j, "@" + c["tech"]), 1)
+		"geste":  # le pouvoir d'une unité spatiale
+			Espace.geste(self, j, c)
+		"mode":  # un tisseur passe de la gravité à la conversion
+			for u in _mes_unites(j, c["ids"]):
+				if u.type == "tisseur" and c["m"] in [Espace.ORDINAIRE, Espace.CONVERSION]:
+					u.mode = c["m"]
+					u.cible = 0
+					u.charge = 0
+					u.chemin = PackedInt32Array()
+					if u.etat == Entite.ATTAQUE:
+						u.etat = Entite.REPOS
+						u.dest = Vector2i(u.x, u.y)
 		"embarquer":
 			_embarquer(j, c["ids"], c["cibles"])
 		"debarquer":
@@ -1085,7 +1115,7 @@ func _mes_unites(j: int, ids: Array) -> Array:
 	var res := []
 	for i in ids:
 		var u: Entite = ents.get(i)
-		if u and u.joueur == j and u.genre == Entite.UNITE:
+		if u and u.joueur == j and u.genre == Entite.UNITE and u.mode < Espace.SOUS_TERRE:  # ni sous terre ni en plein saut
 			res.append(u)
 	return res
 
@@ -1225,8 +1255,8 @@ func _rejoindre(u: Entite, p: Vector2i, etat: int) -> void:
 func _deplacer_groupe(j: int, ids: Array, p: Vector2i, etat: int) -> void:
 	p = p.clamp(Vector2i.ZERO, Vector2i(n * CASE - 1, n * CASE - 1))
 	var tous := _mes_unites(j, ids).filter(func(u): return not a_bord(u))
-	for m in 4:  # les rovers à part : ils ne passent pas par les mêmes chemins
-		var groupe := tous.filter(func(u): return (3 if u.type == "rover" else milieu(u.type)) == m)
+	for m in 5:  # les rovers et les marcheurs des glaces à part : ils ne passent pas par les mêmes chemins
+		var groupe := tous.filter(func(u): return (3 if u.type == "rover" else (4 if u.type == "glacier" else milieu(u.type))) == m)
 		if not groupe.is_empty():
 			_conduire(groupe, p, etat)
 
@@ -1349,6 +1379,8 @@ func _avancer(u: Entite) -> bool:
 		v = v * 85 / 100
 	if a_gue(u):
 		v = v * 70 / 100
+	if not puits.is_empty() and Espace.englue(self, u):
+		v = v * 45 / 100
 	if not pieges.is_empty() and u.joueur >= 0 and milieu(u.type) == 0:
 		var piege: Entite = pieges.get(case_de(u))
 		if piege:
@@ -1368,8 +1400,12 @@ func _insister(u: Entite) -> bool:
 	## Arrêté en route (foule, chantier posé sur le chemin) : on repart tant qu'on peut se rapprocher.
 	if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) <= CASE:
 		return false
+	if Espace.voie_en_vue(self, u) and (tour + u.id) % 12 != 0:
+		return true  # la glace arrive
 	_tracer(u, u.dest / CASE)
 	if not u.chemin.is_empty() and _case(u.chemin[-1]) != case_de(u):
+		return true
+	if Espace.voie_en_vue(self, u):
 		return true
 	return _egarer(u, Entite.MARCHE, u.dest / CASE)
 
@@ -1558,6 +1594,7 @@ func avancer() -> void:
 			u.px = u.x
 			u.py = u.y
 	_ranger_secteurs()
+	Espace.veiller(self)
 	for b in bots:
 		b.reflechir(self)
 	var cs := _commandes
@@ -1570,6 +1607,13 @@ func avancer() -> void:
 				continue
 			if u.recharge > 0:
 				u.recharge -= 1
+			if u.leurre > 0 and tour >= u.leurre:
+				u.pv = 0
+				_morts = true
+				continue
+			if u.mode >= Espace.SOUS_TERRE:
+				Espace.bouger(self, u)
+				continue
 			if u.brouille > tour and u.abri == 0:
 				continue  # circuits grillés : ni geste, ni tir
 			if a_bord(u):
@@ -1581,9 +1625,11 @@ func avancer() -> void:
 				_roder(u)
 			elif u.type == "villageois":
 				_villageois(u)
-			elif u.type == "pretre":
+			elif u.type == "pretre" or (u.type == "tisseur" and u.mode == Espace.CONVERSION):
 				_pretre(u)
-			elif u.type in PAISIBLES or (u.type == "helico" and (u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and u.cible == 0 and _attendu(u)))):
+			elif u.type == "tisseur":
+				Espace.tisser(self, u)
+			elif u.type in PAISIBLES or (u.type in ["helico", "foreur"] and (u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and u.cible == 0 and _attendu(u)))):
 				_voyager(u)
 			elif u.type == "rover":
 				if u.etat == Entite.DEBARQUE or (u.etat == Entite.REPOS and (abrites(u) > 0 or _attendu(u))):
@@ -1780,7 +1826,7 @@ func _enterrer() -> void:
 		var e: Entite = ents[id]
 		if e.pv > 0 and (e.genre != Entite.GISEMENT or e.quantite > 0):
 			continue
-		if e.genre == Entite.UNITE and not e.releve and e.joueur >= 0 and carac(e).has("releve") and not joueurs[e.joueur]["elimine"]:
+		if e.genre == Entite.UNITE and not e.releve and e.leurre == 0 and e.joueur >= 0 and carac(e).has("releve") and not joueurs[e.joueur]["elimine"]:
 			e.releve = true
 			e.pv = e.pv_max * carac(e)["releve"] / 100
 			evenements.append({"t": "releve", "x": e.x, "y": e.y, "id": e.id, "j": e.joueur})
@@ -1789,12 +1835,15 @@ func _enterrer() -> void:
 		match e.genre:
 			Entite.UNITE:
 				unites[e.joueur].erase(e)
+				if e.leurre > 0:
+					evenements.append({"t": "dissipe", "id": e.id, "x": e.x, "y": e.y, "j": e.joueur})
+					continue
 				evenements.append({"t": "mort", "id": e.id, "x": e.x, "y": e.y, "type": e.type, "j": e.joueur})
 				if e.joueur >= 0:
 					joueurs[e.joueur]["bilan"]["perdus"] += 1
 				if soute(e) > 0 or e.type == "ballon":
 					for u in unites[e.joueur]:
-						if u.abri == e.id and e.type == "rover":  # on saute en marche, un peu sonné
+						if u.abri == e.id and e.type in ["rover", "foreur"]:  # on saute en marche, un peu sonné
 							var p: Vector2i = _places(case_de(e), 1 + u.id % 4, grille)[-1]
 							u.x = p.x * CASE + CASE / 2
 							u.y = p.y * CASE + CASE / 2
@@ -2562,15 +2611,19 @@ func _guerrier(u: Entite) -> void:
 						u.cible = mieux.id
 			if u.cible == 0 and (tour + u.id) % 4 == 0:
 				var v := _batiment_proche(u) if u.type in ENGINS or u.type == "bombardier" else null
-				if v == null and u.type != "belier":
-					v = _ennemi_proche(u, vision(u) * CASE, true)
+				if v == null and not u.type in ["belier", "foreur"]:
+					v = _ennemi_proche(u, vision(u) * CASE if u.type != "bouclier" or u.etat == Entite.ASSAUT else carac(u)["portee"], true)  # le porte-bouclier reste avec les siens
 				if v:
 					u.cible = v.id
 					u.chemin = PackedInt32Array()
 				elif u.chemin.is_empty():
 					var but := u.dest / CASE
 					if maxi(absi(u.dest.x - u.x), absi(u.dest.y - u.y)) > 1500:
-						if not _tracer(u, but):
+						if Espace.voie_en_vue(self, u) and (tour + u.id) % 12 != 0:
+							pass
+						elif not _tracer(u, but) and u.chemin.is_empty() and Espace.voie_en_vue(self, u):
+							pass
+						elif u.chemin.is_empty():
 							var m := (_breche(u, u.dest) if milieu(u.type) == 0 else _barrage(u)) if u.etat == Entite.ASSAUT else null
 							if m:
 								u.cible = m.id
@@ -2620,7 +2673,7 @@ func _rearmer(u: Entite) -> void:
 		evenements.append({"t": "rearme", "j": u.joueur, "id": u.id})
 
 func convertible(j: int, v: Entite) -> bool:
-	if v.genre != Entite.UNITE or v.joueur < 0 or not ennemis(j, v.joueur) or v.type == "heros" or carac(v).get("champion", false) or v.abri > 0:
+	if v.genre != Entite.UNITE or v.leurre > 0 or v.joueur < 0 or not ennemis(j, v.joueur) or v.type == "heros" or carac(v).get("champion", false) or v.abri > 0:
 		return false
 	return stats[j]["special"]["redemption"] > 0 or not carac(v).get("famille", "") in ["engins", "marine", "aviation"]
 
@@ -2738,7 +2791,9 @@ func soute(u: Entite) -> int:
 
 func embarquable(u: Entite, b: Entite) -> bool:
 	## Un rover ne prend que des guerriers à pied. Par les airs, seulement des gens à pied ; un bateau prend aussi montures et engins.
-	if b.type == "rover":
+	if u.leurre > 0 or u == b:
+		return false
+	if b.type in ["rover", "foreur"]:
 		return milieu(u.type) == 0 and est_militaire(u) and not Ponts.lourd(u)
 	return milieu(u.type) == 0 and soute(b) > 0 and (soute(u) == 0 or abrites(u) == 0) and (milieu(b.type) == 1 or not carac(u).get("gros", false))
 
@@ -2848,6 +2903,21 @@ func _voyager(u: Entite) -> void:
 	evenements.append({"t": "debarque", "j": u.joueur, "x": u.x, "y": u.y, "id": u.id, "ids": ids, "para": u.type == "cargo"})
 	_deplacer_groupe(u.joueur, ids, u.ralliement, Entite.ASSAUT)
 
+func _debarquer_ici(u: Entite) -> void:
+	## Les passagers sortent au pied du véhicule, prêts à se battre.
+	var gens: Array = unites[u.joueur].filter(func(v): return v.abri == u.id)
+	var places := _places(case_de(u), gens.size() + 1)
+	for i in gens.size():
+		var v: Entite = gens[i]
+		var p: Vector2i = places[i + 1]
+		v.x = p.x * CASE + CASE / 2
+		v.y = p.y * CASE + CASE / 2
+		v.px = v.x
+		v.py = v.y
+		v.abri = 0
+		v.etat = Entite.REPOS
+		v.dest = Vector2i(v.x, v.y)
+
 func _soigneur(u: Entite) -> void:
 	## Suit les ordres de marche, et le reste du temps soigne le blessé le plus proche.
 	if u.etat == Entite.MARCHE:
@@ -2955,7 +3025,7 @@ func peut_charger(j: int, b: Entite) -> bool:
 
 func electronique(e: Entite) -> bool:
 	## Ce qu'une impulsion met à terre : tout ce qui porte une puce, donc presque toutes les machines à partir de l'âge numérique.
-	if e.type in ["drone", "robot", "titan", "vaisseau"]:
+	if e.type in ["drone", "robot", "titan", "vaisseau", "foreur", "glacier", "araignee"]:
 		return true
 	return e.joueur >= 0 and joueurs[e.joueur]["age"] >= 8 and not e.type in BESTIAIRE \
 		and (carac(e).get("famille", "") in ["engins", "montes", "aviation", "marine"] or e.type in ["charrette", "peche", "rover"])
@@ -3275,6 +3345,8 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 					if absi(v.x - u.x) < md and absi(v.y - u.y) < md and v.pv > 0:
 						if v.type == "ninja" and distance(u, v) > OMBRE and cache(v):
 							continue
+						if u.type == "araignee" and not electronique(v):
+							continue
 						# À distance égale, les guerriers passent avant les villageois
 						var d := distance(u, v) + (1500 if v.type == "villageois" else 0)
 						if d < md:
@@ -3285,7 +3357,7 @@ func _ennemi_proche(u: Entite, rayon: int, avec_batiments: bool) -> Entite:
 								continue  # sur l'eau quand on est à terre, ou l'inverse
 							md = d
 							mieux = v
-	if mieux == null and avec_batiments:
+	if mieux == null and avec_batiments and u.type != "araignee":
 		x0 = maxi(0, u.x - rayon - 2000) / SECTEUR
 		x1 = (u.x + rayon + 2000) / SECTEUR
 		y0 = maxi(0, u.y - rayon - 2000) / SECTEUR
@@ -3341,6 +3413,12 @@ func _combattre(u: Entite) -> void:
 			u.etat = Entite.REPOS
 			u.dest = Vector2i(u.x, u.y)
 			u.chemin = PackedInt32Array()
+		return
+	if u.type == "sauteur" and u.pret <= tour and v.type in PASSIFS + ["foyer", "tour", "chateau"] and distance(u, v) < 8000:
+		var d_ := Vector2i(v.x - u.x, v.y - u.y)
+		var l_ := maxi(1, _racine(d_.x * d_.x + d_.y * d_.y))
+		var but_ := (Vector2i(v.x, v.y) + (d_ * 1500 / l_ if v.type in PASSIFS else -d_ * 2000 / l_)).clamp(Vector2i.ZERO, Vector2i.ONE * (n * CASE - 1)) / CASE
+		Espace.partir(self, u, _places(but_, 1)[0])
 		return
 	if u.chemin.is_empty() or (tour + u.id) % 8 == 0:
 		var barre := false
@@ -3413,8 +3491,16 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 		force = force * (100 + Peuples.GRADE * Peuples.grade(a)) / 100
 	var degats := maxi(1, force * (100 - cv.get("armure", 0)) / 100 * (100 - v.aplomb) / 100)
 	var deja := v.pv <= 0
+	if a.leurre > 0:
+		degats = 0  # une image ne blesse personne
+	elif v.leurre > 0:
+		degats = v.pv
+	elif not porteurs.is_empty():
+		degats = Espace.proteger(self, a, v, degats)
+	if c.has("paralyse") and a.leurre == 0 and v.genre == Entite.UNITE and electronique(v):
+		v.brouille = maxi(v.brouille, tour + (c["paralyse"] / 2 if cv.get("champion", false) or v.type == "titan" else c["paralyse"]))
 	v.pv -= degats
-	if c.get("champion", false) or c.get("talent", false):
+	if (c.get("champion", false) or c.get("talent", false)) and a.leurre == 0:
 		_prouesse(a, v, c, degats)
 	v.vu_t = tour
 	v.assaillant = a.joueur
@@ -3423,15 +3509,16 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 		_secourir(v, a)
 	if v.pv <= 0:
 		if not deja:
-			Economie.piller(self, a.joueur, v)
-			if a.joueur >= 0 and v.joueur >= 0 and v.genre == Entite.UNITE:
+			if v.leurre == 0:
+				Economie.piller(self, a.joueur, v)
+			if v.leurre == 0 and a.joueur >= 0 and v.joueur >= 0 and v.genre == Entite.UNITE:
 				Peuples.honorer(self, a)
 		_morts = true
-		if a.joueur >= 0 and v.joueur >= 0:
+		if a.joueur >= 0 and v.joueur >= 0 and v.leurre == 0:
 			joueurs[a.joueur]["bilan"]["tues"] += 1
 	elif v.genre == Entite.UNITE and v.cible == 0 and a.genre == Entite.UNITE:
 		# On riposte, sauf si on a reçu l'ordre de se replier
-		if v.joueur < 0 or (est_militaire(v) and not v.type in ["soin", "robot"] and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "pretre", "transport", "ballon"]):
+		if v.joueur < 0 or (est_militaire(v) and not v.type in ["soin", "robot"] and v.etat != Entite.MARCHE and _peut_viser(v, a) and not v.type in ["belier", "foreur", "pretre", "tisseur", "transport", "ballon", "passeur"]):
 			v.cible = a.id
 			v.chemin = PackedInt32Array()
 
@@ -3582,7 +3669,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "apres": apres, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "apres": apres, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true), "glaces": glaces.duplicate(), "puits": puits.duplicate(true), "portails": portails.duplicate(true)}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -3603,6 +3690,11 @@ static func charger(d: Dictionary) -> Simulation:
 	s._proches = d["proches"]
 	s.missiles = d.get("missiles", [])
 	s._commandes = d["commandes"]
+	s.puits = d.get("puits", [])
+	s.portails = d.get("portails", [])
+	s.glaces = d.get("glaces", {})
+	for p in s.glaces:
+		Espace.figer(s, p)
 	for j in s.joueurs.size():
 		s.stats.append(s._calculer(j))
 	for x in d["ents"]:

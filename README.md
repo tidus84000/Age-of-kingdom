@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.26.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.27.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -82,6 +82,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Améliorations :** `noms` dans `data/technologies.json` change leur nom selon l'âge, et `{melee}`, `{tour}`… dans `texte` prennent le nom de l'unité (`pluriel`) ou du bâtiment (`pluriels`) de l'époque.
 
 **Campagne :** trente missions racontent une seule histoire, de l'étoile tombée la nuit du premier feu à la fusée qui la ramène. Dans `data/campagne.json`, `recit` est la page du « Carnet du ciel » lue avant la mission, `heritage` ce qu'elle apporte à la fusée, `decor` ce qu'on voit sur la carte, `vip` la personne à protéger, `nuages` les brouillards radioactifs, et les objectifs `copier` et `extraire` s'ajoutent aux autres.
+
+**Pionniers :** huit unités propres aux âges d'après la fusée (`sim/espace.gd`, dessins dans `outils/rendu/pionniers.py`). Le foreur passe sous les murs, le porte-bouclier arrête les tirs lointains, le marcheur des glaces gèle l'eau, l'araignée paralyse les machines, le sauteur bondit, le mirage crée des leurres, le tisseur attire l'ennemi ou le convertit, le passeur ouvre deux portes reliées. Neuf anciennes unités leur laissent la place (`retire` dans `data/unites.json`) : on garde celles que l'on a, mais on n'en forme plus. `stade` dit à quelle étape d'une colonie une unité s'ouvre.
 
 **Rovers :** à partir des colonies orbitales. Ils ramassent seuls ce qui se creuse, emmènent trois guerriers à pied et passent l'eau peu profonde, plus claire, jusqu'à deux cases des rives (`gues` dans `sim/simulation.gd`).
 

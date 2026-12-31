@@ -150,9 +150,10 @@ static func poser(s: Simulation, c: Vector2i) -> void:
 	## Met les cartes de passage en accord avec la travée, ou avec l'eau si elle n'est plus là.
 	var b: Entite = s.ponts.get(c)
 	var ferme := b == null or not marchable(b)
+	ferme = ferme and not s.glaces.has(c)
 	s.grille.set_point_solid(c, ferme)
 	for q in s._grilles:
-		s._grilles[q].set_point_solid(c, (ferme or (q >= Simulation.LOURDES and b.palier == 0)) and not (q >= Simulation.AMPHIBIES and s.gues.has(c)))
+		s._grilles[q].set_point_solid(c, (ferme or (q >= Simulation.LOURDES and b.palier == 0)) and (q < Simulation.AMPHIBIES or s.noyee(q, c)))
 	if s.mers.has(c):
 		var barre := b != null and bas(b) and b.levis != LEVE
 		s._mer.set_point_solid(c, barre or (b == null and s.banc_en(c) != null))

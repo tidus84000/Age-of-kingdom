@@ -399,6 +399,124 @@ func _process(dt: float) -> void:
 	_sous.queue_redraw()
 	_sur.queue_redraw()
 
+func _geste(ev: Dictionary) -> void:
+	## Éclats et bruits des pouvoirs spatiaux.
+	var p := vers_ecran(ev["x"], ev["y"])
+	if not voit(ev["x"], ev["y"]) and ev["j"] != moi:
+		return
+	var ici := ecran.has_point(p)
+	match ev["quoi"]:
+		"creuse", "jaillit":
+			eclats(p, 22, Color("8a7a68"))
+			if ici:
+				Son.jouer("ecroulement", -7, 300)
+				Son.vibrer(60)
+		"tremble":
+			if ici:
+				Son.jouer("ecroulement", -14, 500)
+				Son.vibrer(120)
+		"bond", "atterrit":
+			eclats(p + Vector2(0, -8), 10, Color("ffb13c"))
+			if ici:
+				Son.jouer("mecha", -10, 250)
+		"mirage":
+			eclats(p + Vector2(0, -30), 20, Color("8affea"))
+			if ici:
+				Son.jouer("soin", -6, 400)
+		"puits":
+			if ici:
+				Son.jouer("ecroulement", -12, 400)
+		"dome_tombe":
+			eclats(p + Vector2(0, -40), 26, Color("7fd8ff"))
+		"passe", "porte":
+			eclats(p + Vector2(0, -30), 6 if ev["quoi"] == "passe" else 26, Color("c08bff"))
+			eclats(vers_ecran(ev["x2"], ev["y2"]) + Vector2(0, -30), 6 if ev["quoi"] == "passe" else 26, Color("c08bff"))
+			if ici:
+				Son.jouer("soin", -12, 500)
+
+func _case_ecran(c: Vector2i, marge: float) -> PackedVector2Array:
+	## Le losange d'une case, aux bords irréguliers.
+	var r := PackedVector2Array()
+	for k in [Vector2(0, 0), Vector2(0.5, -0.04), Vector2(1, 0), Vector2(1.04, 0.5), Vector2(1, 1), Vector2(0.5, 1.04), Vector2(0, 1), Vector2(-0.04, 0.5)]:
+		var a := sin(c.x * 12.9 + c.y * 78.2 + k.x * 31.0 + k.y * 57.0) * 0.07
+		var q: Vector2 = Vector2(c) + Vector2(0.5, 0.5) + (k - Vector2(0.5, 0.5)) * (1.0 + marge + a)
+		r.append(vers_ecran(int(q.x * 1000), int(q.y * 1000)))
+	return r
+
+func _dessiner_espace() -> void:
+	## Au ras du sol : glace, tunnels, puits de gravité, portes.
+	for c in sim.glaces:
+		var o := vers_ecran(c.x * 1000 + 500, c.y * 1000 + 500)
+		if not ecran.grow(80).has_point(o) or not a_explore(c):
+			continue
+		var reste: float = clampf((sim.glaces[c] - sim.tour) / 100.0, 0.25, 1.0)
+		_sous.draw_colored_polygon(_case_ecran(c, 0.10), Color(0.62, 0.84, 0.95, 0.55 * reste))
+		_sous.draw_colored_polygon(_case_ecran(c, 0.02), Color(0.86, 0.95, 1.0, 0.85 * reste))
+		var g := Vector2(sin(c.x * 7.1 + c.y * 3.3), cos(c.x * 2.7 + c.y * 9.1)) * Vector2(18, 8)
+		_sous.draw_polyline(PackedVector2Array([o + g, o + g * 0.2 + Vector2(6, 3), o - g + Vector2(-4, 5)]), Color(0.55, 0.78, 0.92, 0.7 * reste), 1.6, true)
+	for l in sim.unites:
+		for u in l:
+			if u.mode == Espace.SOUS_TERRE and (u.joueur == moi or voit(u.x, u.y)):
+				var p := pos(u)
+				var fort := 1.0 if u.mode_t == 0 else 2.2
+				for k in 5:
+					var a: float = k * 1.26 + u.id
+					var h := absf(sin(temps * 9.0 + k * 2.0)) * 4.0 * fort
+					_ellipse_pleine(p + Vector2(cos(a) * 13, sin(a) * 6 - h), 9.0 + 3.0 * fort, Color(0.42, 0.36, 0.30, 0.9))
+				if u.mode_t > 0:
+					_ellipse(_sous, p, 34 + 60 * fposmod(temps * 1.6, 1.0), Color(1, 0.75, 0.4, 1.0 - fposmod(temps * 1.6, 1.0)), 4.0)
+	for x in sim.puits:
+		var p := vers_ecran(x[1], x[2])
+		var r: float = 68.0 * Espace.PUITS / 1000.0
+		_ellipse_pleine(p, r, Color(0.16, 0.05, 0.30, 0.30))
+		for k in 4:
+			var t := 1.0 - fposmod(temps * 0.9 + k * 0.25, 1.0)
+			_ellipse(_sous, p, r * t, Color(0.62, 0.36, 1.0, 0.85 * (1.0 - t * 0.6)), 3.5)
+		_ellipse_pleine(p, 20, Color(0.02, 0.01, 0.05, 0.95))
+	for x in sim.portails:
+		var plein: bool = sim.tour >= x[5]
+		for k in 2:
+			var p := vers_ecran(x[1 + 2 * k], x[2 + 2 * k])
+			if plein:
+				_ellipse_pleine(p, 44, Color(0.45, 0.22, 0.95, 0.35))
+			for i in 3:
+				_ellipse(_sous, p, (44.0 if plein else 44.0 * fposmod(temps + i * 0.33, 1.0)) + i * 5, Color(1.0, 0.72, 0.30, 0.8 - i * 0.22), 3.0)
+
+func _ellipse_pleine(p: Vector2, r: float, c: Color) -> void:
+	_sous.draw_set_transform(p, 0, Vector2(1, 0.5))
+	_sous.draw_circle(Vector2.ZERO, r, c, true, -1, true)
+	_sous.draw_set_transform(Vector2.ZERO)
+
+func _dessiner_dehors() -> void:
+	## Au-dessus de tout le monde : dômes et portes dressées.
+	for u in sim.porteurs:
+		if Espace.dome_actif(sim, u) and est_visible(u):
+			var p := pos(u)
+			var r: float = 68.0 * Espace.DOME / 1000.0
+			var plein: float = float(u.charge) / Espace.capacite(sim, u)
+			var pts := PackedVector2Array()
+			for k in 33:
+				pts.append(p + Vector2(cos(PI + PI * k / 32.0) * r, sin(PI + PI * k / 32.0) * r * 0.62))
+			for k in 33:
+				pts.append(p + Vector2(cos(PI * k / 32.0) * r, sin(PI * k / 32.0) * r * 0.5))
+			var c := Color("ff8a5a").lerp(Color("5fd0ff"), plein)
+			var choc := 1.0 if sim.tour - u.vu_t < 4 and u.vu_t > 0 else 0.0
+			_sur.draw_colored_polygon(pts, Color(c, 0.07 + 0.10 * choc))
+			_sur.draw_polyline(pts, Color(c.lightened(0.3), 0.45 + 0.4 * choc), 2.5, true)
+	for x in sim.portails:
+		if sim.tour < x[5]:
+			continue
+		for k in 2:
+			var p := vers_ecran(x[1 + 2 * k], x[2 + 2 * k]) + Vector2(0, -46)
+			if not voit(x[1 + 2 * k], x[2 + 2 * k]):
+				continue
+			_sur.draw_set_transform(p, 0, Vector2(0.62, 1))
+			_sur.draw_circle(Vector2.ZERO, 46, Color(0.40, 0.18, 0.90, 0.40 + 0.08 * sin(temps * 4)), true, -1, true)
+			for i in 3:
+				_sur.draw_arc(Vector2.ZERO, 14 + 10 * i, temps * (2.0 + i) + k, temps * (2.0 + i) + k + 3.6, 24, Color(0.80, 0.62, 1.0, 0.8), 3, true)
+			_sur.draw_arc(Vector2.ZERO, 46, 0, TAU, 48, Color("ffcf7a"), 5, true)
+			_sur.draw_set_transform(Vector2.ZERO)
+
 func _sillage(c: Vector2, id: int) -> void:
 	## Des ronds dans l'eau autour des roues.
 	for i in 3:
@@ -551,7 +669,7 @@ static func apparence(type: String, age: int, id := 0) -> String:
 	match type:  # ce que les âges d'après la fusée ont en propre
 		"foyer" when age >= 10: return "foyer_%d" % (10 if age < 12 else (12 if age < 14 else 14))
 		"melee", "lance", "tir" when age >= 12: return type + "_12"
-		"station", "terraformeur", "portail", "titan", "vaisseau", "rover": return type + "_0"
+		"station", "terraformeur", "portail", "titan", "vaisseau", "rover", "foreur", "bouclier", "glacier", "araignee", "sauteur", "mirage", "tisseur", "passeur": return type + "_0"
 	age = mini(age, 9)
 	match type:
 		"champ": return "champ_%d" % (0 if age < 5 else (5 if age < 8 else 8))
@@ -602,6 +720,10 @@ static func dense(e: Entite) -> bool:
 
 func hauteur(e: Entite) -> Vector2:
 	## Les engins volants sont dessinés au-dessus de leur case.
+	if e.mode == Espace.BOND:  # une parabole entre le départ et l'arrivée
+		var tout := maxf(1.0, Vector2(e.dest - e.prise).length())
+		var t := clampf(Vector2(e.x - e.prise.x, e.y - e.prise.y).length() / tout, 0, 1)
+		return Vector2(0, -(50.0 + tout * 0.012) * 4.0 * t * (1.0 - t))
 	if _sauts.has(e.id):
 		return Vector2(0, -80.0 * maxf(0.0, 1.0 - (temps - _sauts[e.id]) / CHUTE))
 	if not e.type in Simulation.AVIATION:
@@ -927,10 +1049,14 @@ func _animer(e: Entite, v: Dictionary) -> void:
 			_habiller(v, nom, e.joueur)
 			_multiplier(v, e, nom)
 	n.position = pos(e)
+	if e.leurre > 0:  # les nôtres se devinent ; les leurs trompent l'œil
+		n.modulate = Color(0.75, 1.0, 1.0, 0.55 + 0.12 * sin(temps * 5.0 + v["phase"])) if not sim.ennemis(moi, e.joueur) else Color.WHITE
 	var dir := Vector2i(e.x - e.px, e.y - e.py)
 	var img := 0
 	var c := sim.carac(e)
-	if absi(dir.x) + absi(dir.y) > 60:
+	if e.mode == Espace.BOND:
+		img = 6
+	elif absi(dir.x) + absi(dir.y) > 60:
 		img = 1 + int(temps * (9.0 if not c.get("gros", false) and not e.type in LOURDS else 7.0) + v["phase"]) % 4
 	else:
 		var g: Entite = null
@@ -968,7 +1094,7 @@ func _animer(e: Entite, v: Dictionary) -> void:
 		var ou := _couche_sol if sous else _couche
 		if n.get_parent() != ou:
 			n.reparent(ou, false)  # sinon un navire tourné vers la gauche se retourne
-	elif _sauts.has(e.id) or (not sim.ponts.is_empty() and not e.type in Simulation.AVIATION):
+	elif e.mode == Espace.BOND or _sauts.has(e.id) or (not sim.ponts.is_empty() and not e.type in Simulation.AVIATION):
 		n.position += hauteur(e)
 	elif e.type in Simulation.AVIATION:
 		var bas: bool = (_attendus.has(e.id) and absi(dir.x) + absi(dir.y) <= 60) or v.get("pose", -9.0) > temps
@@ -1076,6 +1202,12 @@ func evenement(ev: Dictionary) -> void:
 				eclats(b, 3, Color("d9c8a8"))
 		"parti":
 			retirer(ev["id"])
+		"dissipe":
+			if _visible[(ev["y"] / 1000) * N + ev["x"] / 1000] == 255:
+				eclats(vers_ecran(ev["x"], ev["y"]) + Vector2(0, -20), 9, Color("8affea"))
+			retirer(ev["id"])
+		"geste":
+			_geste(ev)
 		"enclos":
 			if ev["j"] == moi and vues.has(ev["id"]) and ecran.has_point(vers_ecran(ev["x"], ev["y"])):
 				_gains.append([vers_ecran(ev["x"], ev["y"]) + Vector2(20, -40), "+%d" % ev["n"], temps, "i_nourriture"])
@@ -1467,6 +1599,7 @@ func _dessiner_mer() -> void:
 				_sous.draw_set_transform(pos(u), 0, Vector2(1, 0.45))
 				_sous.draw_circle(Vector2.ZERO, 54.0 if u.type == "vaisseau" else 34.0 if u.type in ["bombardier", "cargo"] else (12.0 if u.type == "drone" else 22.0), Color(0, 0, 0, 0.28))
 				_sous.draw_set_transform(Vector2.ZERO)
+	_dessiner_espace()
 	if not sim.gues.is_empty():
 		for liste in sim.unites:
 			for u in liste:
@@ -1681,6 +1814,7 @@ func _dessiner_frappes() -> void:
 		_sur.draw_circle(Vector2.ZERO, portee * x["t"], Color(0.3, 0.8, 1, 0.22 * (1.0 - x["t"])))
 		_sur.draw_arc(Vector2.ZERO, portee * x["t"], 0, TAU, 64, Color(0.7, 0.97, 1, 1.0 - x["t"]), 10, true)
 		_sur.draw_set_transform(Vector2.ZERO)
+	_dessiner_dehors()
 	for l in sim.unites:  # les machines paralysées crépitent
 		for u in l:
 			if u.brouille > sim.tour and u.abri == 0 and est_visible(u):

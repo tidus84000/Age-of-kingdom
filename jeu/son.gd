@@ -138,7 +138,7 @@ static var _variante := {}
 static func arme(type: String, age: int) -> String:
 	## Le bruit propre à cette unité ou à ce bâtiment, à cette époque.
 	age = mini(age, 9)
-	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "hospitalier": "droujinnik", "plaines": "trappeur", "orgue": "siege", "terrecuite": "samourai", "chakram": "samourai", "ninja": "samourai", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup", "veilleur": "belier"}.get(type, type)
+	type = {"titan": "monte", "vaisseau": "bombardier", "helico": "chasseur", "drone": "chasseur", "dome": "tour", "hospitalier": "droujinnik", "plaines": "trappeur", "orgue": "siege", "terrecuite": "samourai", "chakram": "samourai", "ninja": "samourai", "rhinolaineux": "mammouth", "aurochs": "bison", "ours_cavernes": "ours_brun", "goupil": "loup", "veilleur": "belier", "foreur": "belier", "bouclier": "melee", "glacier": "monte", "araignee": "tir", "sauteur": "melee", "mirage": "tir"}.get(type, type)
 	var cle := "%s_%d" % [type, age]
 	if not _armes.has(cle):
 		_armes[cle] = ""
@@ -219,7 +219,7 @@ static func villageois(qui: int, theme: String, ecart := 2500) -> void:
 static func voix_de(ligne: String, age: int) -> String:
 	if ligne in ["villageois", "peche", "rover", "charrette", "marchand"]:
 		return ""  # des ouvriers : ils parlent comme les villageois
-	return "blinde" if ligne == "monte" and age >= 6 else {"titan": "blinde", "vaisseau": "siege", "heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "cargo": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
+	return "blinde" if ligne == "monte" and age >= 6 else {"foreur": "siege", "bouclier": "melee", "glacier": "blinde", "araignee": "tir", "sauteur": "melee", "mirage": "soin", "tisseur": "soin", "passeur": "soin", "titan": "blinde", "vaisseau": "siege", "heros": "tir", "belier": "siege", "navire": "tir", "bombarde": "siege", "transport": "tir", "ballon": "tir", "cargo": "tir", "chasseur": "tir", "bombardier": "siege", "helico": "tir", "drone": "tir", "robot": "soin", "pretre": "soin",
 		"paladin": "monte" if age < 6 else "blinde", "trappeur": "tir", "droujinnik": "melee", "repetition": "tir", "elephant": "monte" if age < 6 else "blinde", "samourai": "melee", "hospitalier": "melee", "plaines": "monte" if age < 6 else "blinde", "orgue": "siege", "terrecuite": "melee", "chakram": "tir", "ninja": "melee", "tortue": "siege", "aigle": "tir", "ours": "monte", "dragon": "monte", "tigre": "monte", "renard": "melee"}.get(ligne, ligne)
 
 static func guerrier(ligne: String, age: int, attaque: bool) -> void:

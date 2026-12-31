@@ -56,6 +56,8 @@ func _init() -> void:
 		ok = _paliers()
 	elif a[0] == "rovers":
 		ok = _rovers()
+	elif a[0] == "pionniers":
+		ok = _pionniers()
 	elif a[0] == "matiere":
 		ok = _matiere()
 	elif a[0] == "mondes":
@@ -475,6 +477,7 @@ func _verifier() -> bool:
 	ok = _peuples() and ok
 	ok = _rovers() and ok
 	ok = _matiere() and ok
+	ok = _pionniers() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1339,6 +1342,199 @@ func _matiere() -> bool:
 		fi.close()
 	Campagne.charger()
 	Conquete.charger()
+	return ok
+
+func _pionniers() -> bool:
+	## Les unités d'après la fusée : la relève, puis chaque pouvoir.
+	var ok := true
+	var neuve := func(age: int, relief := "terres", taille := 48) -> Simulation:
+		return Simulation.nouvelle(77, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": taille, "age": age, "relief": relief, "apres": true})
+	var tourner := func(s: Simulation, nb: int):
+		for i in nb:
+			s.avancer()
+	var formables := func(s: Simulation) -> Array:
+		var r := {}
+		for b in Donnees.batiments:
+			if s.debloque(0, b):
+				for u in Donnees.batiments[b].get("forme", []):
+					if s.debloque(0, u):
+						r[u] = true
+		return r.keys()
+	var nb := []
+	var partis := ["belier", "cargo", "ballon", "robot", "bombarde", "marchand", "transport", "drone", "pretre"]
+	for age in range(9, 15):
+		var s: Simulation = neuve.call(age, "baies", 64)
+		var l: Array = formables.call(s)
+		nb.append(l.size())
+		for u in Donnees.unites:
+			var d: Dictionary = Donnees.unites[u]
+			if (d.get("retire", 99) <= age and u in l) or (d.has("pouvoir") and (d["formes"][0]["age"] <= age) != (u in l)):
+				ok = _dire("%s à l'âge %d" % [u, age], false) and ok
+	ok = _dire("relève : unités formables des âges 9 à 14 %s" % str(nb), nb.max() <= 28 and nb[1] < nb[0]) and ok
+	ok = _dire("relève : neuf anciennes laissent la place", Donnees.unites.keys().filter(func(u): return Donnees.unites[u].has("retire")).size() == 9 and partis.all(func(u): return Donnees.unites[u].has("retire"))) and ok
+	# Foreur : sous un mur, avec deux guerriers
+	var s: Simulation = neuve.call(10)
+	var c: Vector2i = s._places(Vector2i(24, 24), 1)[0]
+	var f := s._creer_unite("foreur", 0, c)
+	var g1 := s._creer_unite("melee", 0, s._places(c, 4)[2])
+	var g2 := s._creer_unite("tir", 0, s._places(c, 4)[3])
+	s.commander({"j": 0, "t": "embarquer", "ids": [g1.id, g2.id], "cibles": [f.id]})
+	tourner.call(s, 60)
+	ok = _dire("foreur : deux guerriers à bord", s.abrites(f) == 2) and ok
+	var but: Vector2i = s._places(c + Vector2i(9, 0), 1)[0]
+	for y in range(-6, 7):
+		if s.peut_placer("mur", c.x + 5, c.y + y):
+			s._creer_batiment("mur", 1, c.x + 5, c.y + y, true)
+	var victime := s._creer_unite("villageois", 1, but)
+	s.commander({"j": 0, "t": "geste", "ids": [f.id], "quoi": "creuser", "x": but.x * 1000 + 500, "y": but.y * 1000 + 500})
+	tourner.call(s, 20)
+	var copie := Simulation.charger(s.sauver())
+	ok = _dire("foreur : sous terre, personne ne peut le viser", f.abri > 0 and f.mode == Espace.SOUS_TERRE and s._ennemi_proche(victime, 20000, false) == null) and ok
+	tourner.call(s, 160)
+	tourner.call(copie, 160)
+	ok = _dire("foreur : ressorti derrière le mur, ses guerriers dehors", f.abri == 0 and s.case_de(f).x > c.x + 5 and g1.abri == 0 and g2.abri == 0) and ok
+	ok = _dire("foreur : la partie reprise continue pareil", copie.empreinte() == s.empreinte()) and ok
+	ok = _dire("foreur : il doit souffler avant de recreuser", not Espace.pret(s, f)) and ok
+	# Porte-bouclier : trois tireurs contre un soldat, avec et sans dôme
+	var pertes := []
+	for avec in [false, true]:
+		var t: Simulation = neuve.call(10)
+		var o: Vector2i = t._places(Vector2i(24, 24), 1)[0]
+		var cible := t._creer_unite("soin", 0, o)
+		if avec:
+			t._creer_unite("bouclier", 0, t._places(o - Vector2i(1, 0), 1)[0]).consigne = Entite.TENIR
+		for i in 3:
+			var x := t._creer_unite("tir", 1, t._places(o + Vector2i(5, i), 1)[0])
+			x.etat = Entite.ATTAQUE
+			x.cible = cible.id
+		var n := 0
+		while cible.pv > 0 and n < 600:
+			t.avancer()
+			n += 1
+		pertes.append(n)
+	ok = _dire("bouclier : on tient bien plus longtemps sous le dôme %s" % str(pertes), pertes[1] > pertes[0] * 16 / 10) and ok
+	# Marcheur des glaces : une armée à pied change d'île
+	var passe := false
+	var detail := []
+	for graine in 12:
+		var m := Simulation.nouvelle(graine, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": 11, "relief": "iles", "apres": true})
+		var d: Vector2i = m.departs[0] + Vector2i(4, 4)
+		var gl := m._creer_unite("glacier", 0, m._places(d, 1)[0])
+		var troupe := []
+		for i in 6:
+			troupe.append(m._creer_unite(["melee", "tir", "monte"][i % 3], 0, m._places(d, 9)[i + 1]))
+		var la: Vector2i = m._places(m.departs[1] + Vector2i(5, 5), 1)[0]
+		if m.ile(la) == m.ile(d) or m._joignable(troupe[0], la):
+			continue
+		m.commander({"j": 0, "t": "aller", "ids": [gl.id] + troupe.map(func(u): return u.id), "x": la.x * 1000 + 500, "y": la.y * 1000 + 500})
+		var gele := 0
+		for i in 900:
+			m.avancer()
+			gele = maxi(gele, m.glaces.size())
+			if i == 200:
+				var k1 := Simulation.charger(m.sauver())
+				var k2 := Simulation.charger(m.sauver())
+				tourner.call(k1, 80)
+				tourner.call(k2, 80)
+				ok = _dire("glace : la partie reprise continue pareil", k1.empreinte() == k2.empreinte()) and ok
+		var arrives: int = troupe.filter(func(u): return m.ile(m.case_de(u)) == m.ile(la)).size()
+		detail = [gele, arrives]
+		for u in m.unites[0]:
+			u.pv = 0
+		m._morts = true
+		for i in 700:
+			m.gagnant = -2  # la troupe a pu raser le foyer adverse en chemin
+			m.avancer()
+		passe = gele > 10 and arrives >= 5
+		ok = _dire("glace : %d cases gelées, %d guerriers sur 6 de l'autre côté, puis tout fond (%d)" % [gele, arrives, m.glaces.size()], passe and m.glaces.size() < 14) and ok
+		break
+	ok = _dire("glace : une carte essayée", not detail.is_empty()) and ok
+	# Araignée : un char immobilisé, un fantassin ignoré
+	s = neuve.call(11)
+	c = s._places(Vector2i(24, 24), 1)[0]
+	var ar := s._creer_unite("araignee", 0, c)
+	var char_ := s._creer_unite("monte", 1, s._places(c + Vector2i(3, 0), 1)[0])
+	var fige := 0
+	for i in 200:
+		s.avancer()
+		fige += 1 if char_.brouille > s.tour else 0
+	ok = _dire("araignée : le marcheur est paralysé %d tours sur 200" % fige, fige > 80 and fige < 180) and ok
+	char_.pv = 0
+	s._morts = true
+	s.avancer()
+	s._creer_unite("melee", 1, s._places(c + Vector2i(3, 0), 1)[0])
+	ar.cible = 0
+	tourner.call(s, 4)
+	ok = _dire("araignée : rien contre l'infanterie", ar.cible == 0 or s.electronique(s.ents[ar.cible])) and ok
+	# Sauteur
+	s = neuve.call(12)
+	c = s._places(Vector2i(24, 24), 1)[0]
+	for x in range(-7, 8):
+		for y in range(-7, 8):
+			if maxi(absi(x), absi(y)) == 4 and s.peut_placer("mur", c.x + x, c.y + y):
+				s._creer_batiment("mur", 1, c.x + x, c.y + y, true)
+	var sa := s._creer_unite("sauteur", 0, c)
+	var loin: Vector2i = s._places(c + Vector2i(7, 0), 1)[0]
+	s.commander({"j": 0, "t": "geste", "ids": [sa.id], "quoi": "bondir", "x": loin.x * 1000 + 500, "y": loin.y * 1000 + 500})
+	tourner.call(s, 40)
+	ok = _dire("sauteur : par-dessus le mur", s.case_de(sa).x > c.x + 4 and sa.mode == 0) and ok
+	# Mirage
+	s = neuve.call(12)
+	c = s._places(Vector2i(24, 24), 1)[0]
+	var mi := s._creer_unite("mirage", 0, c)
+	for i in 3:
+		s._creer_unite("melee", 0, s._places(c, 8)[i + 2])
+	var pop := s.population(0)
+	s.commander({"j": 0, "t": "geste", "ids": [mi.id], "quoi": "leurrer", "x": 0, "y": 0})
+	s.avancer()
+	var images: Array = s.unites[0].filter(func(u): return u.leurre > 0)
+	ok = _dire("mirage : %d images, qui ne comptent pas dans la population" % images.size(), images.size() == Espace.LEURRES and s.population(0) == pop) and ok
+	var ti := s._creer_unite("tir", 1, s._places(c + Vector2i(4, 0), 1)[0])
+	var vie := ti.pv
+	for u in s.unites[0]:
+		if u.leurre == 0 and u.type in ["melee", "mirage"]:
+			u.pv = 0
+	s._morts = true
+	tourner.call(s, 120)
+	ok = _dire("mirage : un coup les dissipe, et elles ne blessent personne", ti.pv == vie and s.unites[0].filter(func(u): return u.leurre > 0).size() < images.size() and s.joueurs[1]["bilan"]["tues"] <= 1) and ok
+	tourner.call(s, 300)
+	ok = _dire("mirage : plus rien après trente secondes", s.unites[0].all(func(u): return u.leurre == 0)) and ok
+	# Tisseur : gravité, puis conversion
+	s = neuve.call(13)
+	c = s._places(Vector2i(24, 24), 1)[0]
+	var ts := s._creer_unite("tisseur", 0, c)
+	var foule := []
+	for i in 5:
+		foule.append(s._creer_unite("villageois", 1, s._places(c + Vector2i(3, -2 + i), 1)[0]))
+	var ecart := func() -> int: return foule.reduce(func(m, u): return maxi(m, s.distance(u, foule[2])), 0)
+	var avant: int = ecart.call()
+	tourner.call(s, 40)
+	ok = _dire("tisseur : la foule se resserre (%d puis %d)" % [avant, ecart.call()], ecart.call() < avant) and ok
+	ok = _dire("tisseur : en gravité, il ne convertit pas", foule.all(func(u): return u.joueur == 1)) and ok
+	s.commander({"j": 0, "t": "mode", "ids": [ts.id], "m": Espace.CONVERSION})
+	tourner.call(s, 200)
+	ok = _dire("tisseur : en conversion, un ennemi change de camp", foule.any(func(u): return u.joueur == 0)) and ok
+	# Passeur
+	s = neuve.call(14, "terres", 64)
+	c = s._places(s.departs[0] + Vector2i(5, 5), 1)[0]
+	var pa := s._creer_unite("passeur", 0, c)
+	var suite := []
+	for i in 6:
+		suite.append(s._creer_unite("melee", 0, s._places(c, 12)[i + 4]))
+	var fin: Vector2i = s._places(Vector2i(32, 32) + (Vector2i(32, 32) - s.departs[0]) / 3, 1)[0]
+	s.commander({"j": 0, "t": "geste", "ids": [pa.id] + suite.map(func(u): return u.id), "quoi": "ouvrir", "x": fin.x * 1000 + 500, "y": fin.y * 1000 + 500})
+	tourner.call(s, 150)
+	var la2: int = suite.filter(func(u): return absi(u.x - fin.x * 1000) < 6000 and absi(u.y - fin.y * 1000) < 6000).size()
+	ok = _dire("passeur : %d guerriers sur 6 passés d'un bout à l'autre" % la2, la2 == 6) and ok
+	s.commander({"j": 0, "t": "aller", "ids": [suite[0].id], "x": s.portails[0][3] if not s.portails.is_empty() else 0, "y": s.portails[0][4] if not s.portails.is_empty() else 0})
+	tourner.call(s, 60)
+	ok = _dire("passeur : la porte marche dans les deux sens", s.distance(suite[0], pa) < 7000) and ok
+	var pres: Vector2i = s.departs[1]
+	pa.pret = 0
+	s.portails.clear()
+	s.commander({"j": 0, "t": "geste", "ids": [pa.id], "quoi": "ouvrir", "x": pres.x * 1000, "y": pres.y * 1000})
+	s.avancer()
+	ok = _dire("passeur : jamais au pied d'un foyer ennemi", s.portails.is_empty()) and ok
 	return ok
 
 func _peuples() -> bool:

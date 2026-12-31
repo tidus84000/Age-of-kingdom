@@ -189,7 +189,7 @@
    "effets": {
     "marine.vitesse": 15
    },
-   "regle": "Navires : +15 % de vitesse. Des îles : prévois des transports",
+   "regle": "Navires : +15 % de vitesse. Des îles : gèle la mer pour passer",
    "bonus": {
     "marine.pv": 15
    },

@@ -223,8 +223,8 @@ func _economie(s: Simulation) -> void:
 	if guerriers + s.en_file(j) - foyer.file.size() < r["armee"]:
 		# Jamais de longue file : ce serait bloquer des ressources pour rien
 		for b in s.batiments[j]:
-			if b.type == "eglise" and b.fini and b.file.is_empty() and s.nombre(j, "pretre") < 1 + guerriers / 14:
-				_ordre(s, {"t": "former", "type": "pretre", "batiments": [b.id]})
+			if b.type == "eglise" and b.fini and b.file.is_empty() and s.nombre(j, "pretre") + s.nombre(j, "tisseur") < 1 + guerriers / 14:
+				_ordre(s, {"t": "former", "type": "tisseur" if s.debloque(j, "tisseur") else "pretre", "batiments": [b.id]})
 			elif b.type == "aerodrome" and b.fini and b.file.is_empty():
 				if s.debloque(j, "vaisseau") and s.nombre(j, "vaisseau") == 0 and s.peut_payer(j, s.cout(j, "vaisseau")):
 					_ordre(s, {"t": "former", "type": "vaisseau", "batiments": [b.id]})
@@ -234,9 +234,11 @@ func _economie(s: Simulation) -> void:
 					_ordre(s, {"t": "former", "type": "bombardier" if avions % 3 == 0 or not s.debloque(j, "chasseur") else ("helico" if avions % 3 == 1 and s.debloque(j, "helico") else "chasseur"), "batiments": [b.id]})
 			elif b.type == "atelier" and b.fini and b.file.is_empty() and s.debloque(j, "rover") and s.nombre(j, "rover") < 3 and s.nombre(j, "villageois") >= 10:
 				_ordre(s, {"t": "former", "type": "rover", "batiments": [b.id]})
-			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "robot") < 2:
+			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.debloque(j, "mirage") and s.nombre(j, "mirage") < 1 + guerriers / 20:
+				_ordre(s, {"t": "former", "type": "mirage", "batiments": [b.id]})
+			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.debloque(j, "robot") and s.nombre(j, "robot") < 2:
 				_ordre(s, {"t": "former", "type": "robot", "batiments": [b.id]})
-			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.nombre(j, "drone") < r["armee"] / 9:
+			elif b.type == "serveur" and b.fini and b.file.is_empty() and s.debloque(j, "drone") and s.nombre(j, "drone") < r["armee"] / 9:
 				_ordre(s, {"t": "former", "type": "drone", "batiments": [b.id]})
 			elif b.type == "chateau" and b.fini and b.file.is_empty() and r["groupe"] and s.debloque(j, s.champion_de(j)) and not s.champion_pris(j, s.champion_de(j)) and s.peut_payer(j, s.cout(j, s.champion_de(j))):
 				_ordre(s, {"t": "former", "type": s.champion_de(j), "batiments": [b.id]})
@@ -272,12 +274,21 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 func _choisir(s: Simulation, atelier: String) -> String:
 	var age: int = s.age_vecu(j)
 	if atelier == "atelier":
-		var engins := s.nombre(j, "siege") + s.nombre(j, "belier")
+		var perceur := "foreur" if s.debloque(j, "foreur") else "belier"
+		var engins := s.nombre(j, "siege") + s.nombre(j, "belier") + s.nombre(j, "foreur")
+		if s.debloque(j, "glacier") and s.relief == "iles" and s.nombre(j, "glacier") < 2 and s.unites[j].size() > 16:
+			return "glacier"
+		if s.debloque(j, "araignee") and memoire["ennemis"]["monte"] + memoire["ennemis"]["siege"] > 2 and s.nombre(j, "araignee") < 1 + s.unites[j].size() / 25:
+			return "araignee"
 		if s.debloque(j, "siege") and engins < (1 + s.unites[j].size() / 14) * style.get("siege", 1):
-			return "belier" if s.nombre(j, "belier") * 2 < s.nombre(j, "siege") else "siege"
+			return perceur if s.debloque(j, perceur) and s.nombre(j, perceur) * 2 < s.nombre(j, "siege") else "siege"
 		return "monte"
 	if s.debloque(j, "soin") and s.nombre(j, "soin") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
 		return "soin"
+	if s.debloque(j, "bouclier") and s.nombre(j, "bouclier") < (s.unites[j].size() - s.nombre(j, "villageois")) / 10:
+		return "bouclier"
+	if s.debloque(j, "sauteur") and s.nombre(j, "sauteur") < (s.unites[j].size() - s.nombre(j, "villageois")) / 5:
+		return "sauteur"
 	var n: Dictionary = memoire["ennemis"]
 	if s.rng.randi_range(0, 99) < r["contre"]:
 		var pire := "melee"
@@ -696,9 +707,12 @@ func _invasion(s: Simulation, foyer: Entite, centre: Vector2i) -> void:
 		_ordre(s, {"t": "assaut", "ids": avions, "x": but.x, "y": but.y})
 	if not loin.is_empty():
 		_ordre(s, {"t": "assaut", "ids": loin, "x": but.x, "y": but.y})
+	var voulu: int = mini(r["vague"], 20)
+	if s.debloque(j, "glacier") or (bateaux.is_empty() and not s.debloque(j, "transport")):
+		_par_la_glace(s, foyer, gens, voulu, but)
+		return
 	if _eclaireurs(s, gens, bateaux, a_bord):
 		return
-	var voulu: int = mini(r["vague"], 20)
 	var quais := (voulu + 9) / 10
 	match memoire["inv"]:
 		0:
@@ -725,6 +739,25 @@ func _invasion(s: Simulation, foyer: Entite, centre: Vector2i) -> void:
 		2:
 			if a_bord == 0 or s.tour - memoire["inv_t"] > 1500:
 				memoire["inv"] = 0
+
+func _par_la_glace(s: Simulation, foyer: Entite, gens: Array, voulu: int, but: Vector2i) -> void:
+	## Plus de bateaux : l'armée suit un marcheur des glaces.
+	var guides: Array = s.unites[j].filter(func(u): return u.type == "glacier")
+	if memoire["inv"] != 9:
+		if not guides.is_empty() and gens.size() >= voulu + 2:
+			memoire["inv"] = 9
+			memoire["inv_t"] = s.tour
+			_ordre(s, {"t": "aller", "ids": gens, "x": guides[0].x, "y": guides[0].y})
+		return
+	var duree: int = s.tour - memoire["inv_t"]
+	if guides.is_empty() or duree > 2400:
+		memoire["inv"] = 0
+		return
+	if duree < 150:
+		return
+	var file: Array = s.unites[j].filter(func(u): return (u.id in gens or u.type == "glacier" or s.glaces.has(s.case_de(u))) and u.etat == Entite.REPOS and u.cible == 0 and u.abri == 0)
+	if not file.is_empty():
+		_ordre(s, {"t": "assaut", "ids": file.map(func(u): return u.id), "x": but.x, "y": but.y})
 
 func _marine(s: Simulation) -> void:
 	## Un port, quelques pêcheurs, puis une flotte qui remonte vers le camp adverse.

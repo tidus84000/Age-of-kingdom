@@ -7,7 +7,7 @@ enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CH
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger", "releve", "soin_t", "aplomb", "faits", "assaillant"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger", "releve", "soin_t", "aplomb", "faits", "assaillant", "mode", "mode_t", "prise", "pret", "leurre"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -65,6 +65,11 @@ var soin_t := -10  # dernier soin d'un hospitalier : leurs soins ne s'ajoutent p
 var assaillant := -1  # joueur qui a porté le dernier coup
 var aplomb := 0  # % de dégâts en moins, voir Peuples
 var faits := 0  # ennemis vaincus, voir Peuples
+var mode := 0  # voir Espace
+var mode_t := 0
+var prise := Vector2i.ZERO  # d'où part un bond ou un tunnel
+var pret := 0  # tour où le pouvoir sera de nouveau disponible
+var leurre := 0  # image sans substance : tour où elle se dissipe
 var releve := false  # guerrier de terre cuite : déjà tombé une fois
 var tri := 0  # mine : or en cours de tri, en centièmes
 var sens := 0  # 0 : pont le long de x, 1 : le long de y

@@ -363,6 +363,14 @@ func _evenements() -> void:
 				if ev["j"] == moi:
 					Son.jouer("tresor", -4)
 					hud.message("%s : +%d %s" % ["Ruines fouillées" if ev["ruines"] else "Trésor découvert", ev["n"], Donnees.ressources["noms"][ev["r"]].to_lower()], Style.OCRE)
+			"geste":
+				if ev["j"] == moi:
+					match ev["quoi"]:
+						"porte_non": hud.message("Trop près d'un foyer ennemi pour y ouvrir une porte", Style.ROUGE)
+						"dome_tombe": hud.message("Un dôme est tombé : il lui faut du calme pour revenir", Style.OCRE)
+				elif ev["quoi"] == "tremble" and sim.ennemis(moi, ev["j"]) and monde.voit(ev["x"], ev["y"]):
+					hud.message("Le sol tremble : un foreur va sortir !", Style.ROUGE)
+					hud.alerte = Vector2(ev["x"], ev["y"])
 			"matiere":
 				if ev["j"] == moi:
 					Son.jouer("tresor", -4)
@@ -604,6 +612,16 @@ func _tap(p: Vector2) -> void:
 	if hud.tir != 0:
 		_viser(e, m, but)
 		return
+	if hud.geste != "":
+		_geste(p, but, sel)
+		return
+	# Des guerriers choisis, puis un rover ou un foreur : ils montent
+	if e and e.joueur == moi and e.type in ["rover", "foreur"] and not e.id in sel and sim.soute(e) > sim.abrites(e) and miennes.any(func(i): return sim.ents[i].abri == 0 and sim.embarquable(sim.ents[i], e)):
+		Son.jouer("clic")
+		ordre({"t": "embarquer", "ids": miennes.filter(func(i): return sim.embarquable(sim.ents[i], e)), "cibles": [e.id]})
+		monde.marquer(monde.pos(e), Style.VERT)
+		hud.message("En voiture !")
+		return
 	if hud.visee != "" and not choix_militaires().is_empty():
 		var quoi: String = hud.visee
 		if quoi == "proteger" and (e == null or e.genre == Entite.GISEMENT or e.joueur < 0 or sim.ennemis(moi, e.joueur)):
@@ -658,10 +676,7 @@ func _tap(p: Vector2) -> void:
 			hud.rafraichir()
 			return
 	if not miennes.is_empty():
-		if e and e.joueur == moi and e.genre == Entite.UNITE and not e.id in miennes and sim.soute(e) > sim.abrites(e) and miennes.any(func(i): return sim.embarquable(sim.ents[i], e)):
-			embarquer(miennes + [e.id])
-			monde.marquer(monde.pos(e), Style.VERT)
-		elif e and (Simulation.est_animal(e.type) or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
+		if e and (Simulation.est_animal(e.type) or (e.joueur >= 0 and sim.ennemis(moi, e.joueur))):
 			ordre({"t": "attaquer", "ids": miennes, "cible": e.id})
 			monde.marquer(monde.pos(e), Style.ROUGE)
 			_crier(miennes, true)
@@ -689,8 +704,11 @@ func _tap(p: Vector2) -> void:
 		else:
 			# Un ordre de marche va jusqu'au bout ; le mode combat s'arrête pour se battre
 			var case_but := Vector2i(int(but.x) / 1000, int(but.y) / 1000)
-			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].type != "rover" and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
-				hud.message("La mer barre la route : il faut un transport (port), ou un pont", Style.OCRE)
+			if sim.relief == "iles" and miennes.any(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and not sim.ents[i].type in ["rover", "glacier"] and sim.ile(case_but) != sim.ile(sim.case_de(sim.ents[i])) and sim.ile(case_but) != 0):
+				if miennes.any(func(i): return sim.ents[i].type == "glacier"):
+					hud.message("Le marcheur des glaces ouvre la voie", Style.VERT)
+				elif not miennes.any(func(i): return sim._joignable(sim.ents[i], case_but)):
+					hud.message("La mer barre la route : il faut un marcheur des glaces, ou un pont" if sim.debloque(moi, "glacier") else "La mer barre la route : il faut un transport (port), ou un pont", Style.OCRE)
 			var rover: Array = miennes.filter(func(i): return sim.ents[i].type == "rover")
 			if not rover.is_empty() and sim.dedans(case_but) and not sim._joignable(sim.ents[rover[0]], case_but):
 				hud.message("Trop profond : un rover ne passe que l'eau claire, à deux cases des rives" if not sim.eau.is_empty() else "Le rover ne peut pas aller là", Style.OCRE)
@@ -711,6 +729,26 @@ func _tap(p: Vector2) -> void:
 		selectionner([e.id])
 	else:
 		selectionner([])
+
+func _geste(p: Vector2, but: Vector2, sel: Array) -> void:
+	## L'endroit choisi pour creuser, bondir ou ouvrir une porte.
+	var quoi: String = hud.geste
+	hud.geste = ""
+	var qui: Array = sel.filter(func(i): return sim.ents[i].joueur == moi and Donnees.unites.get(sim.ents[i].type, {}).get("pouvoir", {}).get("quoi", "") == quoi)
+	if qui.is_empty():
+		return
+	var c := Vector2i(int(but.x) / 1000, int(but.y) / 1000)
+	if quoi == "ouvrir" and not monde.a_explore(c):
+		hud.message("Une porte ne s'ouvre que là où tu es déjà allé", Style.ROUGE)
+		return
+	var u: Entite = sim.ents[qui[0]]
+	var portee: int = Donnees.unites[u.type]["pouvoir"]["portee"]
+	if portee > 0 and maxf(absf(but.x - u.x), absf(but.y - u.y)) > portee * 1000:
+		hud.message("Trop loin : %d cases au plus, j'irai aussi loin que possible" % portee, Style.OCRE)
+	ordre({"t": "geste", "ids": sel if quoi == "ouvrir" else qui, "quoi": quoi, "x": int(but.x), "y": int(but.y)})
+	monde.marquer(vers_monde(p), Color("c9a8ff"))
+	Son.jouer("clic")
+	hud.rafraichir()
 
 func _viser(e: Entite, m: Vector2, but: Vector2) -> void:
 	var b: Entite = sim.ents.get(hud.tir)
@@ -802,7 +840,7 @@ func peut_embarquer(ids: Array) -> bool:
 	return transports().any(func(b): return ids.any(func(i): return i != b.id and sim.ents[i].abri == 0 and sim.embarquable(sim.ents[i], b)))
 
 func charger(rovers: Array) -> void:
-	## Les guerriers à pied les plus proches montent dans les rovers choisis.
+	## Les guerriers à pied les plus proches montent dans les rovers ou les foreurs choisis.
 	var libres := rovers.filter(func(i): return sim.soute(sim.ents[i]) > sim.abrites(sim.ents[i]))
 	if libres.is_empty():
 		return
@@ -818,7 +856,7 @@ func charger(rovers: Array) -> void:
 
 func embarquer(ids: Array) -> void:
 	## Vers les transports choisis, sinon vers les plus proches. Montures et engins ne vont que sur les bateaux.
-	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].abri == 0 and sim.ents[i].type != "rover")
+	var gens := ids.filter(func(i): return Simulation.milieu(sim.ents[i].type) == 0 and sim.ents[i].abri == 0 and not sim.ents[i].type in ["rover", "foreur"])
 	if gens.is_empty():
 		return
 	var u0: Entite = sim.ents[gens[0]]
@@ -827,7 +865,7 @@ func embarquer(ids: Array) -> void:
 		hud.message("Aucun transport libre : forme-en un au port, à l'aérodrome ou à l'atelier", Style.ROUGE)
 		return
 	# Un hélicoptère ou un rover qui n'a pas été choisi ne vient qu'en dernier recours
-	var rang := func(b: Entite) -> int: return (0 if b.id in ids else 10000000) + sim.distance(u0, b) + (60000 if b.type in ["helico", "rover"] else 0)
+	var rang := func(b: Entite) -> int: return (0 if b.id in ids else 10000000) + sim.distance(u0, b) + (60000 if b.type in ["helico", "rover", "foreur"] else 0)
 	libres.sort_custom(func(a, b): return rang.call(a) < rang.call(b))
 	var reste := gens.duplicate()
 	var cibles := []
