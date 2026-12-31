@@ -4,7 +4,7 @@ extends RefCounted
 ## pour aller plus loin. Même règle que le reste de `sim/` : que des entiers, le hasard par `rng`,
 ## et tout le monde passe par `commander()`.
 
-const VERSION := 2
+const VERSION := 3
 const PAR_S := 5
 const LARGEUR := 1560
 const HAUTEUR := 560
@@ -30,7 +30,7 @@ const VOIES := {"a": {"nom": "Armada", "texte": "Attaque +15 %", "effets": {"att
 const PRIORITES := [["Recherche", 75], ["Équilibre", 50], ["Flottes", 20]]  # part de la production qui va à la recherche
 const NATURES := {
 	"ordinaire": "Monde ordinaire", "science": "Laboratoires : recherche doublée",
-	"industrie": "Chantiers : flottes plus rapides à former", "fort": "Forteresse : défense +50 %"}
+	"industrie": "Chantiers : flottes plus rapides à former", "fort": "Forteresse : défense +50 %", "ancien": "Peuple ancien : on gagne son amitié, on ne le prend pas"}
 const PORTE_COUT := 2400  # recherche demandée par la Porte galactique
 const PORTE_DUREE := 90 * PAR_S
 const RYTHMES := [90, 52, 30]  # courte, normale, longue
@@ -48,6 +48,12 @@ var flottes: Array = []  # {id, j, de, vers, n, fait, total}
 var porte := {}  # {j, monde, reste} : la merveille qui fait gagner si elle tient
 var au_sol := -1  # empire qui peut commander ses assauts lui-même
 var debarquement := {}  # flotte arrivée, en attente de sa décision
+var courants: Array = []  # voir Voyage
+var zones: Array = []  # {t, x, y, r} : nébuleuses, astéroïdes, trous noirs
+var soleil := {}  # {monde, reste, refugies, sauves} : celui qui se meurt
+var soleil_t := 0  # quand le prochain s'éteindra
+var rencontre := {}  # {flotte, k} : le joueur doit choisir
+var phare := {}  # {j, monde, reste} : la victoire sans bataille
 var evenements: Array = []
 var _ordres: Array = []
 var _prochain := 1
@@ -59,6 +65,7 @@ static func nouvelle(graine: int, camps: Array, taille: int, duree := 0) -> Gala
 	for c in camps:
 		g.empires.append({"civ": c["civ"], "niveau": c["niveau"], "ere": 0, "science": 0, "priorite": 1, "voies": [], "recharges": [0, 0, 0, 0, 0], "bonus": {"attaque": 0, "science": 0, "defense": 0}, "vivant": true})
 	g._placer(TAILLES[taille], camps.size())
+	Voyage.peupler(g, camps.size())
 	return g
 
 func _placer(nb: int, joueurs: int) -> void:
@@ -161,7 +168,7 @@ func cible_valable(j: int, k: int, i: int) -> bool:
 		0: return m["j"] == j
 		1: return m["j"] == j and not m.get("terraforme", false)
 		2: return m["j"] == j and m.get("bouclier", 0) <= 0
-		3: return m["j"] != j and m.get("bouclier", 0) <= 0 and possede(j).any(func(q): return accessible(j, q, i))
+		3: return Voyage.attaquable(m, j) and m.get("bouclier", 0) <= 0 and possede(j).any(func(q): return accessible(j, q, i))
 	return true
 
 func _pouvoir(j: int, k: int, i: int) -> void:
@@ -196,10 +203,10 @@ func rendement(j: int) -> Array:
 func _produire(i: int) -> Array:
 	var m: Dictionary = mondes[i]
 	var e: Dictionary = empires[m["j"]]
-	var base: int = 90 + 70 * m["taille"]
+	var base: int = 90 + 70 * m["taille"] + mini(140, m.get("accueil", 0) * 2)
 	var part: int = PRIORITES[e["priorite"]][1]
 	var science: int = base * part * (200 if m["nature"] == "science" else 100) * (100 + e["bonus"]["science"]) / 1000000
-	var troupes: int = base * (100 - part) * (170 if m["nature"] == "industrie" else 100) / 20000
+	var troupes: int = base * (100 - part) * (170 if m["nature"] == "industrie" else 100) / 20000 * (100 + e["bonus"].get("troupes", 0)) / 100
 	return [science * 2 * rythme / 100, troupes * rythme / 100]
 
 func possede(j: int) -> Array:
@@ -207,9 +214,11 @@ func possede(j: int) -> Array:
 
 func avancer() -> void:
 	evenements.clear()
-	if gagnant >= 0 or not debarquement.is_empty():
+	if gagnant >= 0 or not debarquement.is_empty() or not rencontre.is_empty():
 		return
 	tour += 1
+	Voyage.deriver(self)
+	Voyage.vieillir(self)
 	for j in empires.size():
 		if empires[j]["niveau"] > 0 and empires[j]["vivant"]:
 			_bot(j)
@@ -234,9 +243,14 @@ func avancer() -> void:
 		if m.get("bouclier", 0) > 0:
 			m["bouclier"] -= 1
 	for f in flottes.duplicate():
-		f["fait"] += ERES[empires[f["j"]]["ere"]]["vitesse"] * 10 * rythme / PAR_S
+		var avance := Voyage.pas(self, f["j"], Voyage.route_de(self, f), f["fait"])
+		f["fait"] += avance
+		Voyage.subir(self, f, avance / 1000)
+		Voyage.vivre(self, f)
+		if rencontre.is_empty():
+			Voyage.croiser(self, f)
 		if f["fait"] >= f["total"]:
-			if f["j"] == au_sol and f["n"] >= 8 and not mondes[f["vers"]]["j"] in [-1, au_sol]:
+			if f["j"] == au_sol and f["n"] >= 8 and not mondes[f["vers"]]["j"] in [-1, au_sol] and not Voyage.ancien(mondes[f["vers"]]):
 				if debarquement.is_empty():
 					flottes.erase(f)
 					debarquement = f
@@ -248,6 +262,12 @@ func avancer() -> void:
 		porte["reste"] -= 1
 		if porte["reste"] <= 0:
 			gagnant = porte["j"]
+	if not phare.is_empty() and mondes[phare["monde"]]["j"] != phare["j"]:
+		phare = {}
+	if not phare.is_empty() and gagnant < 0:
+		phare["reste"] -= 1
+		if phare["reste"] <= 0:
+			gagnant = phare["j"]
 	if tour % PAR_S == 0 and gagnant < 0:
 		_juger()
 
@@ -256,21 +276,32 @@ func _executer(c: Dictionary) -> void:
 	var e: Dictionary = empires[j]
 	match c["t"]:
 		"envoyer":
+			if Voyage.ancien(mondes[c["vers"]]) and not mondes[c["vers"]]["j"] in [-1, j]:
+				return  # ils ont déjà un ami
+			if mondes[c["vers"]].has("mort") and not mondes[c["vers"]].get("riche", false):
+				return  # plus rien là-bas
 			for i in c["de"]:
 				var m: Dictionary = mondes[i]
 				var n: int = m["troupes"] / 1000 * clampi(c["part"], 1, 100) / 100
 				if m["j"] != j or n < 1 or not accessible(j, i, c["vers"]):
 					continue
 				m["troupes"] -= n * 1000
-				flottes.append({"id": _prochain, "j": j, "de": i, "vers": c["vers"], "n": n, "fait": 0, "total": distance(i, c["vers"]) * 1000})
+				var r := Voyage.route(self, i, c["vers"], c.get("route", []))
+				flottes.append({"id": _prochain, "j": j, "de": i, "vers": c["vers"], "n": n, "n0": n, "bord": clampi(c.get("bord", 0), 0, 2), "fait": 0, "total": Voyage.longueur(r) * 1000, "route": r})
 				_prochain += 1
 				evenements.append({"t": "depart", "j": j, "de": i})
+		"troquer":
+			Voyage.troquer(self, j, c["monde"])
+		"enigme":
+			Voyage.repondre(self, j, c["monde"], c["juste"])
+		"phare":
+			Voyage.allumer(self, j)
 		"priorite":
 			e["priorite"] = clampi(c["v"], 0, 2)
 		"pouvoir":
 			_pouvoir(j, c["k"], c.get("monde", -1))
 		"porte":
-			if peut_porte(j) and c["monde"] in possede(j):
+			if peut_porte(j) and c["monde"] in possede(j) and not Voyage.ancien(mondes[c["monde"]]):
 				e["science"] -= PORTE_COUT * 1000
 				porte = {"j": j, "monde": c["monde"], "reste": PORTE_DUREE}
 				evenements.append({"t": "porte", "j": j, "monde": c["monde"]})
@@ -283,18 +314,29 @@ func _executer(c: Dictionary) -> void:
 					e["bonus"][k] += VOIES[c["voie"]]["effets"][k]
 				evenements.append({"t": "ere", "j": j, "ere": e["ere"]})
 
-func issue(j: int, n: int, vers: int) -> int:
+func issue(j: int, n: int, vers: int, elan := 0) -> int:
 	## Troupes restantes de l'attaquant (positif) ou du défenseur (négatif ou nul), en unités.
-	var att := n * force(j)
+	var fo := force(j) + elan
+	var att := n * fo
 	var def: int = mondes[vers]["troupes"] / 1000 * defense(vers)
-	return maxi(1, (att - def) / force(j)) if att > def else -((def - att) / defense(vers))
+	return maxi(1, (att - def) / fo) if att > def else -((def - att) / defense(vers))
 
 func _arriver(f: Dictionary) -> void:
 	var m: Dictionary = mondes[f["vers"]]
+	if m.has("soleil"):
+		Voyage.embarquer(self, f)
+		return
+	if m.has("mort"):
+		Voyage.explorer(self, f)
+		return
 	if m["j"] == f["j"]:
 		m["troupes"] += f["n"] * 1000
+		Voyage.accueillir(self, f)
 		return
-	var r := issue(f["j"], f["n"], f["vers"])
+	if Voyage.ancien(m):
+		Voyage.aider(self, f)
+		return
+	var r := issue(f["j"], f["n"], f["vers"], f.get("elan", 0))
 	conclure(f, r > 0, absi(r))
 
 func resoudre() -> void:
@@ -304,6 +346,14 @@ func resoudre() -> void:
 	_arriver(f)
 	_juger()
 
+func choisir(c: int) -> Dictionary:
+	## Le joueur a répondu à une rencontre.
+	var f: Array = flottes.filter(func(x): return x["id"] == rencontre.get("flotte", -1))
+	var k: int = rencontre.get("k", 0)
+	rencontre = {}
+	evenements.clear()
+	return Voyage.appliquer(self, f[0], k, c) if not f.is_empty() else {"dit": "", "effets": ""}
+
 func conclure(f: Dictionary, pris: bool, reste: int) -> void:
 	## Fin d'un assaut, calculé ici ou joué au sol par le joueur.
 	var m: Dictionary = mondes[f["vers"]]
@@ -311,6 +361,8 @@ func conclure(f: Dictionary, pris: bool, reste: int) -> void:
 	m["troupes"] = reste * 1000
 	if pris:
 		m["j"] = f["j"]
+		if m.has("page"):
+			Voyage.page(self, f["j"], m["page"])
 		if porte.get("monde", -1) == f["vers"]:
 			porte = {}
 			evenements.append({"t": "porte_detruite", "j": f["j"], "ancien": ancien})
@@ -319,13 +371,14 @@ func conclure(f: Dictionary, pris: bool, reste: int) -> void:
 func _juger() -> void:
 	var vivants := []
 	for j in empires.size():
-		if possede(j).is_empty() and not flottes.any(func(f): return f["j"] == j):
+		if possede(j).all(func(i): return Voyage.ancien(mondes[i])) and not flottes.any(func(f): return f["j"] == j):
 			if empires[j]["vivant"]:
 				empires[j]["vivant"] = false
+				Voyage.quitter(self, j)
 				evenements.append({"t": "elimine", "j": j})
 		else:
 			vivants.append(j)
-			if possede(j).size() * 100 >= mondes.size() * SEUIL:
+			if possede(j).size() * 100 >= mondes.filter(func(m): return not m.has("mort")).size() * SEUIL:
 				gagnant = j
 	if vivants.size() == 1:
 		gagnant = vivants[0]
@@ -343,13 +396,17 @@ func _bot(j: int) -> void:
 	if miens.is_empty():
 		return
 	if niv > 1 and peut_porte(j):
-		var abri := miens.duplicate()
+		var abri := miens.filter(func(i): return not Voyage.ancien(mondes[i]))
+		if abri.is_empty():
+			return
 		abri.sort_custom(func(a, b): return mondes[a]["troupes"] * defense(a) > mondes[b]["troupes"] * defense(b))
 		commander({"j": j, "t": "porte", "monde": abri[0]})
 	if niv > 1:
 		_bot_pouvoirs(j, miens, niv)
+		if tour % 3 == 0:
+			Voyage.reflechir(self, j, miens, niv)
 	# Priorité : évoluer tant que personne ne menace, s'armer quand il ne reste que des rivaux à prendre
-	var menace := flottes.any(func(f): return f["j"] != j and mondes[f["vers"]]["j"] == j)
+	var menace := flottes.any(func(f): return f["j"] != j and not Voyage.cachee(self, f) and mondes[f["vers"]]["j"] == j)
 	var v := 1
 	if niv >= 3:
 		v = 2 if menace else (0 if tour > 150 and tour % 900 < 500 else 1)
@@ -361,7 +418,7 @@ func _bot(j: int) -> void:
 	var choix := []
 	var note := 0
 	for c in mondes.size():
-		if mondes[c]["j"] == j:
+		if not Voyage.attaquable(mondes[c], j):
 			continue
 		var deja := 0
 		for f in flottes:
@@ -394,13 +451,13 @@ func _bot(j: int) -> void:
 			mieux = c
 			choix = de
 	if mieux >= 0:
-		commander({"j": j, "t": "envoyer", "de": choix, "vers": mieux, "part": part})
+		commander({"j": j, "t": "envoyer", "de": choix, "vers": mieux, "part": part, "bord": [Voyage.ETUDIER, Voyage.ENTRAINER][int(niv >= 3 and mondes[mieux]["j"] >= 0)]})
 	elif niv >= 2 and miens.size() > 1:
 		# Rien à prendre : les mondes de l'arrière renforcent celui qui est le plus exposé
 		var front := func(i: int) -> int:
 			var d := 9999
 			for c in mondes.size():
-				if mondes[c]["j"] != j:
+				if Voyage.attaquable(mondes[c], j):
 					d = mini(d, distance(i, c))
 			return d
 		miens.sort_custom(func(a, b): return front.call(a) < front.call(b))
@@ -415,7 +472,7 @@ func _bot_pouvoirs(j: int, miens: Array, niv: int) -> void:
 	for i in miens:
 		var venant := 0
 		for f in flottes:
-			if f["j"] != j and f["vers"] == i:
+			if f["j"] != j and f["vers"] == i and not Voyage.cachee(self, f):
 				venant += f["n"] * force(f["j"])
 		if venant > mondes[i]["troupes"] / 1000 * defense(i):
 			danger = i
@@ -446,11 +503,11 @@ func _bot_pouvoirs(j: int, miens: Array, niv: int) -> void:
 # ---------------------------------------------------------------- sauvegarde
 
 func sauver() -> PackedByteArray:
-	return var_to_bytes({"v": VERSION, "rng": rng.state, "graine": rng.seed, "tour": tour, "gagnant": gagnant, "mondes": mondes, "empires": empires, "flottes": flottes, "prochain": _prochain, "porte": porte, "au_sol": au_sol, "rythme": rythme, "debarquement": debarquement})
+	return var_to_bytes({"v": VERSION, "rng": rng.state, "graine": rng.seed, "tour": tour, "gagnant": gagnant, "mondes": mondes, "empires": empires, "flottes": flottes, "prochain": _prochain, "porte": porte, "au_sol": au_sol, "rythme": rythme, "debarquement": debarquement, "courants": courants, "rencontre": rencontre, "phare": phare, "zones": zones, "soleil": soleil, "soleil_t": soleil_t})
 
 static func charger(o: PackedByteArray) -> Galaxie:
 	var d = bytes_to_var(o)
-	if not d is Dictionary or d.get("v") != VERSION:
+	if not d is Dictionary or not d.get("v") in [2, VERSION]:
 		return null
 	var g := Galaxie.new()
 	g.rng.seed = d["graine"]
@@ -465,4 +522,13 @@ static func charger(o: PackedByteArray) -> Galaxie:
 	g.au_sol = d["au_sol"]
 	g.rythme = d["rythme"]
 	g.debarquement = d["debarquement"]
+	g.courants = d.get("courants", [])
+	g.rencontre = d.get("rencontre", {})
+	g.zones = d.get("zones", [])
+	g.soleil = d.get("soleil", {})
+	g.soleil_t = d.get("soleil_t", 0)
+	g.phare = d.get("phare", {})
+	for e in g.empires:  # course commencée avant la 0.28
+		if not e.has("pages"):
+			e["pages"] = []
 	return g

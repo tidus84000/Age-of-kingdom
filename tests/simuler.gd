@@ -56,6 +56,8 @@ func _init() -> void:
 		ok = _paliers()
 	elif a[0] == "rovers":
 		ok = _rovers()
+	elif a[0] == "quais":
+		ok = _quais()
 	elif a[0] == "pionniers":
 		ok = _pionniers()
 	elif a[0] == "matiere":
@@ -478,6 +480,7 @@ func _verifier() -> bool:
 	ok = _rovers() and ok
 	ok = _matiere() and ok
 	ok = _pionniers() and ok
+	ok = _quais() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1231,6 +1234,37 @@ func _rovers() -> bool:
 		ok = _dire("rover : détruit, ses %d passagers sautent" % dedans, dedans == 3 and gens.slice(0, 3).all(func(u): return u.abri == 0 and u.pv > 0 and not l.grille.is_point_solid(l.case_de(u)))) and ok
 		return ok
 	return _dire("rover : une carte d'îles à passer à gué", false)
+
+func _quais() -> bool:
+	## Un bateau arrêté à trois cases de la rive, faute de mieux : tout le monde finit par monter.
+	var pris := 0
+	var essais := 0
+	for g in 40:
+		var s := Simulation.nouvelle(g, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 48, "age": 6, "relief": "iles"})
+		var large := Vector2i(-1, -1)
+		for x in 48:
+			for y in 48:
+				var q := Vector2i(x, y)
+				if large.x < 0 and s.mers.has(q) and not s._mer.is_point_solid(q):
+					var r: Vector2i = s._places(q, 1, s.grille)[0]
+					if maxi(absi(r.x - x), absi(r.y - y)) == 3 and s.ile(r) == s.ile(s.departs[0] + Vector2i(4, 4)):
+						large = q
+		if large.x < 0:
+			continue
+		essais += 1
+		var b := s._creer_unite("transport", 0, large)
+		var gens := []
+		for c in s._places(s._places(large, 1, s.grille)[0], 6):
+			var u := s._creer_unite("melee", 0, c)
+			u.etat = Entite.EMBARQUE
+			u.cible = b.id
+			gens.append(u)
+		for i in 200:
+			s.avancer()
+		pris += int(s.abrites(b) == 6)
+		if essais == 5:
+			break
+	return _dire("bateau à trois cases de la rive : %d embarquements complets sur %d" % [pris, essais], essais > 0 and pris == essais)
 
 func _mondes(niveau: int) -> void:
 	## Combien de temps un bot de ce niveau met à prendre chaque monde : de quoi régler les étoiles.

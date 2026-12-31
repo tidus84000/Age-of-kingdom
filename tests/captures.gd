@@ -741,6 +741,7 @@ func _derouler() -> void:
 	await espace_visible()
 	await rover_a_gue()
 	await pionniers()
+	await voyages()
 	await zone()
 	await progression()
 	await histoire()
@@ -1029,8 +1030,11 @@ func nouveautes() -> void:
 	e.quitter.emit()
 	await systeme()
 	var x2: Galactique = p.ecran
+	x2.g.soleil_t = 0  # les surprises ont leur propre essai, voir voyages()
+	for em in x2.g.empires:
+		em["calme"] = 1 << 30
 	var chez: int = x2.g.possede(0)[0]
-	var pres := range(x2.g.mondes.size()).filter(func(i): return x2.g.mondes[i]["j"] == -1 and x2.g.accessible(0, chez, i))
+	var pres := range(x2.g.mondes.size()).filter(func(i): return x2.g.mondes[i]["j"] == -1 and not Voyage.ancien(x2.g.mondes[i]) and x2.g.accessible(0, chez, i))
 	pres.sort_custom(func(a, b): return x2.g.mondes[a]["troupes"] < x2.g.mondes[b]["troupes"])
 	await bouton("100 %")
 	await doigt(x2._pos(chez))
@@ -1070,7 +1074,7 @@ func nouveautes() -> void:
 		x2.g.empires[0]["ere"] = 1
 		verifier("nouvelle ère", x2.g.empires[0]["ere"] == 1)
 	# Un assaut commandé au sol
-	var adverse: int = x2.g.possede(1)[0] if not x2.g.possede(1).is_empty() else x2.g.possede(2)[0]
+	var adverse: int = (x2.g.possede(1) + x2.g.possede(2)).filter(func(i): return not Voyage.ancien(x2.g.mondes[i]))[0]
 	x2.g.debarquement = {"id": 0, "j": 0, "de": chez, "vers": adverse, "n": 40, "fait": 1, "total": 1}
 	x2._proposer()
 	await image("81_assaut")
@@ -2445,3 +2449,114 @@ func pionniers() -> void:
 	await image("zp8_former")
 	e.quitter.emit()
 	await attendre(0.2)
+
+func voyages() -> void:
+	## La course galactique hors combat, jouée du doigt.
+	var g := Galaxie.nouvelle(21, [{"civ": "japon", "niveau": 0}, {"civ": "inde", "niveau": 0}, {"civ": "europe", "niveau": 0}], 1, 1)
+	g.au_sol = 0
+	g.soleil_t = 0
+	g.empires[0]["ere"] = 3
+	g.empires[0]["science"] = 400000
+	g.empires[0]["calme"] = 1 << 30
+	g.mondes[0]["troupes"] = 90000
+	var x: Galactique = p.galaxie(g)
+	x.vitesse = 1
+	await attendre(0.6)
+	await image("zv0_carte")
+	# À bord
+	await bouton("À bord : Étudier")
+	verifier("la flotte s'entraînera", x.bord == 1)
+	await doigt(x._pos(0))
+	await attendre(0.3)
+	verifier("durées de trajet affichées", x._delais.size() > 2)
+	await image("zv1_durees")
+	x.choisis = []
+	# Route tracée : on fait un grand détour
+	var cible: int = range(3, g.mondes.size()).filter(func(i): return g.accessible(0, 0, i) and Voyage.attaquable(g.mondes[i], 0) and g.distance(0, i) > 260)[0]
+	var a := x._pos(0)
+	var b := x._pos(cible)
+	var w := (b - a).orthogonal() * (0.45 if (a + (b - a) / 2 + (b - a).orthogonal() * 0.45).y > 150 and (a + (b - a) / 2 + (b - a).orthogonal() * 0.45).y < x.size.y - 160 else -0.45)
+	await tracer([a, a + (b - a) * 0.25 + w * 0.8, a + (b - a) * 0.5 + w, a + (b - a) * 0.75 + w * 0.8, b], "zv2_trace")
+	await attendre(0.5)
+	var fl: Array = g.flottes.filter(func(f): return f["j"] == 0 and f["vers"] == cible)
+	verifier("la flotte suit le chemin tracé (%d points)" % (fl[0]["route"].size() / 2 if not fl.is_empty() else 0), not fl.is_empty() and fl[0]["route"].size() > 4 and fl[0]["bord"] == 1)
+	await attendre(1.0)
+	await image("zv3_en_route")
+	# Une rencontre
+	if not fl.is_empty():
+		g.rencontre = {"flotte": fl[0]["id"], "k": 2}
+		x._rencontrer()
+		await attendre(0.3)
+		await image("zv4_rencontre")
+		await bouton("Partager notre air")
+		await attendre(0.3)
+		await image("zv5_reponse")
+		await bouton("Reprendre la route")
+		verifier("la réponse est prise", g.rencontre.is_empty() and x._fenetre == null)
+	# Un peuple ancien
+	var an: int = range(g.mondes.size()).filter(func(i): return Voyage.ancien(g.mondes[i]) and Voyage.a_portee(g, 0, i))[0]
+	var est: int = g.mondes[an]["estime"][0]
+	await doigt(x._pos(an))
+	await attendre(0.3)
+	await image("zv6_peuple")
+	await bouton("Répondre à leur énigme : estime +%d, une seule chance" % Voyage.ENIGME)
+	await attendre(0.2)
+	await image("zv7_enigme")
+	await bouton(Donnees.voyage["enigmes"][g.mondes[an]["enigme"]]["bonne"])
+	await attendre(0.7)
+	verifier("énigme résolue", g.mondes[an]["estime"][0] == est + Voyage.ENIGME)
+	# Un soleil se meurt
+	g.soleil_t = g.tour + 1
+	await attendre(0.7)
+	verifier("le soleil est annoncé", not g.soleil.is_empty() and x._fenetre != null)
+	await image("zv8_soleil")
+	await bouton("J'ai compris")
+	await attendre(0.5)
+	await image("zv9_agonie")
+	g.soleil["reste"] = 2
+	await attendre(1.0)
+	await image("zva_explosion")
+	verifier("il a explosé", g.soleil.is_empty() and g.mondes.any(func(m): return m.has("mort")))
+	# Les pages et le Phare
+	for q in 5:
+		Voyage.page(g, 0, q)
+	Voyage.estimer(g, 0, an, 100)
+	g.empires[0]["science"] = 2000000
+	await attendre(0.4)
+	await bouton("Pages 5/5")
+	await attendre(0.3)
+	await image("zvb_pages")
+	await bouton("Allumer le Phare : %d de recherche" % Voyage.PHARE_COUT)
+	await attendre(1.0)
+	verifier("le Phare brûle", not g.phare.is_empty())
+	await image("zvc_phare")
+	if not g.phare.is_empty():
+		g.phare["reste"] = 1
+	await attendre(0.8)
+	verifier("victoire par le Phare", g.gagnant == 0 and x._fenetre != null)
+	await image("zvd_fin")
+	Galactique.effacer()
+	p.menu()
+
+func tracer(points: Array, photo: String) -> void:
+	## Un doigt qui suit plusieurs points, avec une photo juste avant de le lever.
+	var t := get_viewport().get_screen_transform()
+	var e := InputEventScreenTouch.new()
+	e.position = t * points[0]
+	e.pressed = true
+	Input.parse_input_event(e)
+	await get_tree().process_frame
+	for k in range(1, points.size()):
+		for i in range(1, 9):
+			var d := InputEventScreenDrag.new()
+			d.position = t * points[k - 1].lerp(points[k], i / 8.0)
+			d.relative = t.basis_xform((points[k] - points[k - 1]) / 8)
+			Input.parse_input_event(d)
+			await get_tree().process_frame
+	await image(photo)
+	var f := InputEventScreenTouch.new()
+	f.position = t * points[-1]
+	f.pressed = false
+	Input.parse_input_event(f)
+	for i in 4:
+		await get_tree().process_frame

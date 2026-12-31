@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.27.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.28.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -60,6 +60,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Système solaire et course galactique :** ils s'ouvrent quand les trente missions de la campagne sont gagnées. Dans le système solaire, chaque monde a sa règle et donne un avantage permanent pour les suivants.
 
 **Course galactique :** chaque empire part d'un monde et doit évoluer plus vite que les autres pour porter ses flottes plus loin. Cinq âges se suivent : colonies orbitales, terraformation, fusion, vaisseaux-mondes, voyage interstellaire. Chacun apporte un vaisseau et un pouvoir (ravitailler, terraformer, bouclier, frappe orbitale, saut). On gagne en tenant 75 % des mondes ou en protégeant la Porte galactique. Face à un rival, on laisse la flotte se battre ou on descend commander au sol. Durée au choix : environ 5, 10 ou 20 minutes, sans compter les batailles au sol.
+
+**Voyage entre les mondes :** ce qui distingue la galaxie du système solaire (`sim/voyage.gd`, textes dans `data/voyage.json`). La route se trace du doigt : des courants mobiles vont deux fois plus vite dans leur sens, les nébuleuses cachent, les astéroïdes ralentissent mais nourrissent, le trou noir lance la flotte et la broie. À bord, on étudie, on s'entraîne ou on répare. En chemin, huit rencontres demandent un choix. Des peuples anciens se gagnent par l'échange, une énigme ou un service, jamais par la force. Des soleils meurent, et l'on peut évacuer leurs mondes. Cinq pages perdues et un peuple ami permettent d'allumer le Phare : la troisième victoire, sans bataille. Essais : `godot --headless -s tests/galaxie.gd -- voyages`.
 
 **Entre amis :** de 2 à 6 joueurs sur le même Wi-Fi ou le même partage de connexion, sans serveur ni compte. La pause vaut pour tous, et se met seule si quelqu'un change d'appli ou perd le Wi-Fi ; après deux minutes, l'hôte choisit d'attendre encore ou de mettre un bot. L'hôte sauvegarde la partie (`reseau.sav`, à part du solo) et la rouvre avec ses amis : chacun retrouve son camp, même en cours de route.
 

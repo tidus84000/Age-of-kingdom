@@ -12,6 +12,7 @@ static var civilisations: Dictionary = _lire("civilisations")
 static var campagne: Dictionary = _lire("campagne")
 static var technologies: Dictionary = _lire("technologies")
 static var planetes: Array = _lire("planetes")["planetes"]
+static var voyage: Dictionary = _lire("voyage")
 
 const SPECIAUX := ["recherche", "conversion", "soin", "redemption", "or_marche", "echange", "centrale", "missile", "parefeu", "butin", "mine", "mine_places", "mine_galerie", "mine_tri", "mine_foreuse", "hiver"]
 

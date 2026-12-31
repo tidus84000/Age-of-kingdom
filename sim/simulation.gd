@@ -2863,7 +2863,14 @@ func _rejoindre_bateau(u: Entite) -> void:
 			u.cible = 0
 			u.etat = Entite.REPOS
 	elif _avancer(u) and (tour + u.id) % 10 == 0 and b.etat == Entite.REPOS:
-		_tracer(u, _places(case_de(b), 1, grille)[0])  # le bateau est à quai : on se serre contre lui
+		var bord: Vector2i = _places(case_de(b), 1, grille)[0]  # le bateau est à quai : on se serre contre lui
+		_tracer(u, bord)
+		if distance(u, b) <= 4600 and maxi(absi(case_de(u).x - bord.x), absi(case_de(u).y - bord.y)) <= 1 and abrites(b) < soute(b):
+			u.abri = b.id  # la rive ne va pas plus loin : il tend la passerelle
+			u.cible = 0
+			u.etat = Entite.ABRITE
+			u.chemin = PackedInt32Array()
+			evenements.append({"t": "a_bord", "j": u.joueur, "id": b.id})
 
 func _voyager(u: Entite) -> void:
 	## Ballons et transports : ils vont où on leur dit, sans jamais se battre.
