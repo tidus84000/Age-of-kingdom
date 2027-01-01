@@ -10,7 +10,7 @@ const VITESSE_FOREUR := 130
 const VITESSE_BOND := 500
 const TREMBLE := 30  # tours où le sol tremble avant la sortie
 const DOME := 2800
-const ABSORBE := 65  # part des dégâts que le dôme prend pour lui
+const ABSORBE := 50  # part des dégâts que le dôme prend pour lui
 const DOME_TOMBE := 150
 const GLACE_DUREE := 600
 const LEURRES := 6
@@ -113,7 +113,7 @@ static func bouger(s: Simulation, u: Entite) -> void:
 # ---------------------------------------------------------------- dômes de protection
 
 static func capacite(s: Simulation, u: Entite) -> int:
-	return s.stats[u.joueur][u.type]["pv"] * 200
+	return s.stats[u.joueur][u.type]["pv"] * 120
 
 static func dome_actif(s: Simulation, u: Entite) -> bool:
 	return u.charge > 0 and u.mode_t <= s.tour and u.abri == 0 and u.pv > 0 and u.brouille <= s.tour
@@ -346,7 +346,7 @@ static func veiller(s: Simulation) -> void:
 				"bouclier":
 					s.porteurs.append(u)
 					if u.leurre == 0 and s.tour % 10 == 0 and s.tour - u.vu_t > 50 and u.mode_t <= s.tour:
-						u.charge = mini(capacite(s, u), u.charge + capacite(s, u) / 20)
+						u.charge = mini(capacite(s, u), u.charge + capacite(s, u) / 30)
 				"glacier":
 					if (s.tour + u.id) % 3 == 0 and u.abri == 0 and u.pv > 0:
 						geler(s, u)

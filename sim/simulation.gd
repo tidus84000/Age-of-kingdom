@@ -42,7 +42,10 @@ const VOL_MISSILE := 100  # tours entre le tir et l'impact : le temps de fuir
 const SOUFFLE := 4500
 const ABRI_DOME := 12000
 const RECHARGE_DOME := 600
-const LOIN := 45  # cases entre un gisement et le dépôt, quand le joueur insiste
+const LOIN := 45  # cases entre un gisement et le dépôt, quand le joueur le montre du doigt
+const PRES := 16  # cases d'un dépôt : au-delà, un villageois du joueur n'y va pas de lui-même
+const PRES_INSISTE := 24  # s'il touche « +1 villageois » et qu'il n'y a plus rien de proche
+const ABRI_SUR := 6  # à cette distance d'un dépôt, on est chez soi
 const SERRES := 8  # récolteurs par gisement, dans le même cas
 const PANNE := 250
 const RAYON_IEM := 5000
@@ -1975,7 +1978,7 @@ func _repartir(j: int) -> void:
 	# Un seul changement de métier à la fois, pour éviter les va-et-vient
 	if tour % 10 == 0:
 		var m := _plus_grand_manque(buts, nb)
-		if buts[m] > nb[m]:
+		if buts[m] > nb[m] and _de_quoi(j, m):
 			for u in actifs:
 				if u.metier >= 0 and nb[u.metier] > buts[u.metier] and (u.charge == 0 or u.abri > 0):
 					var ancien: int = u.metier
@@ -2059,6 +2062,32 @@ static func _metier_de(g: Entite) -> int:
 			_metiers[t] = Donnees.ressources["ordre"].find(Donnees.ressources["gisements"][t]["donne"])
 	return _metiers[g.type]
 
+func prudent(j: int) -> bool:
+	## Les villageois d'un joueur restent près de chez eux. Les bots, eux, prennent leurs risques.
+	return joueurs[j]["niveau"] == 0
+
+func dangereux(j: int, g: Entite) -> bool:
+	## Un gisement gardé, ou à portée d'un ennemi ou d'un prédateur.
+	for v in unites[NEUTRE]:
+		if (v.type == "veilleur" or v.type in Faune.DANGEREUX) and v.pv > 0 and distance(v, g) < 7 * CASE:
+			return true
+	for k in _adversaires[j]:
+		for v in unites[k]:
+			if v.pv > 0 and v.abri == 0 and est_militaire(v) and distance(v, g) < 7 * CASE:
+				return true
+		for b in batiments[k]:
+			if b.type in ["tour", "foyer", "chateau"] and b.pv > 0 and distance(b, g) < 9 * CASE:
+				return true
+	return false
+
+func _de_quoi(j: int, metier: int) -> bool:
+	## Reste-t-il de quoi faire ce métier sans s'éloigner ? Évite de déranger quelqu'un pour rien.
+	if metier == 0 or not prudent(j) or batiments[j].any(func(b): return b.type == "mine" and Economie.metier(b) == metier):
+		return true
+	if _proches[j].is_empty():
+		_lister_proches(j)
+	return _proches[j][metier].any(func(x): return x[0] <= PRES * CASE and ents.has(x[1]) and ents[x[1]].quantite > 0 and (x[0] <= ABRI_SUR * CASE or not dangereux(j, ents[x[1]])))
+
 func _chercher(u: Entite, metier: int) -> bool:
 	## Trouve le meilleur gisement pour ce métier et y envoie le villageois.
 	var occupes := {}
@@ -2067,10 +2096,11 @@ func _chercher(u: Entite, metier: int) -> bool:
 			occupes[v.gisement] = occupes.get(v.gisement, 0) + 1
 	var mieux: Entite = null
 	var md := 1 << 60
+	var sage := prudent(u.joueur)
 	if _proches[u.joueur].is_empty():
 		_lister_proches(u.joueur)
 	for x in _proches[u.joueur][metier]:
-		if x[0] * 3 >= md:
+		if x[0] * 3 >= md or (sage and x[0] > PRES * CASE):
 			break  # la liste est triée : plus rien de meilleur ensuite
 		var g: Entite = ents.get(x[1])
 		if g == null or g.quantite <= 0:
@@ -2079,7 +2109,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 		if pris >= (6 if g.type == "gibier" or g.espece == "riche" else 3) or inaccessibles.get(g.id, 0) > tour:
 			continue
 		var d: int = distance(u, g) + x[0] * 3 + pris * 700
-		if d < md:
+		if d < md and not (sage and x[0] > ABRI_SUR * CASE and dangereux(u.joueur, g)):
 			md = d
 			mieux = g
 	for b in batiments[u.joueur]:
@@ -2107,10 +2137,10 @@ func _chercher(u: Entite, metier: int) -> bool:
 				if v.pv <= 0 or carac(v)["attaque"] > 0 or absi(v.x - u.x) > rayon or absi(v.y - u.y) > rayon:
 					continue
 				var dep := depot_proche(u.joueur, v)
-				if dep == null or distance(v, dep) > (22 if disette else 10) * CASE:
+				if dep == null or distance(v, dep) > ((PRES + 2 if sage else 22) if disette else 10) * CASE:
 					continue
 				var d := distance(u, v) + distance(v, dep) * 2 + (0 if disette else 5000)
-				if d < md:
+				if d < md and not (sage and dangereux(u.joueur, v)):
 					var deja := 0
 					for w in unites[u.joueur]:
 						deja += 1 if w.cible == v.id else 0
@@ -2128,7 +2158,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 	if mieux == null:
 		for x in _proches[u.joueur][metier].slice(0, 3):
 			var g: Entite = ents.get(x[1])
-			if g and g.quantite > 0 and inaccessibles.get(g.id, 0) > tour and _egarer(u, Entite.VERS_GISEMENT, _abord(u, g)):
+			if g and g.quantite > 0 and not (sage and x[0] > PRES * CASE) and inaccessibles.get(g.id, 0) > tour and _egarer(u, Entite.VERS_GISEMENT, _abord(u, g)):
 				u.metier = metier  # tout est de l'autre côté du rempart
 				u.gisement = g.id
 				return true
@@ -2152,7 +2182,9 @@ func _chercher_partout(u: Entite, metier: int, seul: Entite = null) -> String:
 			continue
 		var dep := depot_proche(u.joueur, g)
 		var dd := distance(g, dep) if dep else 0
-		if dd > LOIN * CASE:
+		if dd > (PRES_INSISTE if seul == null and prudent(u.joueur) else LOIN) * CASE:
+			continue
+		if seul == null and dd > ABRI_SUR * CASE and prudent(u.joueur) and dangereux(u.joueur, g):
 			continue
 		var pris: int = occupes.get(g.id, 0)
 		if pris >= SERRES:
@@ -2373,7 +2405,7 @@ func _villageois(u: Entite) -> void:
 				u.charge = 0
 				u.cible = 0
 				var g: Entite = ents.get(u.gisement)
-				if g:
+				if g and not (prudent(u.joueur) and u.metier >= 0 and g.genre == Entite.GISEMENT and distance(g, d) > ABRI_SUR * CASE and dangereux(u.joueur, g)):
 					_envoyer_recolter(u, g)
 				elif u.metier >= 0:
 					_chercher(u, u.metier)
@@ -3514,6 +3546,10 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][mini(9, joueurs[maxi(0, a.joueur)]["age"])]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
 		_secourir(v, a)
+	if v.pv > 0 and v.type == "villageois" and v.joueur >= 0 and v.etat in [Entite.VERS_GISEMENT, Entite.RECOLTE] and v.metier >= 0 and prudent(v.joueur):
+		var chez := depot_proche(v.joueur, v)
+		if chez and distance(v, chez) > ABRI_SUR * CASE:
+			_rapporter(v)  # attaqué loin de tout : il rentre, et cherchera ailleurs
 	if v.pv <= 0:
 		if not deja:
 			if v.leurre == 0:

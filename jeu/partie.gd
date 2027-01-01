@@ -316,7 +316,7 @@ func _evenements() -> void:
 					hud.message("Aucun villageois disponible" if ev["plein"] else {
 						"complet": "%s : tous les gisements et les mines proches ont déjà leurs ouvriers. Bâtis une mine ou un dépôt ailleurs" % Donnees.ressources["noms"][ev["vers"]],
 						"bloque": "%s : il y en a, mais un mur, une forêt ou l'eau barre la route" % Donnees.ressources["noms"][ev["vers"]],
-						"aucun": "Plus de gisement (%s) à moins de %d cases d'un dépôt : explore plus loin" % [r, Simulation.LOIN]}[ev.get("raison", "aucun")], Style.ROUGE)
+						"aucun": "Plus de gisement sûr (%s) près de tes dépôts : bâtis-en un ailleurs, ou montre du doigt où aller" % r}[ev.get("raison", "aucun")], Style.ROUGE)
 			"texte":
 				hud.dialogue(ev["qui"], ev["texte"])
 			"objectif":

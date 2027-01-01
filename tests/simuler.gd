@@ -56,6 +56,8 @@ func _init() -> void:
 		ok = _paliers()
 	elif a[0] == "rovers":
 		ok = _rovers()
+	elif a[0] == "prudents":
+		ok = _prudents()
 	elif a[0] == "quais":
 		ok = _quais()
 	elif a[0] == "pionniers":
@@ -481,6 +483,7 @@ func _verifier() -> bool:
 	ok = _matiere() and ok
 	ok = _pionniers() and ok
 	ok = _quais() and ok
+	ok = _prudents() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1266,6 +1269,51 @@ func _quais() -> bool:
 			break
 	return _dire("bateau à trois cases de la rive : %d embarquements complets sur %d" % [pris, essais], essais > 0 and pris == essais)
 
+func _prudents() -> bool:
+	## Les villageois du joueur travaillent près de chez eux, et laissent les endroits dangereux.
+	var ok := true
+	var loin := 0
+	var oisifs := 0
+	var vus := 0
+	for g in 6:
+		var o := Conquete.partie(["lune", "venus", "titan"][g % 3], "europe")
+		if g >= 3:
+			o = [[{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": g - 3, "relief": "terres"}]
+		for c in o[0]:
+			c["niveau"] = 0
+		var s := Simulation.nouvelle(40 + g, o[0], o[1])
+		for p in s._places(s.departs[0] + Vector2i(4, 4), 10):
+			s._creer_unite("villageois", 0, p)
+		for i in 4800:
+			s.avancer()
+			if i % 50 == 0:
+				for u in s.unites[0]:
+					if u.type == "villageois":
+						vus += 1
+						var d := s.depot_proche(0, u)
+						loin += int(d != null and s.distance(u, d) > 19000)
+						oisifs += int(u.etat == Entite.REPOS)
+	ok = _dire("villageois : loin de chez eux %d fois sur %d, sans travail %d fois" % [loin, vus, oisifs], loin * 200 < vus and oisifs * 20 < vus) and ok
+	# Un ennemi s'installe à côté d'un gisement éloigné : on n'y retourne pas tout seul
+	var s := Simulation.nouvelle(4, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 3, "relief": "terres"})
+	s._lister_proches(0)
+	var cible: Entite = null
+	for l in 6:
+		for x in s._proches[0][l]:
+			if cible == null and x[0] > 9000 and x[0] < 15000 and not s.dangereux(0, s.ents[x[1]]):
+				cible = s.ents[x[1]]
+	var u: Entite = s.unites[0].filter(func(v): return v.type == "villageois")[0]
+	s.commander({"j": 0, "t": "recolter", "ids": [u.id], "cible": cible.id})
+	for i in 400:
+		s.avancer()
+	ok = _dire("villageois : il va où on lui montre", u.gisement == cible.id) and ok
+	var garde := s._creer_unite("melee", 1, s._places(Vector2i(cible.cx + 2, cible.cy + 2), 1)[0])
+	garde.consigne = Entite.TENIR
+	for i in 900:
+		s.avancer()
+	ok = _dire("villageois : attaqué au loin, il rentre et travaille ailleurs", u.pv > 0 and u.gisement != cible.id and not s.dangereux(0, u)) and ok
+	return ok
+
 func _mondes(niveau: int) -> void:
 	## Combien de temps un bot de ce niveau met à prendre chaque monde : de quoi régler les étoiles.
 	for m in Donnees.planetes:
@@ -1446,7 +1494,7 @@ func _pionniers() -> bool:
 			t.avancer()
 			n += 1
 		pertes.append(n)
-	ok = _dire("bouclier : on tient bien plus longtemps sous le dôme %s" % str(pertes), pertes[1] > pertes[0] * 16 / 10) and ok
+	ok = _dire("bouclier : on tient bien plus longtemps sous le dôme %s" % str(pertes), pertes[1] > pertes[0] * 13 / 10) and ok
 	# Marcheur des glaces : une armée à pied change d'île
 	var passe := false
 	var detail := []

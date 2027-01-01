@@ -76,16 +76,16 @@
    "taille": 64,
    "relief": "lac",
    "age": 11,
-   "niveau": 3,
+   "niveau": 2,
    "nombre": 2,
    "sol": "#c79a4a",
    "sec": 85,
    "eau": "#e0561c",
    "effets": {
-    "batiment.pv": -25,
+    "batiment.pv": -15,
     "recolte.energie": 40
    },
-   "regle": "Bâtiments : −25 % de vie, énergie : +40 %",
+   "regle": "Bâtiments : −15 % de vie, énergie : +40 %",
    "bonus": {
     "recolte.energie": 15
    },
@@ -102,7 +102,7 @@
     "nombre": 3,
     "texte": "Atteindre la Cité sous dôme"
    },
-   "veilleurs": 4
+   "veilleurs": 3
   },
   {
    "id": "mercure",
