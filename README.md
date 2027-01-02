@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.31.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.32.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -113,7 +113,7 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 
 **Ciel :** huit minutes par journée ; la nuit, on voit un quart moins loin. Pluie, orage, brouillard ou neige selon la carte, avec de petits effets (`sim/climat.gd`, dessin dans `jeu/meteo.gd`). Réglable avant la partie ; absent du didacticiel et des autres planètes.
 
-**Campagne :** trente missions en cinq actes, chacune avec une mécanique à apprendre (`apprend`), trois étoiles par mission (gagner, objectif bonus, temps).
+**Campagne :** trente missions en cinq actes, chacune avec une mécanique à apprendre (`apprend`), trois étoiles par mission (gagner, objectif bonus, temps). La difficulté (normale par défaut) et le peuple se choisissent et se retiennent mission par mission.
 
 ## Contribuer
 

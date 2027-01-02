@@ -755,6 +755,7 @@ func _derouler() -> void:
 	await voyages()
 	await zone()
 	await progression()
+	await difficultes()
 	await histoire()
 	var progres := Campagne.etoiles.duplicate()
 	await nouveautes()
@@ -2081,6 +2082,40 @@ func progression() -> void:
 	Campagne.etoiles = avant
 	Campagne.enregistrer()
 	DirAccess.remove_absolute("user://essai.efk")
+
+func difficultes() -> void:
+	## Chaque mission garde sa difficulté et son peuple, même si l'on quitte le jeu.
+	p.menu()
+	var avant := [Campagne.etoiles.duplicate(), Campagne.choix.duplicate(), Campagne.civ, Campagne.univers]
+	Campagne.etoiles.fill(0)
+	Campagne.etoiles[0] = 1
+	Campagne.choix = {}
+	Campagne.civ = "europe"
+	p.ecran.campagne(1)
+	verifier("difficulté normale par défaut", Campagne.difficulte_de(1) == 1)
+	await bouton("Difficulté : normale")
+	await bouton("Peuple : Europe")
+	await image("34_difficulte")
+	p.commencer(1)
+	await attendre(0.3)
+	verifier("la mission suit ces choix", p.ecran.sim.mission["difficulte"] == 2 and p.ecran.sim.joueurs[0]["civ"] == Campagne.peuple_de(1) and Campagne.peuple_de(1) != "europe")
+	var peuple := Campagne.peuple_de(1)
+	p.menu()
+	Campagne.choix = {}
+	Campagne.civ = "japon"
+	Campagne.charger()  # comme si l'on relançait le jeu
+	verifier("difficulté et peuple retrouvés", Campagne.difficulte_de(1) == 2 and Campagne.peuple_de(1) == peuple)
+	Campagne.gagner(1, 1)
+	p.ecran.campagne(2)
+	verifier("mission suivante : normale", Campagne.difficulte_de(2) == 1)
+	Campagne.choisir(2, "japon", 0)
+	verifier("l'une ne change pas l'autre", Campagne.difficulte_de(1) == 2 and Campagne.peuple_de(1) == peuple and Campagne.difficulte_de(0) == 1)
+	Campagne.etoiles = avant[0]
+	Campagne.choix = avant[1]
+	Campagne.civ = avant[2]
+	Campagne.univers = avant[3]
+	Campagne.enregistrer()
+	p.menu()
 
 func histoire() -> void:
 	## La page du carnet, le décor des missions, une colonie qui se pose.

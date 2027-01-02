@@ -846,7 +846,7 @@ func campagne(choisie: int) -> void:
 		bh.add_theme_constant_override("separation", 10)
 		bh.mouse_filter = MOUSE_FILTER_IGNORE
 		bh.modulate.a = 1.0 if ouverte else 0.4
-		bh.add_child(Style.portrait("foyer", 78, Color(Donnees.civilisations[Campagne.civ]["couleur"]), x["age"]))
+		bh.add_child(Style.portrait("foyer", 78, Color(Donnees.civilisations[Campagne.peuple_de(i)]["couleur"]), x["age"]))
 		var bv := VBoxContainer.new()
 		bv.alignment = BoxContainer.ALIGNMENT_CENTER
 		bv.add_theme_constant_override("separation", -1)
@@ -855,7 +855,8 @@ func campagne(choisie: int) -> void:
 		var titre := _texte("%d. %s" % [i + 1, x["nom"]], 18, Style.CREME)
 		titre.mouse_filter = MOUSE_FILTER_IGNORE
 		bv.add_child(titre)
-		bv.add_child(Style.etiquette(Donnees.ages[x["age"]]["nom"], 15, Style.GRIS))
+		var dur := Campagne.difficulte_de(i)
+		bv.add_child(Style.etiquette(Donnees.ages[x["age"]]["nom"] + ("" if dur == 1 else " · " + Campagne.DIFFICULTES[dur]), 15, Style.GRIS))
 		var e: int = Campagne.etoiles[i]
 		bv.add_child(Style.etiquette("★".repeat(e) + "☆".repeat(3 - e) if ouverte else "Verrouillée", 19 if ouverte else 15, Style.OCRE if ouverte else Style.GRIS))
 		bh.add_child(bv)
@@ -894,13 +895,13 @@ func campagne(choisie: int) -> void:
 	v.add_child(a)
 	a.add_child(Style.bouton("Retour", accueil, Vector2(140, 72)))
 	var civs: Array = Donnees.civilisations.keys()
-	a.add_child(Style.bouton("Peuple : " + Donnees.civilisations[Campagne.civ]["nom"], func():
-		Campagne.civ = civs[(civs.find(Campagne.civ) + 1) % civs.size()]
-		Campagne.enregistrer()
+	var qui := Campagne.peuple_de(choisie)
+	var niv := Campagne.difficulte_de(choisie)
+	a.add_child(Style.bouton("Peuple : " + Donnees.civilisations[qui]["nom"], func():
+		Campagne.choisir(choisie, civs[(civs.find(qui) + 1) % civs.size()], niv)
 		campagne(choisie), Vector2(260, 72)))
-	a.add_child(Style.bouton("Difficulté : " + ["tranquille", "normale", "ardue"][Campagne.difficulte], func():
-		Campagne.difficulte = (Campagne.difficulte + 1) % 3
-		Campagne.enregistrer()
+	a.add_child(Style.bouton("Difficulté : " + Campagne.DIFFICULTES[niv], func():
+		Campagne.choisir(choisie, qui, (niv + 1) % 3)
 		campagne(choisie), Vector2(270, 72)))
 	var go := Style.bouton("Commencer", func(): mission.emit(choisie), Vector2(200, 72), true)
 	go.add_theme_font_size_override("font_size", 28)

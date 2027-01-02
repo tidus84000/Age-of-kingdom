@@ -80,7 +80,8 @@ func commencer(id: int) -> void:
 	if id < 0:
 		didacticiel(Didacticiel.chapitre_de(id))
 		return
-	var o := Mission.options(id, Campagne.civ, Campagne.difficulte)
+	Campagne.choisir(id, Campagne.peuple_de(id), Campagne.difficulte_de(id))  # même sans y avoir touché
+	var o := Mission.options(id, Campagne.peuple_de(id), Campagne.difficulte_de(id))
 	o[1]["climat"] = 1
 	_partie(Simulation.nouvelle(int(Donnees.campagne["missions"][id]["graine"]), o[0], o[1]), {})
 
