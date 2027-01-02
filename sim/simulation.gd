@@ -89,6 +89,9 @@ var portails: Array = []  # [joueur, x, y, x2, y2, ouverture, fin, passeur]
 var gues := {}  # eau peu profonde : un rover la traverse
 var _mer := AStarGrid2D.new()
 var _grilles := {}  # par équipe : ses propres portes y sont ouvertes
+var connu := PackedByteArray()  # une case par octet, un bit par joueur : ce qui est sorti du brouillard
+var _regards: Array = []  # par joueur : (case, portée) déjà regardées ; se recalcule
+var oublie := false  # partie d'avant la 0.33 : personne ne sait ce qui était exploré
 var planete := ""  # monde du système solaire, vide sur Terre
 var relief := "terres"
 var _ciel := AStarGrid2D.new()
@@ -181,6 +184,51 @@ func vision(e: Entite) -> int:
 	## Cases visibles, nuit et météo comprises.
 	var v: int = carac(e)["vision"]
 	return v if _vue == 100 else maxi(2, (v * _vue + 50) / 100)
+
+func _decouvrir(j: int) -> void:
+	## Ce que ses unités et ses bâtiments voient reste connu. Un même regard ne se refait jamais.
+	if connu.size() != n * n:
+		connu.resize(n * n)
+	while _regards.size() < joueurs.size():
+		_regards.append({})
+	var faits: Dictionary = _regards[j]
+	var bit := 1 << j
+	for l in [unites[j], batiments[j]]:
+		for e in l:
+			var r: int = vision(e) if e.fini else 2
+			var cx: int = e.x / CASE
+			var cy: int = e.y / CASE
+			var cle := (cy * n + cx) * 32 + r
+			if faits.has(cle):
+				continue
+			faits[cle] = true
+			var r2 := r * r + r
+			var l2 := 0  # demi-largeur de la ligne, sans racine : le calcul reste entier
+			for dy in range(r, -1, -1):
+				while (l2 + 1) * (l2 + 1) <= r2 - dy * dy:
+					l2 += 1
+				for y in ([cy] if dy == 0 else [cy - dy, cy + dy]):
+					if y >= 0 and y < n:
+						for i in range(y * n + maxi(0, cx - l2), y * n + mini(n - 1, cx + l2) + 1):
+							connu[i] |= bit
+
+func connait(j: int, x: int, y: int) -> bool:
+	## Cette case est-elle sortie du brouillard, pour lui ou pour un allié ?
+	var c: int = connu[y * n + x] if connu.size() == n * n and x >= 0 and y >= 0 and x < n and y < n else 0
+	if c & (1 << j):
+		return true
+	if c:
+		for k in joueurs.size():
+			if c & (1 << k) and not ennemis(j, k):
+				return true
+	return false
+
+func reveler(j: int) -> void:
+	if connu.size() != n * n:
+		connu.resize(n * n)
+	for i in connu.size():
+		connu[i] |= 1 << j
+	_proches[j] = {}
 
 func _calculer(j: int) -> Dictionary:
 	var x: Dictionary = joueurs[j]
@@ -605,7 +653,14 @@ func techs_de(j: int, type: String) -> Array:
 	## Améliorations que ce bâtiment peut encore rechercher aujourd'hui.
 	return Donnees.technologies.keys().filter(func(x):
 		var d: Dictionary = Donnees.technologies[x]
-		return d["batiment"] == type and d.get("civ", joueurs[j]["civ"]) == joueurs[j]["civ"] and d["age"] <= age_vecu(j) and not x in joueurs[j]["techs"] and not en_recherche(j, x))
+		return d["batiment"] == type and d.get("civ", joueurs[j]["civ"]) == joueurs[j]["civ"] and d["age"] <= age_vecu(j) and not x in joueurs[j]["techs"] and not en_recherche(j, x) and sert(j, x))
+
+func sert(j: int, x: String) -> bool:
+	## Inutile de proposer ce qui n'aurait aucun effet : pas de gibier hors de la Terre, pas d'unité disparue.
+	var d: Dictionary = Donnees.technologies[x]
+	if d.get("terre", false) and planete != "":
+		return false
+	return not d.has("unite") or debloque(j, d["unite"]) or nombre(j, d["unite"]) > 0
 
 func peut_payer(j: int, c: Dictionary) -> bool:
 	for i in NB_RES:
@@ -809,6 +864,8 @@ func _executer(c: Dictionary) -> void:
 					_envoyer_abri(u, b)
 		"alerte":  # tous les villageois courent se cacher
 			for u in unites[j]:
+				if u.type == "villageois":
+					u.peur = 0  # le cor a sonné : on attend la fin de l'alerte
 				if u.type == "villageois" and u.abri == 0 and u.etat != Entite.VERS_ABRI:
 					var refuges: Array = batiments[j].filter(func(b): return places_abri(b) > 0)
 					refuges.sort_custom(func(a, b): return distance(u, a) < distance(u, b) or (distance(u, a) == distance(u, b) and a.id < b.id))
@@ -819,6 +876,8 @@ func _executer(c: Dictionary) -> void:
 		"sortir":  # cible 0 : fin de l'alerte, tout le monde retourne au travail
 			for u in unites[j]:
 				if u.type == "villageois" and not a_bord(u) and u.etat in [Entite.ABRITE, Entite.VERS_ABRI] and (c["cible"] == 0 or c["cible"] == u.abri):
+					u.peur = 0
+					u.brave = tour + Alerte.COURAGE
 					_sortir(u)
 		"batir":  # aider un chantier ou réparer
 			var b: Entite = ents.get(c["cible"])
@@ -1119,6 +1178,9 @@ func _mes_unites(j: int, ids: Array) -> Array:
 	for i in ids:
 		var u: Entite = ents.get(i)
 		if u and u.joueur == j and u.genre == Entite.UNITE and u.mode < Espace.SOUS_TERRE:  # ni sous terre ni en plein saut
+			if u.type == "villageois":
+				u.peur = 0
+				u.brave = tour + Alerte.COURAGE
 			res.append(u)
 	return res
 
@@ -1627,6 +1689,8 @@ func avancer() -> void:
 			elif u.etat == Entite.RODE:
 				_roder(u)
 			elif u.type == "villageois":
+				if (tour + u.id) % 5 == 0 and prudent(u.joueur):
+					Alerte.veiller(self, u)
 				_villageois(u)
 			elif u.type == "pretre" or (u.type == "tisseur" and u.mode == Espace.CONVERSION):
 				_pretre(u)
@@ -1658,6 +1722,8 @@ func avancer() -> void:
 	if tour % 2 == 0:
 		_ecarter()
 	for j in joueurs.size():
+		if tour % 10 == j or _regards.size() <= j:
+			_decouvrir(j)
 		if tour % 60 == j * 7:
 			_proches[j] = {}
 		if tour % 5 == j % 5:
@@ -2044,7 +2110,7 @@ func _lister_proches(j: int) -> void:
 	for i in NB_RES:
 		listes.append([])
 	for g in gisements:
-		if g.quantite <= 0 or g.type in Economie.SANS_BRAS:
+		if g.quantite <= 0 or g.type in Economie.SANS_BRAS or not connait(j, g.cx, g.cy):
 			continue
 		var dd := 1 << 40
 		for b in depots:
@@ -2140,7 +2206,7 @@ func _chercher(u: Entite, metier: int) -> bool:
 				if dep == null or distance(v, dep) > ((PRES + 2 if sage else 22) if disette else 10) * CASE:
 					continue
 				var d := distance(u, v) + distance(v, dep) * 2 + (0 if disette else 5000)
-				if d < md and not (sage and dangereux(u.joueur, v)):
+				if d < md and connait(u.joueur, v.x / CASE, v.y / CASE) and not (sage and dangereux(u.joueur, v)):
 					var deja := 0
 					for w in unites[u.joueur]:
 						deja += 1 if w.cible == v.id else 0
@@ -2178,7 +2244,7 @@ func _chercher_partout(u: Entite, metier: int, seul: Entite = null) -> String:
 	var l := []
 	var complets := 0
 	for g in ([seul] if seul else gisements):
-		if g.quantite <= 0 or g.type in Economie.SANS_BRAS or g.genre != Entite.GISEMENT or _metier_de(g) != metier:
+		if g.quantite <= 0 or g.type in Economie.SANS_BRAS or g.genre != Entite.GISEMENT or _metier_de(g) != metier or (seul == null and not connait(u.joueur, g.cx, g.cy)):
 			continue
 		var dep := depot_proche(u.joueur, g)
 		var dd := distance(g, dep) if dep else 0
@@ -2302,7 +2368,7 @@ func _vers_depot(u: Entite) -> bool:
 func _appeler_batisseurs(b: Entite, n: int) -> void:
 	var dispo := []
 	for u in unites[b.joueur]:
-		if u.type == "villageois" and not u.etat in [Entite.VERS_CHANTIER, Entite.CONSTRUIT, Entite.MARCHE, Entite.ASSAUT, Entite.VERS_ABRI, Entite.ABRITE]:
+		if u.type == "villageois" and not u.etat in [Entite.VERS_CHANTIER, Entite.CONSTRUIT, Entite.MARCHE, Entite.ASSAUT, Entite.VERS_ABRI, Entite.ABRITE, Entite.BLOTTI]:
 			dispo.append([distance(u, b), u.id])
 	dispo.sort()
 	for i in mini(n, dispo.size()):
@@ -2349,6 +2415,8 @@ func _villageois(u: Entite) -> void:
 				u.abri = 0
 			elif tour % 10 == 0:
 				u.pv = mini(u.pv_max, u.pv + u.pv_max / 50)
+		Entite.BLOTTI:
+			_avancer(u)
 		Entite.ATTAQUE:
 			_combattre(u)
 		Entite.VERS_GISEMENT:
@@ -2552,7 +2620,7 @@ func _pecheur(u: Entite) -> void:
 				var mieux: Entite = null
 				var md := 1 << 60
 				for g in gisements:
-					if g.type == "poisson" and g.quantite > 0:
+					if g.type == "poisson" and g.quantite > 0 and connait(u.joueur, g.cx, g.cy):
 						var d := distance(u, g)
 						for v in unites[u.joueur]:
 							if v != u and v.gisement == g.id:
@@ -3546,10 +3614,8 @@ func _frapper(a: Entite, v: Entite, c: Dictionary) -> void:
 	evenements.append({"t": "tir" if c["portee"] > 2000 else "coup", "son": c.get("son", ["fronde", "arc", "arc", "arc", "fusil", "fusil", "mitraille", "mitraille", "mitraille", "laser"][mini(9, joueurs[maxi(0, a.joueur)]["age"])]), "de": a.id, "vers": v.id, "x": a.x, "y": a.y, "x2": v.x, "y2": v.y, "j": a.joueur, "cj": v.joueur})
 	if a.joueur < 0 and v.joueur >= 0 and v.pv > 0 and v.genre == Entite.UNITE and mission.is_empty():
 		_secourir(v, a)
-	if v.pv > 0 and v.type == "villageois" and v.joueur >= 0 and v.etat in [Entite.VERS_GISEMENT, Entite.RECOLTE] and v.metier >= 0 and prudent(v.joueur):
-		var chez := depot_proche(v.joueur, v)
-		if chez and distance(v, chez) > ABRI_SUR * CASE:
-			_rapporter(v)  # attaqué loin de tout : il rentre, et cherchera ailleurs
+	if v.pv > 0 and v.type == "villageois" and v.joueur >= 0 and prudent(v.joueur) and v.abri == 0 and not v.etat in Alerte.OCCUPES and v.etat != Entite.ATTAQUE and a.genre == Entite.UNITE:
+		Alerte.fuir(self, v, a)  # frappé : plus question d'attendre
 	if v.pv <= 0:
 		if not deja:
 			if v.leurre == 0:
@@ -3712,7 +3778,7 @@ func sauver() -> Dictionary:
 		ordre.append(l.map(func(e): return e.id))
 	return {"version": VERSION, "tour": tour, "n": n, "pop_max": pop_max, "departs": departs.duplicate(), "graine": graine, "rng": rng.state,
 		"joueurs": joueurs.duplicate(true), "ents": liste, "ordre": ordre, "prochain_id": prochain_id, "eau": eau.duplicate(), "bots": bs,
-		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "apres": apres, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true), "glaces": glaces.duplicate(), "puits": puits.duplicate(true), "portails": portails.duplicate(true)}
+		"gagnant": gagnant, "inaccessibles": inaccessibles.duplicate(), "mission": mission.duplicate(true), "planete": planete, "apres": apres, "relief": relief, "climat": climat, "faune": faune, "faune_but": faune_but, "proches": _proches.duplicate(true), "commandes": _commandes.duplicate(true), "missiles": missiles.duplicate(true), "glaces": glaces.duplicate(), "puits": puits.duplicate(true), "portails": portails.duplicate(true), "connu": connu.compress(FileAccess.COMPRESSION_DEFLATE) if connu.size() else connu}
 
 static func charger(d: Dictionary) -> Simulation:
 	if d.get("version", 0) != VERSION:
@@ -3736,6 +3802,9 @@ static func charger(d: Dictionary) -> Simulation:
 	s.puits = d.get("puits", [])
 	s.portails = d.get("portails", [])
 	s.glaces = d.get("glaces", {})
+	if d.get("connu", PackedByteArray()).size() > 0:
+		s.connu = d["connu"].decompress(s.n * s.n, FileAccess.COMPRESSION_DEFLATE)
+	s.oublie = not d.has("connu")
 	for p in s.glaces:
 		Espace.figer(s, p)
 	for j in s.joueurs.size():

@@ -138,7 +138,7 @@
    ]
   ]
  },
- "silex": {
+ "silex": {"terre": true, 
   "batiment": "depot",
   "age": 0,
   "nom": "Couteaux de silex",
@@ -200,7 +200,7 @@
    ]
   ]
  },
- "fumoir": {
+ "fumoir": {"terre": true, 
   "batiment": "depot",
   "age": 2,
   "nom": "Fumoir",
@@ -1229,7 +1229,7 @@
    "parefeu": 60
   }
  },
- "essaim": {
+ "essaim": {"unite": "drone", 
   "batiment": "serveur",
   "age": 8,
   "nom": "Intelligence en essaim",

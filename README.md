@@ -2,7 +2,7 @@
 
 Jeu de stratégie en temps réel pour mobile : on part de l'âge de pierre, et on ira jusqu'à la conquête spatiale. Hors ligne, sans achat intégré, sans minuteur d'attente.
 
-**État : version d'essai 0.32.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
+**État : version d'essai 0.33.** Quinze âges (les cinq derniers s'ouvrent en finissant la campagne), six civilisations avec chacune ses deux unités uniques, un didacticiel, une campagne de trente missions, huit mondes à conquérir dans le système solaire, et des parties à plusieurs sur le même Wi-Fi.
 
 Les sauvegardes de la 0.3 ne se rechargent pas depuis la 0.4.
 
@@ -72,6 +72,8 @@ Télécharge `everflame-kingdom.apk` dans la [version d'essai](https://github.co
 **Passagers :** le transport (10, montures et engins compris) par la mer ; par les airs et seulement à pied, la montgolfière (3), l'hélicoptère (5) et l'avion de transport (10, parachutés). `_embarquer` dans `sim/simulation.gd`.
 
 **Économie :** chaque époque a sa ressource clé (`vedette` dans `data/ressources.json`) : métal au bronze et au fer, or au médiéval et à la Renaissance, énergie ensuite. Elle domine le prix des guerriers et de l'évolution, et le compteur doré suit, lui, ce que le joueur dépense et met en attente (`utile`). Un guerrier coûte trois ressources au plus. Un enclos rapporte environ le tiers d'un villageois. Paniers, serpettes, couteaux de silex et fumoir (dépôt) accélèrent baies et viande.
+
+**Brouillard et alerte :** `Simulation.connu` retient, joueur par joueur, les cases sorties du brouillard. Personne, bot compris, n'envoie de lui-même un villageois vers un gisement inconnu ; les bots envoient un éclaireur. Quand l'ennemi approche, les villageois du joueur réparent leurs défenses, s'abritent ou s'enfuient (`sim/alerte.gd`), puis reprennent leur travail.
 
 **Nom et progression :** l'identifiant Android (`io.github.tidus84000.everflamekingdom`, depuis la 0.23) et la clé de signature ne doivent plus changer : c'est ce qui permet à une mise à jour de garder les parties et la campagne. Pour passer d'une version plus ancienne à la 0.23, sauvegarder sa progression dans un fichier depuis l'ancienne application (Réglages, « Ma progression »), installer la nouvelle, y restaurer le fichier, puis seulement désinstaller l'ancienne.
 

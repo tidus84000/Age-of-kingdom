@@ -56,6 +56,10 @@ func _init() -> void:
 		ok = _paliers()
 	elif a[0] == "rovers":
 		ok = _rovers()
+	elif a[0] == "alertes":
+		ok = _alertes()
+	elif a[0] == "brouillard":
+		ok = _brouillard()
 	elif a[0] == "prudents":
 		ok = _prudents()
 	elif a[0] == "quais":
@@ -484,6 +488,8 @@ func _verifier() -> bool:
 	ok = _pionniers() and ok
 	ok = _quais() and ok
 	ok = _prudents() and ok
+	ok = _brouillard() and ok
+	ok = _alertes() and ok
 	# 5. Les dix âges s'enchaînent
 	for i in 9:
 		s.joueurs[0]["stock"] = [9000, 9000, 9000, 9000, 9000, 9000]
@@ -1269,6 +1275,85 @@ func _quais() -> bool:
 			break
 	return _dire("bateau à trois cases de la rive : %d embarquements complets sur %d" % [pris, essais], essais > 0 and pris == essais)
 
+func _alertes() -> bool:
+	## L'ennemi arrive : on répare, on s'abrite ou l'on court vers un bâtiment défensif, puis on reprend son travail.
+	var ok := true
+	for age in [0, 3, 7]:
+		var s := Simulation.nouvelle(12, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": age, "relief": "terres"})
+		for p in s._places(s.departs[0] + Vector2i(4, 4), 14):
+			s._creer_unite("villageois", 0, p)
+		for i in 300:
+			s.avancer()
+		var gens: Array = s.unites[0].filter(func(u): return u.type == "villageois")
+		var nb := gens.size()
+		var avant := gens.filter(func(u): return u.metier >= 0).size()
+		var f: Entite = s.batiments[0].filter(func(b): return b.type == "foyer")[0]
+		for p in s._places(s.departs[0] + Vector2i(6, 6), 5):
+			var m := s._creer_unite("melee", 1, p)
+			m.consigne = Entite.ZONE
+			m.poste = Vector2i(f.x + 5000, f.y + 5000)
+		var caches := 0
+		for i in 250:
+			s.avancer()
+			caches = maxi(caches, gens.filter(func(u): return u.pv > 0 and u.abri > 0).size())
+		var perdus := gens.filter(func(u): return u.pv <= 0).size()
+		for u in s.unites[1].duplicate():
+			u.pv = 0
+		s._morts = true
+		for i in 400:
+			s.avancer()
+		var apres: int = s.unites[0].filter(func(u): return u.type == "villageois" and u.metier >= 0).size()
+		ok = _dire("alerte, âge %d : %d abrités sur %d, %d perdus, %d au travail avant, %d après" % [age, caches, nb, perdus, avant, apres], caches >= 8 and perdus <= nb / 4 and apres >= (nb - perdus) * 8 / 10) and ok
+	# Une tour abîmée, l'ennemi encore loin : on la répare
+	var s := Simulation.nouvelle(12, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 3, "relief": "terres"})
+	Mission._poser(s, 0, "tour", s.departs[0] + Vector2i(1, 1), 7)
+	var tour_: Entite = s.batiments[0].filter(func(b): return b.type == "tour")[0]
+	tour_.pv = tour_.pv_max / 2
+	var la := s._places(s.case_de(tour_), 1)[0] as Vector2i
+	var u := s._creer_unite("villageois", 0, la)
+	var loin: Vector2i = s._places(la + Vector2i(signi(s.n / 2 - la.x), signi(s.n / 2 - la.y)) * 4, 1)[0]
+	var m := s._creer_unite("tir", 1, loin)
+	m.recharge = 100000
+	m.fige = 100000
+	m.consigne = Entite.TENIR
+	for i in 30:
+		s.avancer()
+	ok = _dire("alerte : la tour abîmée est réparée", s.unites[0].any(func(x): return x.cible == tour_.id and x.etat in [Entite.VERS_CHANTIER, Entite.CONSTRUIT])) and ok
+	# Un ordre du joueur passe d'abord
+	s.commander({"j": 0, "t": "aller", "ids": [u.id], "x": m.x, "y": m.y})
+	for i in 10:
+		s.avancer()
+	ok = _dire("alerte : un ordre passe avant la peur", u.etat == Entite.MARCHE or u.brave > s.tour) and ok
+	return ok
+
+func _brouillard() -> bool:
+	## Personne, bot compris, ne part récolter dans ce qu'il n'a pas encore vu.
+	var ok := true
+	var fautes := 0
+	var vus := 0
+	var gagne := 0
+	for g in 4:
+		var s := Simulation.nouvelle(60 + g, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 3}], {"taille": 64, "age": [0, 1, 3, 6][g], "relief": "terres"})
+		s.avancer()
+		var avant := s.connu.count(0)
+		for i in 5000:
+			s.avancer()
+			if i % 10 == 0:
+				for j in 2:
+					for u in s.unites[j]:
+						var q: Entite = s.ents.get(u.gisement)
+						if q and q.genre == Entite.GISEMENT:
+							vus += 1
+							fautes += int(not s.connait(j, q.cx, q.cy))
+		gagne += int(s.connu.count(0) < avant)
+		if g == 0:
+			var t := Simulation.charger(s.sauver())
+			ok = _dire("brouillard : gardé dans la sauvegarde", t.connu == s.connu and t.empreinte() == s.empreinte()) and ok
+	ok = _dire("brouillard : %d récoltes dans l'inconnu sur %d" % [fautes, vus], fautes == 0 and vus > 1000 and gagne == 4) and ok
+	var s := Simulation.nouvelle(3, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 12, "planete": "mercure", "apres": true})
+	var terre := Simulation.nouvelle(3, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 3})
+	return _dire("pas de chasse à améliorer hors de la Terre", not "silex" in s.techs_de(0, "depot") and not "fumoir" in s.techs_de(0, "depot") and "paniers" in s.techs_de(0, "depot") and "silex" in terre.techs_de(0, "depot")) and ok
+
 func _prudents() -> bool:
 	## Les villageois du joueur travaillent près de chez eux, et laissent les endroits dangereux.
 	var ok := true
@@ -1296,6 +1381,7 @@ func _prudents() -> bool:
 	ok = _dire("villageois : loin de chez eux %d fois sur %d, sans travail %d fois" % [loin, vus, oisifs], loin * 200 < vus and oisifs * 20 < vus) and ok
 	# Un ennemi s'installe à côté d'un gisement éloigné : on n'y retourne pas tout seul
 	var s := Simulation.nouvelle(4, [{"civ": "europe", "niveau": 0}, {"civ": "inde", "niveau": 0}], {"taille": 64, "age": 3, "relief": "terres"})
+	s.reveler(0)
 	s._lister_proches(0)
 	var cible: Entite = null
 	for l in 6:
@@ -2005,7 +2091,7 @@ func _chasse() -> bool:
 		for g in s.gisements:
 			if g.type == "baies" and loin:
 				g.quantite = 0
-		s._proches[0] = {}
+		s.reveler(0)
 		for p in s._places(Vector2i(f.cx + (14 if f.cx < s.n / 2 else -14), f.cy + (14 if f.cy < s.n / 2 else -14)), 3):
 			s._creer_unite("biche", Simulation.NEUTRE, p)
 		for u in s.unites[0]:

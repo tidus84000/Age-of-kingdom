@@ -3,11 +3,11 @@ extends RefCounted
 ## Unité, bâtiment ou gisement. Positions en millièmes de case (entiers).
 
 enum { UNITE, BATIMENT, GISEMENT }
-enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE, EMBARQUE, DEBARQUE, RODE, COMMERCE }
+enum { REPOS, MARCHE, ASSAUT, ATTAQUE, VERS_GISEMENT, RECOLTE, RAPPORTE, VERS_CHANTIER, CONSTRUIT, VERS_ABRI, ABRITE, EMBARQUE, DEBARQUE, RODE, COMMERCE, BLOTTI }
 
 const CHAMPS := ["id", "genre", "type", "joueur", "x", "y", "px", "py", "pv", "pv_max", "etat", "cible",
 	"chemin", "etape", "dest", "recharge", "metier", "charge", "charge_type", "gisement", "vu_t", "abri", "ancien", "ancien_metier",
-	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger", "releve", "soin_t", "aplomb", "faits", "assaillant", "mode", "mode_t", "prise", "pret", "leurre"]
+	"cx", "cy", "taille", "avance", "fini", "file", "file_t", "ralliement", "quantite", "consigne", "poste", "garde", "panne", "espece", "pourri", "reprise", "ronde", "etudes", "etude_t", "palier", "sens", "levis", "tirs", "fige", "arret", "tri", "brouille", "charges", "a_charger", "releve", "soin_t", "aplomb", "faits", "assaillant", "mode", "mode_t", "prise", "pret", "leurre", "peur", "brave"]
 
 # Consignes permanentes d'une troupe
 enum { LIBRE, PATROUILLE, PROTEGE, ZONE, TENIR }
@@ -70,6 +70,8 @@ var mode_t := 0
 var prise := Vector2i.ZERO  # d'où part un bond ou un tunnel
 var pret := 0  # tour où le pouvoir sera de nouveau disponible
 var leurre := 0  # image sans substance : tour où elle se dissipe
+var peur := 0  # dernier tour où l'ennemi était là, voir Alerte ; 0 : il ne fuit pas
+var brave := 0  # jusqu'à ce tour, l'ordre du joueur passe avant la peur
 var releve := false  # guerrier de terre cuite : déjà tombé une fois
 var tri := 0  # mine : or en cours de tri, en centièmes
 var sens := 0  # 0 : pont le long de x, 1 : le long de y

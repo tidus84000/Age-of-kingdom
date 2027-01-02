@@ -221,13 +221,13 @@ func _commencer() -> void:
 						b.a_charger = 0
 						b.recharge = 0
 		"marche", "debarquer":
-			partie.monde.tout_reveler()
+			_reveler()
 		"jumeaux", "armee", "double", "proteger", "garnir", "ajouter", "epave", "mineur":
 			hud.onglet = ""
 			for u in s.unites[0]:
 				u.consigne = Entite.LIBRE
 			partie.selectionner([])
-			partie.monde.tout_reveler()
+			_reveler()
 			if l[1] == "mineur":
 				_finir(_ma_mine())
 			elif l[1] == "epave" and not s.gisements.any(func(g): return g.type == "epave"):
@@ -248,7 +248,7 @@ func _commencer() -> void:
 		"retrouver":
 			hud.groupes[0] = s.unites[0].filter(func(u): return u.type == "tir").map(func(u): return u.id)
 			partie.selectionner([])
-			partie.monde.tout_reveler()
+			_reveler()
 			partie.centre = Monde.vers_ecran(s.n * 500, s.n * 500)
 			_memo["centre"] = partie.centre
 		"foncer", "repli":
@@ -261,11 +261,11 @@ func _commencer() -> void:
 			for b in s.batiments[0].filter(func(x): return x.type == "hutte").slice(0, 2):
 				b.pv = b.pv_max * 45 / 100
 		"mine":
-			partie.monde.tout_reveler()
+			_reveler()
 			hud.onglet = ""
 			partie.selectionner([])
 		"pont":
-			partie.monde.tout_reveler()
+			_reveler()
 			hud.onglet = ""
 			partie.selectionner([])
 			partie.levis = false
@@ -290,7 +290,7 @@ func _commencer() -> void:
 					for q in [c, c + Vector2i(1, 0)]:
 						if s.peut_placer("mur", q.x, q.y):
 							s._creer_batiment("mur", 1, q.x, q.y, true)
-			partie.monde.tout_reveler()
+			_reveler()
 		"impulsion":
 			var ou: Vector2i = s._places(s.departs[1] + Vector2i(-2, -2), 1)[0]
 			for q in s._places(ou, 3):
@@ -298,7 +298,7 @@ func _commencer() -> void:
 				m.consigne = Entite.TENIR
 				m.recharge = 100000
 				_memo["u"] = m.id
-			partie.monde.tout_reveler()
+			_reveler()
 			for b in s.batiments[0]:
 				if b.type == "serveur":
 					b.recharge = 0  # il vient de servir : on n'attend pas
@@ -843,3 +843,7 @@ func _draw() -> void:
 	draw_colored_polygon(pts, Style.OCRE)
 	pts.append(pts[0])
 	draw_polyline(pts, Style.FOND, 3, true)
+
+func _reveler() -> void:
+	partie.monde.tout_reveler()
+	partie.sim.reveler(0)

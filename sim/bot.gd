@@ -52,10 +52,50 @@ func reflechir(s: Simulation) -> void:
 	_observer(s)
 	_economie(s)
 	_armee(s)
+	_reconnaitre(s)
 	if s.age_vecu(j) >= 7 and r["cadence"] < 40:
 		_frapper_loin(s)
 	if s.port_possible():
 		_marine(s)
+
+func _reconnaitre(s: Simulation) -> void:
+	## Comme un joueur, il doit sortir du brouillard les alentours de chez lui avant d'y récolter.
+	if s.tour < memoire.get("eclaire_t", 0) or s.batiments[j].is_empty():
+		return
+	memoire["eclaire_t"] = s.tour + 60
+	var qui: Entite = s.ents.get(memoire.get("eclaireur", 0))
+	if qui and qui.pv > 0 and qui.abri == 0 and qui.etat != Entite.REPOS and memoire.get("eclaire_fin", 0) > s.tour:
+		return  # en route
+	var d: Vector2i = s.departs[j] + Vector2i(1, 1)
+	var chez: int = s._sols.get(s._places(d, 1, s.grille)[0], 0)
+	var but := Vector2i(-1, -1)
+	for r in [9, 13, 17, 21, 25]:
+		for k in 16:
+			var p := d + Vector2i(r * COS[k] / 100, r * COS[(k + 12) % 16] / 100)
+			if but.x < 0 and s.dedans(p) and not s.connait(j, p.x, p.y) and s._sols.get(p, -1) == chez and not s.grille.is_point_solid(p) and not memoire.get("vains", {}).has(p):
+				but = p
+	if but.x < 0:
+		memoire["eclaire_t"] = s.tour + 600
+		return
+	if qui == null or qui.pv <= 0 or qui.abri > 0 or qui.joueur != j:
+		qui = null
+		for u in s.unites[j]:
+			if s.est_militaire(u) and u.abri == 0 and u.etat == Entite.REPOS and Simulation.milieu(u.type) == 0 and (qui == null or u.type == "monte"):
+				qui = u
+		if qui == null:  # pas encore de soldat : un villageois y va
+			for u in s.unites[j]:
+				if u.type == "villageois" and u.abri == 0 and u.charge == 0 and not u.etat in [Entite.CONSTRUIT, Entite.VERS_CHANTIER]:
+					qui = u
+	if qui == null:
+		return
+	if not memoire.has("vains"):
+		memoire["vains"] = {}
+	memoire["vains"][but] = true  # jamais deux fois la même case
+	memoire["eclaireur"] = qui.id
+	memoire["eclaire_fin"] = s.tour + 300
+	_ordre(s, {"t": "aller", "ids": [qui.id], "x": but.x * 1000 + 500, "y": but.y * 1000 + 500})
+
+const COS := [100, 92, 71, 38, 0, -38, -71, -92, -100, -92, -71, -38, 0, 38, 71, 92]
 
 func _observer(s: Simulation) -> void:
 	## Retient les bâtiments vus et la composition des armées adverses visibles.
@@ -143,7 +183,7 @@ func _economie(s: Simulation) -> void:
 	# Nourriture : des champs avant que les baies ne manquent
 	var reste := 0
 	for g in s.gisements:
-		if Simulation._metier_de(g) == 0 and s.distance(g, foyer) < 11000 and s.inaccessibles.get(g.id, 0) <= s.tour:
+		if Simulation._metier_de(g) == 0 and s.distance(g, foyer) < 11000 and s.inaccessibles.get(g.id, 0) <= s.tour and s.connait(j, g.cx, g.cy):
 			reste += g.quantite / 1000
 	var champs := s.nombre(j, "champ")
 	var besoin: int = clampi((vill * 45 / 100 + 1) / s.stats[j]["champ"]["places"], 0, 8)
@@ -260,7 +300,7 @@ func _rechercher(s: Simulation, vill: int, guerriers: int) -> bool:
 		return false
 	for x in TECHS:
 		var d: Dictionary = Donnees.technologies[x]
-		if d["age"] > s.age_vecu(j) or d.get("civ", s.joueurs[j]["civ"]) != s.joueurs[j]["civ"] or x in s.joueurs[j]["techs"]:
+		if d["age"] > s.age_vecu(j) or d.get("civ", s.joueurs[j]["civ"]) != s.joueurs[j]["civ"] or x in s.joueurs[j]["techs"] or not s.sert(j, x):
 			continue
 		for b in s.batiments[j]:
 			if b.type == d["batiment"] and b.fini and b.etudes.is_empty() and not s.en_recherche(j, x):
@@ -384,7 +424,7 @@ func _exploiter(s: Simulation, foyer: Entite, vill: int, chantiers: Dictionary) 
 		var mieux := Vector2i(-1, -1)
 		var md: int = (17 if x[0] != "plateforme" else 40) * 1000
 		for g in s.gisements:
-			if g.type in Economie.EXPLOITATIONS[x[0]] and s.ressource_ouverte(j, Simulation._metier_de(g)):
+			if g.type in Economie.EXPLOITATIONS[x[0]] and s.connait(j, g.cx, g.cy) and s.ressource_ouverte(j, Simulation._metier_de(g)):
 				# D'abord ce qui manque : le métal et l'or avant la pierre
 				var d: int = s.distance(g, foyer) + (stock[Simulation._metier_de(g)] * 10 if x[0] == "mine" else 0)
 				if d < md:
@@ -793,7 +833,7 @@ func _marine(s: Simulation) -> void:
 	if port.file.is_empty():
 		var pecheurs: int = 0
 		for g in s.gisements:
-			if g.type == "poisson":
+			if g.type == "poisson" and s.connait(j, g.cx, g.cy):
 				pecheurs += 1
 		pecheurs = mini(mini(4, r["villageois"] / 5), pecheurs)
 		if s.nombre(j, "peche") < pecheurs:

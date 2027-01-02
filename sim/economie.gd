@@ -480,4 +480,9 @@ static func prospecter(s: Simulation, j: int) -> void:
 				_poser(s, type, p, Donnees.ressources["gisements"][type]["quantite"])
 				neufs.append(p)
 	s._proches[j] = {}
+	for c in cases + neufs:
+		for x in range(maxi(0, c.x - 1), mini(s.n, c.x + 2)):
+			for y in range(maxi(0, c.y - 1), mini(s.n, c.y + 2)):
+				if s.connu.size() == s.n * s.n:
+					s.connu[y * s.n + x] |= 1 << j
 	s.evenements.append({"t": "prospection", "j": j, "cases": cases + neufs, "neufs": neufs})

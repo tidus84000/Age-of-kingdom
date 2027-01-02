@@ -69,6 +69,17 @@ func _ready() -> void:
 		monde.vus = etat_vue["vus"]
 		centre = etat_vue["centre"]
 		zoom = etat_vue["zoom"]
+		if sim.oublie and reseau == null:
+			# Partie d'avant la 0.33 : le joueur garde ce qu'il a exploré, les autres ce qu'ils savaient
+			sim.oublie = false
+			for j in sim.joueurs.size():
+				if j != moi:
+					sim.reveler(j)
+			for i in mini(monde.explore.size(), sim.n * sim.n):
+				if monde.explore[i] == 0:
+					sim.connu[i] &= ~(1 << moi)
+				else:
+					sim.connu[i] |= 1 << moi
 	monde._ready_brouillard()
 	var c := CanvasLayer.new()
 	add_child(c)
@@ -316,7 +327,7 @@ func _evenements() -> void:
 					hud.message("Aucun villageois disponible" if ev["plein"] else {
 						"complet": "%s : tous les gisements et les mines proches ont déjà leurs ouvriers. Bâtis une mine ou un dépôt ailleurs" % Donnees.ressources["noms"][ev["vers"]],
 						"bloque": "%s : il y en a, mais un mur, une forêt ou l'eau barre la route" % Donnees.ressources["noms"][ev["vers"]],
-						"aucun": "Plus de gisement sûr (%s) près de tes dépôts : bâtis-en un ailleurs, ou montre du doigt où aller" % r}[ev.get("raison", "aucun")], Style.ROUGE)
+						"aucun": "%s : aucun gisement sûr et connu près de tes dépôts. Envoie quelqu'un explorer, ou bâtis un dépôt ailleurs" % Donnees.ressources["noms"][ev["vers"]]}[ev.get("raison", "aucun")], Style.ROUGE)
 			"texte":
 				hud.dialogue(ev["qui"], ev["texte"])
 			"objectif":
