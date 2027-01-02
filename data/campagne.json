@@ -1,0 +1,4708 @@
+{
+ "titre": "La Flamme et l'Étoile",
+ "intro": "La nuit du premier feu, une étoile est tombée. Le clan a promis de la ramener là-haut. Il lui faudra dix mille ans. Le Clan de la Cendre, lui, veut un ciel noir et des yeux baissés.",
+ "missions": [
+  {
+   "cle": "premier_feu",
+   "nom": "Le premier feu",
+   "age": 0,
+   "age_max": 0,
+   "taille": 48,
+   "graine": 11,
+   "temps_or": 420,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      250,
+      200,
+      120,
+      0,
+      0,
+      0
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "villageois",
+     "n": 8,
+     "texte": "Compter 8 villageois"
+    },
+    {
+     "type": "nombre",
+     "quoi": "hutte",
+     "n": 2,
+     "texte": "Construire 2 huttes"
+    },
+    {
+     "type": "nombre",
+     "quoi": "camp",
+     "n": 1,
+     "texte": "Construire un camp de guerre"
+    },
+    {
+     "type": "tuer",
+     "quoi": "mammouth",
+     "n": 1,
+     "texte": "Chasser un mammouth"
+    }
+   ],
+   "bonus": {
+    "type": "tuer",
+    "quoi": "mammouth",
+    "n": 2,
+    "fin": true,
+    "texte": "Chasser 2 mammouths"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ama",
+     "texte": "La braise tient bon. Forme des villageois, il nous faut des bras. L'étoile attendra : elle a l'air patiente."
+    },
+    {
+     "apres": 1,
+     "qui": "Ama",
+     "texte": "Un toit pour chacun. Le clan respire enfin. La nuit, tout le monde regarde vers les collines."
+    },
+    {
+     "apres": 2,
+     "qui": "Ama",
+     "texte": "Six lanciers viendront à bout d'un mammouth. À quatre, c'est lui qui mange."
+    }
+   ],
+   "fin": "Le mammouth a nourri tout le clan. Sur sa défense, Ama grave la première image de notre histoire : un feu, et une étoile qui tombe.",
+   "rang": 0,
+   "apprend": "Récolter, former et construire",
+   "recit": "Cette nuit, le clan a gardé son feu jusqu'au matin. Et au moment où la flamme a pris, une étoile est tombée derrière les collines. Ama veut aller voir. Mais on ne part pas le ventre vide.",
+   "heritage": "Le feu : sans lui, rien ne monte."
+  },
+  {
+   "cle": "mains_habiles",
+   "nom": "Les mains habiles",
+   "age": 0,
+   "age_max": 0,
+   "taille": 64,
+   "graine": 171,
+   "rang": 21,
+   "apprend": "Les améliorations : touche un bâtiment, puis choisis sa recherche",
+   "temps_or": 480,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      250,
+      260,
+      160,
+      0,
+      0,
+      0
+     ],
+     "unites": {
+      "lance": 2
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "depot",
+     "n": 1,
+     "texte": "Bâtir un dépôt"
+    },
+    {
+     "type": "tech",
+     "n": 2,
+     "texte": "Étudier 2 améliorations au dépôt"
+    },
+    {
+     "type": "stock",
+     "quoi": "nourriture",
+     "n": 700,
+     "texte": "Mettre 700 de nourriture de côté"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "villageois",
+    "n": 12,
+    "fin": true,
+    "texte": "Compter aussi 12 villageois"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ama",
+     "texte": "Pose un dépôt tout près des baies. Moins de marche, plus de confiture pour la route."
+    },
+    {
+     "apres": 0,
+     "qui": "Ama",
+     "texte": "Maintenant, touche ce dépôt. Les paniers tressés aident à cueillir, les couteaux de silex à découper le gibier."
+    },
+    {
+     "apres": 1,
+     "qui": "Ama",
+     "texte": "Tu vois ? La même main, mais mieux outillée. Chaque bâtiment a ses secrets : pense à les toucher."
+    }
+   ],
+   "fin": "Les sacs sont prêts. Ama appelle ça la paresse intelligente : réfléchir une fois pour porter moins longtemps.",
+   "recit": "L'étoile est tombée loin. Pour marcher plusieurs jours, il faut des paniers, des couteaux et des réserves. Ama dit qu'on n'attrape pas une étoile à mains nues.",
+   "heritage": "Les outils : une fusée, c'est un silex très amélioré."
+  },
+  {
+   "cle": "grande_chasse",
+   "nom": "L'étoile tombée",
+   "age": 0,
+   "age_max": 0,
+   "taille": 64,
+   "graine": 113,
+   "temps_or": 600,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      150,
+      250,
+      150,
+      0,
+      0,
+      0
+     ],
+     "unites": {
+      "lance": 2
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "tuer",
+     "quoi": [
+      "cerf",
+      "biche"
+     ],
+     "n": 4,
+     "texte": "Chasser 4 cerfs ou biches pour la route"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 3,
+     "ou": [
+      70,
+      30
+     ],
+     "rayon": 5,
+     "texte": "Mener 3 villageois à l'étoile tombée"
+    },
+    {
+     "type": "nombre",
+     "quoi": "depot",
+     "n": 1,
+     "texte": "Bâtir un dépôt près des proies"
+    },
+    {
+     "type": "stock",
+     "quoi": "nourriture",
+     "n": 800,
+     "texte": "Réunir 800 de nourriture avant la neige"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "temps",
+     "n": 840,
+     "texte": "La neige est tombée, et les réserves sont vides."
+    }
+   ],
+   "bonus": {
+    "type": "tuer",
+    "quoi": "mammouth",
+    "n": 1,
+    "fin": true,
+    "texte": "Chasser aussi un mammouth"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Toma, chasseur",
+     "texte": "Les cerfs détalent au premier bruit. Envoie deux ou trois chasseurs, pas un seul."
+    },
+    {
+     "apres": 0,
+     "qui": "Toma, chasseur",
+     "texte": "De quoi marcher. Choisis trois villageois et suis le trait doré. Prends des lances : je ne suis pas le seul curieux, il y a des loups."
+    },
+    {
+     "apres": 1,
+     "qui": "Ama",
+     "texte": "Une pierre. Elle est chaude, et elle brille… Elle est tombée de là-haut. Alors, il y a un là-haut."
+    },
+    {
+     "apres": 1,
+     "qui": "Toma, chasseur",
+     "texte": "On la porte à tour de rôle. Maintenant, un dépôt près des troupeaux : la viande est lourde, et mes jambes aussi."
+    },
+    {
+     "t": 600,
+     "qui": "Ama",
+     "texte": "Je sens la neige. Il ne reste plus beaucoup de temps."
+    }
+   ],
+   "fin": "La neige tombe sur des réserves pleines. Au milieu de la hutte, la pierre éclaire les visages. Ama promet : « Un jour, quelqu'un la ramènera chez elle. »",
+   "rang": 2,
+   "apprend": "Explorer, chasser, et poser un dépôt près des proies",
+   "recit": "Trois jours de marche, et la voilà : une fumée droite, au milieu d'une clairière où rien ne bouge. Toma guide les chasseurs. La neige arrive aussi. Il faudra faire vite, et garder de quoi manger.",
+   "decor": [
+    {
+     "quoi": "etoile",
+     "ou": [
+      70,
+      30
+     ]
+    }
+   ],
+   "heritage": "L'Éclat : une pierre du ciel, et une promesse."
+  },
+  {
+   "cle": "nuit_cendre",
+   "nom": "La nuit de la Cendre",
+   "age": 0,
+   "age_max": 1,
+   "taille": 48,
+   "graine": 23,
+   "temps_or": 660,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      350,
+      350,
+      200,
+      0,
+      0,
+      0
+     ],
+     "unites": {
+      "lance": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "age",
+     "n": 1,
+     "texte": "Entrer dans l'âge du bronze"
+    },
+    {
+     "type": "survivre",
+     "n": 600,
+     "texte": "Tenir jusqu'à l'aube"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "tour",
+    "n": 2,
+    "fin": true,
+    "texte": "Avoir 2 tours debout à l'aube"
+   },
+   "vagues": [
+    {
+     "t": 150,
+     "de": 1,
+     "unites": {
+      "melee": 3
+     }
+    },
+    {
+     "t": 270,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 2
+     }
+    },
+    {
+     "t": 390,
+     "de": 1,
+     "unites": {
+      "lance": 4,
+      "tir": 3
+     }
+    },
+    {
+     "t": 500,
+     "de": 1,
+     "unites": {
+      "melee": 6,
+      "tir": 4
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ama",
+     "texte": "Ils viennent pour la pierre. Trace une palissade, et n'oublie pas la porte !"
+    },
+    {
+     "t": 140,
+     "qui": "Guetteur",
+     "texte": "Des torches ! Ils arrivent !"
+    },
+    {
+     "apres": 0,
+     "qui": "Ama",
+     "texte": "La pierre était pleine de métal, et il coule comme de l'eau. Plus rien ne sera comme avant."
+    }
+   ],
+   "permis": [
+    "mur",
+    "porte",
+    "tour"
+   ],
+   "fin": "L'aube se lève sur des torches éteintes. La Cendre repart, mais elle sait où dort l'étoile.",
+   "rang": 1,
+   "apprend": "Changer d'âge et tenir derrière un mur",
+   "recit": "La pierre du ciel brille quand la nuit est claire. Un autre clan l'a vue aussi. Pour ceux de la Cendre, une étoile qui tombe est un avertissement : il faut l'éteindre, et tous ceux qui la regardent avec.",
+   "heritage": "Le métal : tombé du ciel, il y retournera."
+  },
+  {
+   "cle": "gens_du_lac",
+   "nom": "Les gens du lac",
+   "age": 1,
+   "age_max": 1,
+   "taille": 64,
+   "graine": 127,
+   "relief": "lac",
+   "temps_or": 600,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      350,
+      350,
+      200,
+      60,
+      0,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       2
+      ]
+     ],
+     "unites": {
+      "lance": 2,
+      "tir": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "port",
+     "n": 1,
+     "texte": "Bâtir un port"
+    },
+    {
+     "type": "nombre",
+     "quoi": "peche",
+     "n": 4,
+     "texte": "Mettre 4 radeaux à l'eau"
+    },
+    {
+     "type": "stock",
+     "quoi": "nourriture",
+     "n": 1000,
+     "texte": "Réunir 1000 de nourriture"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "peche",
+    "n": 6,
+    "fin": true,
+    "texte": "Posséder 6 radeaux de pêche"
+   },
+   "vagues": [
+    {
+     "t": 210,
+     "chaque": 170,
+     "de": 1,
+     "unites": {
+      "melee": 2,
+      "lance": 2,
+      "tir": 1
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Un port, des radeaux, et le lac te nourrira mieux que dix champs. La nuit, je t'apprendrai à lire l'eau."
+    },
+    {
+     "apres": 0,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Beau ponton. Il penche, mais c'est un beau ponton. L'étoile du nord est juste au bout."
+    },
+    {
+     "t": 200,
+     "qui": "Nalo, pêcheuse",
+     "texte": "De la fumée au bout du lac ! La Cendre trouble l'eau pour cacher les étoiles. Rappelle tes guerriers."
+    }
+   ],
+   "fin": "Nalo t'offre une barque et un secret : une étoile ne bouge jamais. Avec celle-là, on ne se perd plus.",
+   "rang": 4,
+   "apprend": "Le port et la pêche",
+   "recit": "Au bord du lac, Nalo connaît les étoiles par leur reflet. Certaines se couchent toujours au même endroit : en les suivant, elle rentre au port en pleine nuit.",
+   "heritage": "L'étoile du nord : toute fusée doit savoir où elle va."
+  },
+  {
+   "cle": "moutons",
+   "nom": "Le berger qui comptait",
+   "age": 1,
+   "age_max": 1,
+   "taille": 64,
+   "graine": 173,
+   "rang": 22,
+   "apprend": "L'enclos nourrit sans villageois ; la cloche met tout le monde à l'abri",
+   "temps_or": 600,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      300,
+      420,
+      260,
+      120,
+      0,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       2
+      ]
+     ],
+     "unites": {
+      "lance": 4,
+      "tir": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "enclos",
+     "n": 2,
+     "texte": "Construire 2 enclos"
+    },
+    {
+     "type": "nombre",
+     "quoi": "tour",
+     "n": 1,
+     "texte": "Bâtir une tour"
+    },
+    {
+     "type": "abri",
+     "n": 5,
+     "texte": "Mettre 5 villageois à l'abri avec la cloche"
+    },
+    {
+     "type": "survivre",
+     "n": 420,
+     "texte": "Protéger le troupeau"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "enclos",
+    "n": 2,
+    "fin": true,
+    "texte": "Garder 2 enclos debout"
+   },
+   "vagues": [
+    {
+     "t": 180,
+     "chaque": 110,
+     "de": 1,
+     "unites": {
+      "melee": 2,
+      "tir": 1
+     }
+    }
+   ],
+   "permis": [
+    "tour"
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Des moutons ! Ça se pêche comment ? Un enclos rapporte un peu de viande, sans occuper personne."
+    },
+    {
+     "apres": 0,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Le berger veut sa tour. Elle voit loin, on peut s'y cacher, et de là-haut le ciel paraît plus près. De peu."
+    },
+    {
+     "t": 165,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Des voleurs ! Touche la cloche, à droite : les villageois courent s'abriter. Retouche-la quand c'est fini."
+    },
+    {
+     "apres": 2,
+     "qui": "Nalo, pêcheuse",
+     "texte": "Tout le monde est au chaud. Le berger continue de compter. Il en est à deux mille."
+    }
+   ],
+   "fin": "Le compte est bon : trois cent soixante-cinq nuits, et tout recommence. Le berger vient d'inventer l'année. Le mouton noir a ramené une amie.",
+   "recit": "Un berger compte ses moutons le soir, puis il compte les étoiles pour s'endormir. À force, il a remarqué qu'elles tournent. Il voudrait une tour pour mieux voir. Et un enclos, parce que les moutons s'en fichent.",
+   "heritage": "Le calendrier : on ne décolle pas n'importe quel jour."
+  },
+  {
+   "cle": "caravane",
+   "nom": "La caravane du verre",
+   "age": 2,
+   "age_max": 2,
+   "taille": 84,
+   "graine": 133,
+   "temps_or": 360,
+   "camps": [
+    {
+     "equipe": 0,
+     "base": "aucune",
+     "unites": {
+      "villageois": 5,
+      "melee": 4,
+      "lance": 4,
+      "tir": 5,
+      "monte": 3
+     }
+    },
+    {
+     "equipe": 0,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "marche",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "lance": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune",
+     "groupes": [
+      {
+       "ou": [
+        58,
+        30
+       ],
+       "unites": {
+        "lance": 2,
+        "tir": 2
+       }
+      },
+      {
+       "ou": [
+        38,
+        37
+       ],
+       "unites": {
+        "melee": 4,
+        "tir": 2
+       }
+      },
+      {
+       "ou": [
+        58,
+        50
+       ],
+       "unites": {
+        "melee": 4,
+        "tir": 3
+       }
+      },
+      {
+       "ou": [
+        64,
+        67
+       ],
+       "unites": {
+        "monte": 2,
+        "melee": 2,
+        "tir": 2
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 4,
+     "ou": [
+      38,
+      37
+     ],
+     "texte": "Mener 4 porteurs au puits"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 4,
+     "ou": [
+      62,
+      54
+     ],
+     "texte": "Rejoindre le gué"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 4,
+     "camp": 1,
+     "rayon": 6,
+     "texte": "Conduire 4 porteurs à la ville alliée"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "villageois",
+     "n": 4,
+     "texte": "Trop de porteurs sont tombés. La caravane est perdue."
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "villageois",
+    "n": 5,
+    "fin": true,
+    "texte": "Sauver les 5 porteurs"
+   },
+   "vagues": [
+    {
+     "apres": 0,
+     "t": 15,
+     "de": 2,
+     "ou": [
+      14,
+      40
+     ],
+     "unites": {
+      "monte": 2,
+      "melee": 1
+     }
+    },
+    {
+     "apres": 1,
+     "t": 8,
+     "de": 2,
+     "ou": [
+      42,
+      64
+     ],
+     "unites": {
+      "monte": 3,
+      "tir": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Karo, marchande",
+     "texte": "Choisis tes guerriers, puis Consignes, puis Protéger, et touche un porteur : ils ne le lâcheront plus."
+    },
+    {
+     "t": 25,
+     "qui": "Karo, marchande",
+     "texte": "Envoie quelqu'un en éclaireur avant de faire avancer mes porteurs. Ils portent du verre. Du verre !"
+    },
+    {
+     "apres": 0,
+     "qui": "Karo, marchande",
+     "texte": "De l'eau fraîche ! À travers mon vase, j'ai vu des chevaux derrière nous. Très gros. Enfin, non : très près."
+    },
+    {
+     "apres": 1,
+     "qui": "Karo, marchande",
+     "texte": "Le gué ! Attends… ces buissons n'étaient pas là tout à l'heure."
+    }
+   ],
+   "fin": "Le savant a posé deux verres l'un devant l'autre, puis il s'est tu longtemps. « Il y a des montagnes, là-haut. »",
+   "rang": 5,
+   "apprend": "Escorter un groupe fragile",
+   "recit": "Karo transporte cinq vases d'un verre si pur qu'il grossit ce qu'on regarde à travers. Un savant de la ville alliée en donnerait une fortune : il veut voir la Lune de près.",
+   "heritage": "La lentille : la Lune est un endroit, pas une lampe."
+  },
+  {
+   "cle": "cavaliers",
+   "nom": "Les pierres levées",
+   "age": 2,
+   "age_max": 2,
+   "taille": 64,
+   "graine": 179,
+   "rang": 23,
+   "apprend": "Les cavaliers, les consignes, et tenir une position",
+   "temps_or": 600,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      600,
+      450,
+      300,
+      300,
+      0,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ]
+     ],
+     "unites": {
+      "lance": 4,
+      "tir": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune",
+     "groupes": [
+      {
+       "ou": [
+        42,
+        42
+       ],
+       "unites": {
+        "lance": 2,
+        "tir": 2
+       }
+      },
+      {
+       "ou": [
+        72,
+        55
+       ],
+       "unites": {
+        "melee": 3,
+        "tir": 3
+       }
+      },
+      {
+       "ou": [
+        55,
+        24
+       ],
+       "unites": {
+        "melee": 3,
+        "tir": 3,
+        "monte": 2
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "atelier",
+     "n": 1,
+     "texte": "Bâtir un atelier"
+    },
+    {
+     "type": "nombre",
+     "quoi": "monte",
+     "n": 5,
+     "texte": "Former 5 cavaliers"
+    },
+    {
+     "type": "tenir",
+     "ou": [
+      42,
+      42
+     ],
+     "n": 20,
+     "texte": "Reprendre le cercle de l'été"
+    },
+    {
+     "type": "consigne",
+     "quoi": "patrouille",
+     "n": 4,
+     "texte": "Mettre 4 guerriers en patrouille"
+    },
+    {
+     "type": "tenir",
+     "ou": [
+      72,
+      55
+     ],
+     "n": 25,
+     "texte": "Reprendre le cercle de l'hiver"
+    },
+    {
+     "type": "tenir",
+     "ou": [
+      55,
+      24
+     ],
+     "n": 30,
+     "texte": "Tenir le cercle de l'éclipse"
+    }
+   ],
+   "bonus": {
+    "type": "guerriers",
+    "n": 10,
+    "fin": true,
+    "texte": "Garder 10 guerriers en vie"
+   },
+   "vagues": [
+    {
+     "t": 150,
+     "chaque": 100,
+     "de": 1,
+     "unites": {
+      "melee": 2,
+      "tir": 2
+     }
+    },
+    {
+     "apres": 2,
+     "t": 15,
+     "de": 1,
+     "unites": {
+      "monte": 3
+     }
+    },
+    {
+     "apres": 4,
+     "t": 10,
+     "de": 1,
+     "unites": {
+      "monte": 3,
+      "tir": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Karo, marchande",
+     "texte": "Je vends des amulettes d'éclipse. Pour les vendre, il me faut une éclipse. Il te faut des cavaliers, à l'atelier : les cercles sont loin."
+    },
+    {
+     "apres": 1,
+     "qui": "Karo, marchande",
+     "texte": "Au galop ! Chasse-les du premier cercle et restes-y un moment. Le temps ne compte que si l'endroit est vide d'ennemis."
+    },
+    {
+     "apres": 2,
+     "qui": "Karo, marchande",
+     "texte": "Un cercle ! Pour ne pas courir partout, choisis quatre cavaliers, Consignes, Patrouiller, et touche l'autre bout du chemin."
+    },
+    {
+     "apres": 4,
+     "qui": "Karo, marchande",
+     "texte": "Il ne reste que le cercle de l'éclipse. Regarde les ombres : elles ont une drôle de forme."
+    }
+   ],
+   "fin": "Le jour devient nuit, puis redevient jour, à l'heure exacte. La Cendre s'est enfuie. Karo a tout vendu.",
+   "recit": "Trois cercles de pierres disent quand vient l'été, quand vient l'hiver, et quand la Lune mangera le Soleil. C'est ce soir. La Cendre veut les abattre avant. Elles sont loin les unes des autres : il faudra des chevaux.",
+   "decor": [
+    {
+     "quoi": "menhirs",
+     "ou": [
+      42,
+      42
+     ]
+    },
+    {
+     "quoi": "menhirs",
+     "ou": [
+      72,
+      55
+     ]
+    },
+    {
+     "quoi": "menhirs",
+     "ou": [
+      55,
+      24
+     ]
+    }
+   ],
+   "heritage": "L'éclipse : le ciel est une horloge, on sait la lire."
+  },
+  {
+   "cle": "route_or",
+   "nom": "Le miroir d'or",
+   "age": 2,
+   "age_max": 3,
+   "taille": 64,
+   "graine": 37,
+   "temps_or": 900,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      500,
+      400,
+      300,
+      250,
+      0,
+      0
+     ]
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "depot",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "lance": 3,
+      "tir": 3
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "age",
+     "n": 3,
+     "texte": "Entrer dans l'âge médiéval"
+    },
+    {
+     "type": "nombre",
+     "quoi": "marche",
+     "n": 1,
+     "texte": "Bâtir un marché"
+    },
+    {
+     "type": "stock",
+     "quoi": "or",
+     "n": 500,
+     "texte": "Réunir 500 d'or"
+    }
+   ],
+   "bonus": {
+    "type": "detruire",
+    "joueur": 1,
+    "quoi": "camp",
+    "texte": "Détruire le camp de guerre rival"
+   },
+   "vagues": [
+    {
+     "t": 260,
+     "chaque": 190,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 2,
+      "monte": 1
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Karo, marchande",
+     "texte": "L'or dort dans les mines, mais il faut des mineurs aguerris pour l'en tirer. Prépare le prochain âge."
+    },
+    {
+     "apres": 0,
+     "qui": "Karo, marchande",
+     "texte": "Les mines sont à nous ! Bâtis un marché, il rapporte même quand on dort. Le savant, lui, ne dort plus du tout."
+    }
+   ],
+   "fin": "Le miroir est poli. On y voit Saturne, et on dirait qu'elle porte un chapeau. Karo demande si on peut le vendre.",
+   "rang": 2,
+   "apprend": "Le marché et l'or",
+   "recit": "Pour voir plus loin que la Lune, il faut un miroir qui ne rouille jamais. Il n'y a que l'or pour ça. Il en faut beaucoup, et Karo connaît justement quelqu'un : Karo.",
+   "heritage": "L'or : on en couvrira les visières des casques, contre le soleil."
+  },
+  {
+   "cle": "siege",
+   "nom": "Le siège de l'abbaye",
+   "age": 3,
+   "age_max": 3,
+   "taille": 64,
+   "graine": 41,
+   "temps_or": 740,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      900,
+      800,
+      800,
+      500,
+      300,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       5
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "champ",
+       2
+      ],
+      [
+       "tour",
+       3
+      ]
+     ],
+     "rempart": 11,
+     "unites": {
+      "melee": 4,
+      "lance": 4,
+      "tir": 6,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "survivre",
+     "n": 720,
+     "texte": "Tenir jusqu'à l'arrivée des renforts"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "mur",
+    "n": 45,
+    "fin": true,
+    "texte": "Garder 45 pans de muraille debout"
+   },
+   "vagues": [
+    {
+     "t": 60,
+     "de": 1,
+     "unites": {
+      "melee": 6,
+      "tir": 3
+     }
+    },
+    {
+     "t": 170,
+     "de": 1,
+     "unites": {
+      "melee": 6,
+      "lance": 4,
+      "siege": 1
+     }
+    },
+    {
+     "t": 290,
+     "de": 1,
+     "unites": {
+      "monte": 6,
+      "tir": 6
+     }
+    },
+    {
+     "t": 410,
+     "de": 1,
+     "unites": {
+      "melee": 8,
+      "tir": 6,
+      "siege": 1,
+      "belier": 2
+     }
+    },
+    {
+     "t": 530,
+     "de": 1,
+     "unites": {
+      "monte": 7,
+      "lance": 7,
+      "siege": 2
+     }
+    },
+    {
+     "t": 630,
+     "de": 1,
+     "unites": {
+      "melee": 10,
+      "tir": 8,
+      "monte": 4,
+      "siege": 2,
+      "belier": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Capitaine Aude",
+     "texte": "Archers aux murs ! Et que quelqu'un répare cette porte. Derrière nous, il y a tout ce qu'on sait du ciel."
+    },
+    {
+     "t": 160,
+     "qui": "Capitaine Aude",
+     "texte": "Un trébuchet ! Envoie tes cavaliers le faire taire."
+    },
+    {
+     "t": 620,
+     "qui": "Capitaine Aude",
+     "texte": "C'est leur dernier assaut. Pas un pas en arrière !"
+    },
+    {
+     "t": 400,
+     "qui": "Capitaine Aude",
+     "texte": "Des béliers ! Les flèches rebondissent dessus : envoie les hommes d'armes."
+    }
+   ],
+   "fin": "Les renforts sont là. Aude a mesuré la courbe des boulets du trébuchet : lancés assez fort, dit-elle, ils ne retomberaient jamais.",
+   "rang": 3,
+   "apprend": "Défendre un rempart et le réparer",
+   "recit": "Les moines gardent la pierre du ciel et mille ans de carnets d'étoiles. La Cendre est au pied du mur avec des torches. Les renforts sont à douze minutes. C'est long, douze minutes.",
+   "heritage": "La trajectoire : tomber sans jamais toucher le sol, c'est ça, une orbite."
+  },
+  {
+   "cle": "pont_levis",
+   "nom": "L'île aux comètes",
+   "age": 3,
+   "age_max": 3,
+   "taille": 84,
+   "graine": 270,
+   "rang": 24,
+   "apprend": "Relier deux îles : transport, puis pont-levis",
+   "temps_or": 900,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      700,
+      900,
+      800,
+      500,
+      300,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "port",
+       1
+      ]
+     ],
+     "unites": {
+      "lance": 4,
+      "tir": 6,
+      "transport": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 4,
+     "ou": [
+      50,
+      48
+     ],
+     "rayon": 9,
+     "texte": "Débarquer 4 guerriers sur l'île du milieu"
+    },
+    {
+     "type": "levis",
+     "n": 1,
+     "texte": "Bâtir un pont-levis entre les deux îles"
+    },
+    {
+     "type": "leve",
+     "n": 1,
+     "texte": "Lever le pont devant l'ennemi"
+    },
+    {
+     "type": "tuer",
+     "quoi": [
+      "melee_1",
+      "lance_1",
+      "tir_1"
+     ],
+     "n": 8,
+     "texte": "Abattre 8 assaillants"
+    }
+   ],
+   "bonus": {
+    "type": "levis",
+    "n": 1,
+    "fin": true,
+    "texte": "Le pont doit encore tenir à la fin"
+   },
+   "relief": "iles",
+   "vagues": [
+    {
+     "apres": 1,
+     "t": 12,
+     "de": 1,
+     "ou": [
+      50,
+      48
+     ],
+     "unites": {
+      "melee": 6,
+      "lance": 4,
+      "tir": 2
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Capitaine Aude",
+     "texte": "On ne bâtit un pont qu'entre deux rives déjà visitées. Choisis tes guerriers, Embarquer, puis débarque-les en face."
+    },
+    {
+     "apres": 0,
+     "qui": "Capitaine Aude",
+     "texte": "Du bon rocher, et un ciel immense. Ouvre Construire, Défense, Pont. Touche l'eau au plus étroit, et active Pont-levis avant de valider."
+    },
+    {
+     "apres": 1,
+     "qui": "Capitaine Aude",
+     "texte": "Beau travail… et mauvaise nouvelle : la Cendre a débarqué là-bas. Touche le pont, puis Lever !"
+    },
+    {
+     "apres": 2,
+     "qui": "Capitaine Aude",
+     "texte": "Regarde leur tête. Tes archers tirent par-dessus l'eau. Baisse le pont quand tu voudras en finir."
+    }
+   ],
+   "fin": "La comète est passée. Aude a calculé son retour : dans soixante-seize ans. « On l'attendra. Ou alors, on ira la voir. »",
+   "recit": "Une comète traverse le ciel, et le meilleur endroit pour l'observer est une île sans fumée ni torches. Aude veut y monter une lunette. La Cendre veut que personne ne lève la tête.",
+   "heritage": "Les comètes : le ciel a des horaires, et il les respecte."
+  },
+  {
+   "cle": "convertis",
+   "nom": "Les mots interdits",
+   "age": 3,
+   "age_max": 3,
+   "taille": 84,
+   "graine": 137,
+   "temps_or": 660,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      700,
+      500,
+      400,
+      300,
+      350,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "lance": 4,
+      "tir": 4,
+      "pretre": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "eglise",
+     "n": 1,
+     "texte": "Bâtir une église"
+    },
+    {
+     "type": "nombre",
+     "quoi": "pretre",
+     "n": 3,
+     "texte": "Réunir 3 prêtres"
+    },
+    {
+     "type": "convertir",
+     "n": 5,
+     "texte": "Convertir 5 soldats ennemis"
+    }
+   ],
+   "bonus": {
+    "type": "convertir",
+    "n": 8,
+    "texte": "Convertir 8 soldats ennemis"
+   },
+   "vagues": [
+    {
+     "t": 120,
+     "chaque": 70,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "lance": 1
+     }
+    },
+    {
+     "t": 420,
+     "chaque": 160,
+     "de": 1,
+     "unites": {
+      "monte": 2,
+      "tir": 2
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Frère Anselme",
+     "texte": "Il me faut une église, deux collègues, et surtout quelqu'un de costaud devant moi pendant que je parle d'astronomie."
+    },
+    {
+     "t": 110,
+     "qui": "Frère Anselme",
+     "texte": "Les voilà. Laisse-les approcher un peu : on convertit mal les gens qui sont déjà morts."
+    },
+    {
+     "apres": 2,
+     "qui": "Frère Anselme",
+     "texte": "Cinq ! Le dernier a demandé si la Terre donne le tournis. Excellente question."
+    }
+   ],
+   "fin": "Les convertis regardent le ciel et chantent faux, mais fort. La Cendre découvre qu'une idée traverse les murs.",
+   "rang": 8,
+   "apprend": "L'église : soigner et convertir",
+   "recit": "Frère Anselme a écrit que la Terre tourne autour du Soleil. La Cendre a mis sa tête à prix. Il propose de leur expliquer. Calmement. Avec des schémas.",
+   "heritage": "L'idée : nous vivons déjà sur un vaisseau, il fait le tour du Soleil."
+  },
+  {
+   "cle": "carte_perdue",
+   "nom": "La carte du ciel",
+   "age": 4,
+   "age_max": 4,
+   "taille": 84,
+   "graine": 58,
+   "temps_or": 480,
+   "camps": [
+    {
+     "equipe": 0,
+     "base": "aucune",
+     "unites": {
+      "heros": 1,
+      "melee": 4,
+      "lance": 4,
+      "tir": 6,
+      "monte": 4,
+      "soin": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     },
+     "groupes": [
+      {
+       "ou": [
+        50,
+        50
+       ],
+       "unites": {
+        "lance": 4,
+        "tir": 3
+       }
+      },
+      {
+       "ou": [
+        30,
+        78
+       ],
+       "unites": {
+        "melee": 7,
+        "tir": 4
+       }
+      },
+      {
+       "ou": [
+        76,
+        62
+       ],
+       "unites": {
+        "lance": 5,
+        "tir": 5
+       }
+      },
+      {
+       "ou": [
+        52,
+        66
+       ],
+       "unites": {
+        "monte": 4,
+        "tir": 2
+       }
+      }
+     ]
+    },
+    {
+     "equipe": 0,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "marche",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "atteindre",
+     "quoi": "heros",
+     "ou": [
+      76,
+      62
+     ],
+     "texte": "Mener Lena à la première moitié de la carte"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "heros",
+     "ou": [
+      30,
+      78
+     ],
+     "texte": "Retrouver la seconde moitié"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "heros",
+     "camp": 2,
+     "texte": "Conduire Lena au Port de l'Aube"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "heros",
+     "texte": "Lena est tombée, et la carte avec elle."
+    }
+   ],
+   "bonus": {
+    "type": "guerriers",
+    "n": 10,
+    "fin": true,
+    "texte": "Arriver avec au moins 10 compagnons"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Lena",
+     "texte": "La carte a été déchirée en deux. Suis le trait doré, et envoie quelqu'un devant : quelqu'un de moins précieux que moi."
+    },
+    {
+     "apres": 0,
+     "qui": "Lena",
+     "texte": "Une moitié ! Il manque évidemment celle où se trouve notre étoile."
+    },
+    {
+     "apres": 1,
+     "qui": "Lena",
+     "texte": "Les deux morceaux s'emboîtent. Regarde : il y a un trou, juste là. C'est de là qu'elle est tombée !"
+    }
+   ],
+   "fin": "La carte est entière, et le trou aussi. Lena pose la pierre du ciel dessus : elle s'y ajuste parfaitement.",
+   "rang": 4,
+   "apprend": "Guider une héroïne, éclairer le chemin",
+   "recit": "Il existe une carte de toutes les étoiles, dessinée par des marins de l'autre bout du monde. Elle a été déchirée en deux. Lena veut les deux moitiés, et surtout ce qu'il y a au milieu.",
+   "heritage": "La destination : on sait maintenant d'où vient l'étoile."
+  },
+  {
+   "cle": "serment",
+   "nom": "Le serment du château",
+   "age": 4,
+   "age_max": 4,
+   "taille": 64,
+   "graine": 181,
+   "rang": 25,
+   "apprend": "Le château et ton unité unique ; les engins ouvrent les murs",
+   "temps_or": 960,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1200,
+      1100,
+      1100,
+      900,
+      800,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 5,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "hutte",
+       2
+      ],
+      [
+       "camp",
+       2
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "rempart": 11,
+     "unites": {
+      "melee": 4,
+      "tir": 5,
+      "lance": 3
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "chateau",
+     "n": 1,
+     "texte": "Bâtir un château"
+    },
+    {
+     "type": "nombre",
+     "quoi": "unique",
+     "n": 4,
+     "texte": "Former 4 unités uniques de ton peuple"
+    },
+    {
+     "type": "nombre",
+     "quoi": "siege",
+     "n": 2,
+     "texte": "Construire 2 canons"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "camp",
+     "texte": "Raser les camps de guerre derrière leurs murs"
+    }
+   ],
+   "bonus": {
+    "type": "guerriers",
+    "n": 12,
+    "fin": true,
+    "texte": "Garder 12 guerriers en vie"
+   },
+   "vagues": [
+    {
+     "t": 240,
+     "chaque": 170,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 2
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Lena",
+     "texte": "Chaque peuple a des guerriers que personne d'autre ne sait former. Ils ne prêtent serment que dans un château."
+    },
+    {
+     "apres": 0,
+     "qui": "Lena",
+     "texte": "Touche le château : la première case, c'est eux. La plus chère, c'est une légende. Une seule à la fois !"
+    },
+    {
+     "apres": 1,
+     "qui": "Lena",
+     "texte": "Quelle allure ! Mais devant un mur, l'allure ne suffit pas. Il te faut des canons, à l'atelier."
+    },
+    {
+     "apres": 2,
+     "qui": "Lena",
+     "texte": "Garde les canons derrière et les épées devant. Jamais l'inverse. J'ai vu l'inverse."
+    }
+   ],
+   "fin": "Les observatoires rouvrent leurs volets. Le serment tient toujours : ses héritiers garderont un jour un pas de tir.",
+   "recit": "Un seigneur de la Cendre mure les observatoires un par un. Lena rassemble les meilleurs guerriers de chaque peuple et leur fait jurer une chose étrange : protéger des gens qui regardent en l'air.",
+   "heritage": "La Garde : ceux qui protègent les rêveurs."
+  },
+  {
+   "cle": "archipel",
+   "nom": "L'archipel aux canons",
+   "age": 4,
+   "age_max": 4,
+   "taille": 84,
+   "graine": 139,
+   "relief": "iles",
+   "temps_or": 1020,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1100,
+      1000,
+      600,
+      600,
+      500,
+      0
+     ],
+     "batiments": [
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "port",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 5,
+      "tir": 5,
+      "navire": 2,
+      "transport": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "port",
+       1
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 5,
+      "lance": 2,
+      "navire": 2
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 8,
+     "camp": 1,
+     "rayon": 13,
+     "texte": "Débarquer 8 guerriers sur l'île ennemie"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "tour",
+     "texte": "Détruire toutes les tours"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "port",
+     "texte": "Détruire leur port"
+    }
+   ],
+   "bonus": {
+    "type": "tuer",
+    "quoi": "navire_1",
+    "n": 2,
+    "texte": "Couler 2 navires de guerre"
+   },
+   "vagues": [
+    {
+     "t": 260,
+     "chaque": 220,
+     "de": 1,
+     "unites": {
+      "navire": 1
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Lena",
+     "texte": "Choisis dix guerriers, puis Embarquer. Ensuite, touche le transport, Débarquer, et la plage d'en face."
+    },
+    {
+     "t": 40,
+     "qui": "Lena",
+     "texte": "Si le transport coule, tout le monde coule. Envoie d'abord les navires de guerre faire le ménage."
+    },
+    {
+     "apres": 0,
+     "qui": "Lena",
+     "texte": "Du sable ! De l'ennemi aussi, mais surtout du sable. Ici, les pommes tombent un tout petit peu moins vite."
+    }
+   ],
+   "fin": "Lena ajoute l'île à sa carte et y plante un drapeau. Dans trois siècles, on y bâtira une rampe de lancement.",
+   "rang": 10,
+   "apprend": "Embarquer et débarquer une armée",
+   "recit": "L'équateur est la meilleure ligne de départ du monde : la Terre y tourne plus vite et donne de l'élan. Lena ne sait pas encore à quoi ça servira. Mais elle veut une île dessus, et la Cendre y est déjà.",
+   "heritage": "L'île de l'équateur : la Terre pousse avec nous."
+  },
+  {
+   "cle": "vapeur",
+   "nom": "Vapeur et acier",
+   "age": 5,
+   "age_max": 5,
+   "taille": 64,
+   "graine": 62,
+   "temps_or": 900,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1200,
+      900,
+      700,
+      800,
+      500,
+      300
+     ],
+     "batiments": [
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "port",
+       1
+      ]
+     ],
+     "unites": {
+      "tir": 4,
+      "melee": 4,
+      "peche": 2,
+      "navire": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "atelier",
+       2
+      ],
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       3
+      ],
+      [
+       "port",
+       1
+      ]
+     ],
+     "rempart": 12,
+     "unites": {
+      "tir": 7,
+      "melee": 5,
+      "lance": 4,
+      "siege": 1,
+      "navire": 2
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "atelier",
+     "texte": "Détruire les deux usines"
+    }
+   ],
+   "bonus": {
+    "type": "detruire",
+    "joueur": 1,
+    "quoi": "foyer",
+    "fin": true,
+    "texte": "Raser aussi leur hôtel de ville"
+   },
+   "vagues": [
+    {
+     "t": 200,
+     "chaque": 170,
+     "de": 1,
+     "unites": {
+      "tir": 4,
+      "monte": 2,
+      "lance": 2
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ingénieure Sol",
+     "texte": "Un obusier ouvre un mur en quelques coups. Construis-en deux, je t'expliquerai après."
+    },
+    {
+     "t": 190,
+     "qui": "Ingénieure Sol",
+     "texte": "Ils nous ont repérés. Attends-toi à de la visite, régulièrement."
+    },
+    {
+     "t": 40,
+     "qui": "Amirauté",
+     "texte": "Nos frégates tiennent le lac. Qui a la mer a les flancs de l'ennemi."
+    }
+   ],
+   "relief": "lac",
+   "fin": "Les cheminées se taisent. Cette nuit-là, des enfants voient la Voie lactée pour la première fois. Sol garde l'acier.",
+   "rang": 5,
+   "apprend": "Ouvrir un rempart avec l'artillerie",
+   "recit": "Sol a compris une chose : une bouilloire bien fermée finit toujours par partir quelque part. Il lui faut de l'acier pour des moteurs. Les deux usines de la Cendre, elles, fabriquent de la fumée pour cacher les étoiles.",
+   "heritage": "Le moteur : de la chaleur enfermée qui veut sortir."
+  },
+  {
+   "cle": "ballons",
+   "nom": "Plus léger que l'air",
+   "age": 5,
+   "age_max": 5,
+   "taille": 84,
+   "graine": 191,
+   "rang": 26,
+   "apprend": "La montgolfière transporte 3 soldats par-dessus la mer",
+   "temps_or": 840,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1000,
+      1000,
+      700,
+      600,
+      600,
+      500
+     ],
+     "batiments": [
+      [
+       "hutte",
+       5
+      ],
+      [
+       "camp",
+       1
+      ]
+     ],
+     "unites": {
+      "tir": 6,
+      "melee": 3
+     }
+    },
+    {
+     "equipe": 0,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "tour",
+       1
+      ]
+     ],
+     "unites": {
+      "lance": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "aerodrome",
+     "n": 1,
+     "texte": "Bâtir un champ de ballons"
+    },
+    {
+     "type": "nombre",
+     "quoi": "ballon",
+     "n": 2,
+     "texte": "Faire gonfler 2 montgolfières"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 5,
+     "camp": 1,
+     "rayon": 9,
+     "texte": "Déposer 5 soldats chez tes alliés"
+    },
+    {
+     "type": "tuer",
+     "quoi": [
+      "melee_2",
+      "tir_2",
+      "lance_2"
+     ],
+     "n": 8,
+     "texte": "Repousser 8 assaillants"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "ballon",
+    "n": 2,
+    "fin": true,
+    "texte": "Garder 2 montgolfières"
+   },
+   "relief": "iles",
+   "vagues": [
+    {
+     "apres": 2,
+     "t": 20,
+     "de": 2,
+     "pres": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4
+     }
+    },
+    {
+     "apres": 2,
+     "t": 80,
+     "de": 2,
+     "pres": 1,
+     "unites": {
+      "melee": 3,
+      "lance": 2
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ingénieure Sol",
+     "texte": "Nos alliés sont sur l'autre île, et la mer est agitée. J'ai une idée. Elle est en toile, et elle brûle un peu."
+    },
+    {
+     "apres": 0,
+     "qui": "Ingénieure Sol",
+     "texte": "Touche l'aérodrome et forme deux montgolfières. Trois soldats à pied dans chacune. Pas quatre. On a essayé."
+    },
+    {
+     "apres": 1,
+     "qui": "Ingénieure Sol",
+     "texte": "On VOLE ! Pardon. Choisis tes soldats, Embarquer. Puis touche le ballon, Débarquer, et l'île alliée."
+    },
+    {
+     "apres": 2,
+     "qui": "Ingénieure Sol",
+     "texte": "Terre ! Et des ennemis juste à côté. Un second voyage ne serait pas de trop."
+    }
+   ],
+   "fin": "Sol est montée si haut que l'encre a gelé. Dernière note du carnet : « Là-haut, le ciel est noir en plein jour. »",
+   "recit": "Personne n'a jamais quitté le sol plus longtemps qu'un saut. Sol a cousu un sac géant et allumé un feu dessous. Nos alliés attendent sur l'autre île : c'est l'excuse parfaite pour essayer.",
+   "heritage": "L'altitude : l'air s'arrête, il faudra emporter le nôtre."
+  },
+  {
+   "cle": "lumieres",
+   "nom": "L'observatoire",
+   "age": 5,
+   "age_max": 5,
+   "taille": 84,
+   "graine": 149,
+   "temps_or": 780,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1400,
+      1000,
+      900,
+      900,
+      800,
+      300
+     ],
+     "batiments": [
+      [
+       "hutte",
+       5
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "universite",
+       1
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 6,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "tech",
+     "n": 6,
+     "texte": "Étudier 6 améliorations"
+    },
+    {
+     "type": "survivre",
+     "n": 660,
+     "texte": "Protéger l'université"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "universite",
+     "texte": "L'université a brûlé, et mille ans de livres avec elle."
+    }
+   ],
+   "bonus": {
+    "type": "tech",
+    "n": 10,
+    "fin": true,
+    "texte": "Étudier 10 améliorations"
+   },
+   "vagues": [
+    {
+     "t": 130,
+     "chaque": 130,
+     "de": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4
+     }
+    },
+    {
+     "t": 320,
+     "chaque": 200,
+     "de": 1,
+     "unites": {
+      "monte": 3,
+      "siege": 1
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Ingénieure Sol",
+     "texte": "Touche un bâtiment pour voir ses améliorations. Le camp, la tour, le foyer, l'université : chacun a ses recherches. Il m'en faut six pour finir le calcul."
+    },
+    {
+     "t": 120,
+     "qui": "Ingénieure Sol",
+     "texte": "Des pillards avec des torches. Dans un observatoire. Vraiment."
+    },
+    {
+     "t": 310,
+     "qui": "Ingénieure Sol",
+     "texte": "Ils amènent des canons. Tes cavaliers les atteindront avant leurs boulets."
+    },
+    {
+     "apres": 0,
+     "qui": "Ingénieure Sol",
+     "texte": "Six découvertes ! Et une seule explosion. Un record. Le calcul est juste : c'est faisable."
+    }
+   ],
+   "fin": "Les fenêtres restent allumées toute la nuit. Au tableau, une phrase que personne n'ose effacer : « 11 km/s. On peut. »",
+   "rang": 12,
+   "apprend": "L'université et ses recherches",
+   "recit": "L'université a la plus grande lunette du monde et une jeune chercheuse a fait le calcul : pour quitter la Terre, il faut aller à onze kilomètres par seconde. Tout le monde a ri. Sauf la Cendre, qui arrive avec des torches.",
+   "heritage": "Le calcul : onze kilomètres par seconde, pas un de moins."
+  },
+  {
+   "cle": "ailes",
+   "nom": "Les ailes de l'aube",
+   "age": 6,
+   "age_max": 6,
+   "taille": 84,
+   "graine": 151,
+   "temps_or": 720,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1500,
+      900,
+      800,
+      1300,
+      600,
+      700
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       3
+      ]
+     ],
+     "unites": {
+      "tir": 6,
+      "melee": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune"
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "aerodrome",
+     "n": 1,
+     "texte": "Bâtir un aérodrome"
+    },
+    {
+     "type": "nombre",
+     "quoi": "chasseur",
+     "n": 3,
+     "texte": "Faire décoller 3 chasseurs"
+    },
+    {
+     "type": "tuer",
+     "quoi": [
+      "bombardier_1",
+      "chasseur_1",
+      "ballon_1"
+     ],
+     "n": 10,
+     "texte": "Abattre 10 appareils ennemis"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "hutte",
+    "n": 6,
+    "fin": true,
+    "texte": "Garder 6 immeubles debout"
+   },
+   "vagues": [
+    {
+     "t": 150,
+     "de": 1,
+     "unites": {
+      "ballon": 2
+     }
+    },
+    {
+     "t": 210,
+     "chaque": 120,
+     "de": 1,
+     "unites": {
+      "bombardier": 2
+     }
+    },
+    {
+     "t": 330,
+     "chaque": 150,
+     "de": 1,
+     "unites": {
+      "bombardier": 1,
+      "chasseur": 2
+     }
+    },
+    {
+     "t": 270,
+     "chaque": 240,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Lieutenante Iris",
+     "texte": "Un aérodrome, vite ! En attendant, les tireurs et les tours peuvent viser le ciel. Avec de l'optimisme."
+    },
+    {
+     "t": 140,
+     "qui": "Lieutenante Iris",
+     "texte": "Des ballons d'observation. S'ils nous voient, les bombes suivront."
+    },
+    {
+     "apres": 1,
+     "qui": "Lieutenante Iris",
+     "texte": "Trois avions dans le ciel, et toutes leurs ailes. Belle journée. J'ai demandé à monter plus haut, ils ont dit non."
+    }
+   ],
+   "fin": "Iris a grimpé jusqu'à ce que son moteur s'étouffe. Une hélice brasse de l'air ; plus haut, il faudra autre chose.",
+   "rang": 13,
+   "apprend": "L'aviation et la défense du ciel",
+   "recit": "Iris pilote des avions et regrette qu'ils redescendent. La Cendre bombarde les villes où travaillent les savants. Pour que quelqu'un aille un jour au-dessus du ciel, il faut d'abord garder celui-ci.",
+   "heritage": "Les pilotes : des gens qui trouvent le ciel trop bas."
+  },
+  {
+   "cle": "parachutes",
+   "nom": "Derrière les lignes",
+   "age": 6,
+   "age_max": 6,
+   "taille": 64,
+   "graine": 193,
+   "rang": 27,
+   "apprend": "L'avion de transport parachute 10 soldats derrière les murs",
+   "temps_or": 840,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1300,
+      800,
+      700,
+      1300,
+      600,
+      900
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       2
+      ],
+      [
+       "aerodrome",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 6,
+      "tir": 7,
+      "lance": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "depot",
+       2
+      ],
+      [
+       "hutte",
+       2
+      ],
+      [
+       "camp",
+       1
+      ]
+     ],
+     "rempart": 12,
+     "unites": {
+      "melee": 4,
+      "lance": 3
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "cargo",
+     "n": 1,
+     "texte": "Former un avion de transport"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 8,
+     "camp": 1,
+     "rayon": 10,
+     "texte": "Parachuter 8 soldats derrière le rempart"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "depot",
+     "texte": "Faire sauter les entrepôts"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "cargo",
+    "n": 1,
+    "fin": true,
+    "texte": "Ramener l'avion intact"
+   },
+   "vagues": [
+    {
+     "t": 200,
+     "chaque": 160,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Lieutenante Iris",
+     "texte": "Leurs murs sont épais. Ça tombe bien : on ne passera pas par les murs."
+    },
+    {
+     "apres": 0,
+     "qui": "Lieutenante Iris",
+     "texte": "Choisis dix soldats à pied, Embarquer. Puis touche l'avion, Débarquer, et vise l'intérieur du rempart."
+    },
+    {
+     "t": 70,
+     "qui": "Lieutenante Iris",
+     "texte": "Les chasseurs et les bombardiers ont peu de munitions : ils rentrent se réarmer à l'aérodrome. Contre une armée, compte sur les hommes au sol."
+    },
+    {
+     "apres": 1,
+     "qui": "Lieutenante Iris",
+     "texte": "Parachutes ouverts ! Tous les dix. Enfin, le dixième est dans un arbre, mais il va bien."
+    }
+   ],
+   "fin": "Les ingénieurs sont libres. Le plus vieux serre un rouleau de plans : « On les a dessinées pour les étoiles. On s'est juste trompés de maître. »",
+   "recit": "Derrière un rempart, la Cendre force des ingénieurs à construire des fusées pour bombarder. Leurs plans dorment dans les entrepôts. Iris veut les ingénieurs, les plans, et tout faire sauter en partant.",
+   "heritage": "Les plans : une fusée va où on la pointe."
+  },
+  {
+   "cle": "ligne",
+   "nom": "Le banc d'essai",
+   "age": 6,
+   "age_max": 6,
+   "taille": 84,
+   "graine": 77,
+   "temps_or": 1200,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1500,
+      900,
+      700,
+      1000,
+      500,
+      500
+     ],
+     "batiments": [
+      [
+       "hutte",
+       5
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       2
+      ],
+      [
+       "aerodrome",
+       1
+      ]
+     ],
+     "unites": {
+      "tir": 5,
+      "melee": 4,
+      "monte": 2
+     }
+    },
+    {
+     "equipe": 0,
+     "niveau": 3,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ]
+     ]
+    },
+    {
+     "equipe": 1,
+     "niveau": 2,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ]
+     ]
+    },
+    {
+     "equipe": 1,
+     "niveau": 2,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ]
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "survivre",
+     "n": 420,
+     "texte": "Protéger l'aérodrome pendant l'essai"
+    },
+    {
+     "type": "vaincre",
+     "texte": "Vaincre les deux armées de la Cendre"
+    }
+   ],
+   "bonus": {
+    "type": "allie",
+    "joueur": 1,
+    "fin": true,
+    "texte": "Ton allié doit survivre"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Général Brun",
+     "texte": "Nos grands-pères se tapaient dessus. Les tiens frappaient fort. Content de t'avoir de ce côté. Garde l'aérodrome, je garde le reste."
+    },
+    {
+     "t": 60,
+     "qui": "Lieutenante Iris",
+     "texte": "Le moteur chauffe. Il fait un bruit terrible. C'est le plus beau bruit du monde."
+    },
+    {
+     "t": 240,
+     "qui": "Lieutenante Iris",
+     "texte": "Ils ont entendu aussi. Mets des tours et des soldats autour de l'aérodrome : s'il tombe, on recommence tout."
+    },
+    {
+     "apres": 0,
+     "qui": "Lieutenante Iris",
+     "texte": "Une flamme droite, bleue, et pas une vis par terre ! L'essai est réussi. Maintenant, on s'occupe d'eux."
+    }
+   ],
+   "fin": "Le moteur a tenu soixante secondes, le front aussi. Brun a regardé la flamme bleue sans rien dire. Puis il a demandé une photo.",
+   "rang": 6,
+   "apprend": "Protéger un point vital, combattre avec un allié",
+   "recit": "Dans un hangar de l'aérodrome, un moteur attend son premier essai. Il lui faut sept minutes pour chauffer. À l'est et au sud, deux armées de la Cendre se mettent en marche. Le général Brun tient l'autre flanc.",
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "aerodrome",
+     "texte": "L'aérodrome est détruit, et le moteur avec lui."
+    }
+   ],
+   "heritage": "Le moteur-fusée : il marche même là où il n'y a plus d'air."
+  },
+  {
+   "cle": "zone",
+   "nom": "Zone interdite",
+   "age": 7,
+   "age_max": 7,
+   "taille": 84,
+   "graine": 163,
+   "temps_or": 420,
+   "rang": 15,
+   "apprend": "Protéger une experte, choisir son ordre d'attaque et lire le terrain",
+   "vip": {
+    "type": "soin",
+    "nom": "Professeure Ilin",
+    "pv": 250
+   },
+   "nuages": [
+    {
+     "chemin": [
+      [
+       40,
+       28
+      ],
+      [
+       28,
+       42
+      ],
+      [
+       36,
+       62
+      ],
+      [
+       54,
+       50
+      ]
+     ],
+     "duree": 170,
+     "rayon": 6
+    },
+    {
+     "chemin": [
+      [
+       66,
+       66
+      ],
+      [
+       53,
+       56
+      ],
+      [
+       62,
+       42
+      ],
+      [
+       80,
+       58
+      ]
+     ],
+     "duree": 180,
+     "rayon": 6
+    },
+    {
+     "chemin": [
+      [
+       75,
+       45
+      ],
+      [
+       88,
+       34
+      ],
+      [
+       64,
+       26
+      ],
+      [
+       60,
+       40
+      ]
+     ],
+     "duree": 160,
+     "rayon": 6
+    }
+   ],
+   "camps": [
+    {
+     "equipe": 0,
+     "base": "aucune",
+     "unites": {
+      "melee": 7,
+      "tir": 8,
+      "lance": 4,
+      "monte": 3,
+      "siege": 2,
+      "soin": 4
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune",
+     "postes": [
+      {
+       "ou": [
+        28,
+        42
+       ],
+       "batiments": [
+        [
+         "tour",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        53,
+        56
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        75,
+        45
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        47,
+        19
+       ],
+       "batiments": [
+        [
+         "depot",
+         1
+        ],
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        84,
+        70
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      }
+     ],
+     "groupes": [
+      {
+       "ou": [
+        28,
+        42
+       ],
+       "unites": {
+        "tir": 4,
+        "melee": 4
+       }
+      },
+      {
+       "ou": [
+        53,
+        56
+       ],
+       "unites": {
+        "tir": 6,
+        "lance": 4,
+        "monte": 2
+       }
+      },
+      {
+       "ou": [
+        75,
+        45
+       ],
+       "unites": {
+        "tir": 5,
+        "monte": 3,
+        "melee": 4
+       }
+      },
+      {
+       "ou": [
+        47,
+        19
+       ],
+       "unites": {
+        "melee": 5,
+        "tir": 4
+       }
+      },
+      {
+       "ou": [
+        84,
+        70
+       ],
+       "unites": {
+        "lance": 4,
+        "monte": 3,
+        "tir": 5
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "copier",
+     "ou": [
+      28,
+      42
+     ],
+     "n": 30,
+     "effet": "renfort",
+     "unites": {
+      "lance": 4,
+      "tir": 4,
+      "melee": 2
+     },
+     "texte": "Antenne radio : appelle des renforts"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      53,
+      56
+     ],
+     "n": 40,
+     "effet": "tourelles",
+     "texte": "Poste de commande : éteint les tourelles"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      75,
+      45
+     ],
+     "n": 40,
+     "effet": "vents",
+     "texte": "Station météo : chasse les nuages"
+    },
+    {
+     "type": "extraire",
+     "ou": [
+      86,
+      82
+     ],
+     "delai": 180,
+     "texte": "Ramener Ilin à l'hélicoptère",
+     "renfort": {
+      "helico": 1
+     }
+    }
+   ],
+   "bonus": {
+    "type": "detruire",
+    "joueur": 1,
+    "quoi": "depot",
+    "texte": "Détruire le dépôt de la Cendre"
+   },
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Ilin est tombée, et les plans avec elle."
+    },
+    {
+     "type": "delai",
+     "texte": "L'hélicoptère n'a pas pu attendre : la zone a été bombardée."
+    }
+   ],
+   "vagues": [
+    {
+     "copie": 0,
+     "t": 8,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "tir": 4
+     }
+    },
+    {
+     "copie": 1,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "tir": 5,
+      "lance": 4
+     }
+    },
+    {
+     "copie": 1,
+     "t": 22,
+     "de": 1,
+     "ou": [
+      50,
+      80
+     ],
+     "unites": {
+      "monte": 4
+     }
+    },
+    {
+     "copie": 2,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4
+     }
+    },
+    {
+     "copie": 2,
+     "t": 24,
+     "de": 1,
+     "ou": [
+      92,
+      50
+     ],
+     "unites": {
+      "monte": 2,
+      "lance": 3
+     }
+    },
+    {
+     "t": 150,
+     "chaque": 140,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    },
+    {
+     "active": 3,
+     "t": 4,
+     "de": 1,
+     "unites": {
+      "monte": 4,
+      "tir": 5
+     }
+    },
+    {
+     "active": 3,
+     "t": 45,
+     "de": 1,
+     "ou": [
+      60,
+      84
+     ],
+     "unites": {
+      "melee": 5,
+      "lance": 5
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Professeure Ilin",
+     "texte": "Trois stations à copier, dans l'ordre que tu veux. Moi seule sais le faire : sans moi, c'est juste une jolie promenade."
+    },
+    {
+     "t": 12,
+     "qui": "Professeure Ilin",
+     "texte": "Le brouillard vert est radioactif et il se promène. Écarte-toi à son passage… ou attires-y les soldats de la Cendre."
+    },
+    {
+     "copie": 0,
+     "qui": "Professeure Ilin",
+     "texte": "Je copie ! Ils vont nous entendre : protège-moi le temps que ça finisse."
+    },
+    {
+     "apres": 0,
+     "qui": "Professeure Ilin",
+     "texte": "La radio marche. Des parachutistes ! J'avais demandé du thé, mais c'est bien aussi."
+    },
+    {
+     "apres": 1,
+     "qui": "Professeure Ilin",
+     "texte": "J'ai trouvé l'interrupteur des tourelles. Il était derrière la porte, comme chez ma grand-mère."
+    },
+    {
+     "apres": 2,
+     "qui": "Professeure Ilin",
+     "texte": "Les souffleries tournent : plus un nuage. On respire. Enfin, respire doucement quand même."
+    },
+    {
+     "active": 3,
+     "qui": "Professeure Ilin",
+     "texte": "J'ai tout ! Ils préfèrent bombarder la zone que nous la laisser : à l'hélicoptère, trois minutes !"
+    }
+   ],
+   "fin": "Ilin a tout copié, y compris une recette de tarte. « Avec ça, on ne va pas seulement en haut. On va loin. »",
+   "recit": "Une station de la Cendre a brûlé, et son nuage vert se promène encore. À l'intérieur dorment les mesures du premier moteur atomique : de quoi voyager entre les planètes. Une seule personne sait les lire.",
+   "heritage": "Le moteur atomique : pour aller plus loin que la Lune.",
+   "decor": [
+    {
+     "quoi": "antenne",
+     "ou": [
+      28,
+      42
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      53,
+      56
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      75,
+      45
+     ]
+    }
+   ]
+  },
+  {
+   "cle": "missile",
+   "nom": "Le bouton rouge",
+   "age": 7,
+   "age_max": 7,
+   "taille": 64,
+   "graine": 197,
+   "rang": 28,
+   "apprend": "La centrale produit de l'énergie ; le silo lance un missile",
+   "temps_or": 900,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1500,
+      800,
+      1400,
+      1700,
+      700,
+      900
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       3
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 7,
+      "lance": 3,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "silo",
+       1
+      ],
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       6
+      ]
+     ],
+     "rempart": 12,
+     "unites": {
+      "melee": 6,
+      "tir": 9,
+      "lance": 5
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "centrale",
+     "n": 1,
+     "texte": "Bâtir une centrale nucléaire"
+    },
+    {
+     "type": "nombre",
+     "quoi": "silo",
+     "n": 1,
+     "texte": "Bâtir un silo"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "silo",
+     "texte": "Détruire le silo de la Cendre"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "centrale",
+    "n": 1,
+    "fin": true,
+    "texte": "Ta centrale doit rester debout"
+   },
+   "vagues": [
+    {
+     "t": 180,
+     "chaque": 150,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    },
+    {
+     "t": 420,
+     "chaque": 240,
+     "de": 1,
+     "unites": {
+      "monte": 3
+     }
+    }
+   ],
+   "echecs": [
+    {
+     "type": "temps",
+     "n": 1320,
+     "texte": "La Cendre a appuyé la première."
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Professeure Ilin",
+     "texte": "Leur silo est derrière six tourelles. Le nôtre n'existe pas encore. Commençons par la centrale : elle fait de l'énergie toute seule."
+    },
+    {
+     "apres": 0,
+     "qui": "Professeure Ilin",
+     "texte": "Elle ronronne ! Garde des soldats autour : si elle saute, tout le quartier saute. Maintenant, le silo."
+    },
+    {
+     "apres": 1,
+     "qui": "Professeure Ilin",
+     "texte": "Touche le silo. Lancer tire tout de suite, Charger met jusqu'à trois missiles de côté pour une salve. Il en faudra plusieurs, ou une armée pour finir."
+    },
+    {
+     "t": 700,
+     "qui": "Professeure Ilin",
+     "texte": "Dépêche-toi, leurs voyants passent du orange au rouge. Je n'aime pas le rouge."
+    }
+   ],
+   "fin": "Plus de bouton rouge en face. Ilin fait retirer la bombe de notre dernier missile et mesure la place libre : « Une personne. Petite. »",
+   "recit": "La même fusée peut porter une bombe ou quelqu'un. La Cendre a choisi. Ilin a besoin de sa centrale pour l'électricité, et d'un silo pour que l'autre se taise. Elle n'aime pas ça. Toi non plus.",
+   "heritage": "Le lanceur : on a remplacé la bombe par un siège."
+  },
+  {
+   "cle": "atome",
+   "nom": "La course à la Lune",
+   "age": 7,
+   "age_max": 8,
+   "taille": 64,
+   "graine": 83,
+   "temps_or": 720,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1500,
+      700,
+      600,
+      700,
+      400,
+      300
+     ],
+     "batiments": [
+      [
+       "hutte",
+       5
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "marche",
+       1
+      ],
+      [
+       "depot",
+       1
+      ]
+     ],
+     "unites": {
+      "tir": 4,
+      "melee": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "niveau": 2
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "age",
+     "n": 8,
+     "texte": "Entrer dans l'âge numérique"
+    },
+    {
+     "type": "stock",
+     "quoi": "energie",
+     "n": 1000,
+     "texte": "Réunir 1000 d'énergie"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "temps",
+     "n": 960,
+     "texte": "La Cendre a terminé ses recherches avant toi."
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "marche",
+    "n": 2,
+    "fin": true,
+    "texte": "Posséder 2 centres commerciaux"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Professeure Ilin",
+     "texte": "Il me faut de l'énergie, du métal, de l'or, et du café. Surtout du café."
+    },
+    {
+     "t": 660,
+     "qui": "Professeure Ilin",
+     "texte": "Plus que cinq minutes ! Échange au marché ce que tu as en trop."
+    },
+    {
+     "apres": 0,
+     "qui": "Professeure Ilin",
+     "texte": "Les ordinateurs s'allument. Ils calculent une orbite en une seconde, puis demandent une mise à jour."
+    }
+   ],
+   "fin": "Le premier satellite est dans une caisse, gros comme un ballon. Il ne sait dire qu'une chose : bip. C'est bien assez.",
+   "rang": 7,
+   "apprend": "Gérer l'énergie contre la montre",
+   "recit": "Qui posera le premier un calculateur dans une fusée gagnera le ciel. Avec une règle et un crayon, Ilin met trois jours à calculer une trajectoire. La fusée, elle, a besoin de la réponse en trois secondes.",
+   "heritage": "Le calculateur : trois jours de crayon en une seconde."
+  },
+  {
+   "cle": "silence",
+   "nom": "Le chant du satellite",
+   "age": 8,
+   "age_max": 8,
+   "taille": 64,
+   "graine": 91,
+   "temps_or": 480,
+   "rang": 8,
+   "apprend": "Les impulsions IEM paralysent les machines : envoie l'infanterie d'abord",
+   "recit": "Bip. Bip. Bip. Notre premier satellite chante, et la Cendre brouille son signal depuis deux centres de données. Vega doit l'écouter depuis les deux paraboles de la vallée. Les machines n'aimeront pas l'endroit. Lui non plus.",
+   "vip": {
+    "type": "soin",
+    "nom": "Agent Vega",
+    "pv": 250
+   },
+   "decor": [
+    {
+     "quoi": "antenne",
+     "ou": [
+      40,
+      38
+     ]
+    },
+    {
+     "quoi": "antenne",
+     "ou": [
+      66,
+      62
+     ]
+    }
+   ],
+   "camps": [
+    {
+     "equipe": 0,
+     "base": "aucune",
+     "unites": {
+      "melee": 8,
+      "tir": 7,
+      "lance": 4,
+      "monte": 3,
+      "siege": 1,
+      "soin": 3
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune",
+     "postes": [
+      {
+       "ou": [
+        42,
+        46
+       ],
+       "batiments": [
+        [
+         "serveur",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        60,
+        54
+       ],
+       "batiments": [
+        [
+         "serveur",
+         1
+        ]
+       ]
+      },
+      {
+       "ou": [
+        40,
+        34
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      },
+      {
+       "ou": [
+        68,
+        66
+       ],
+       "batiments": [
+        [
+         "tour",
+         2
+        ]
+       ]
+      }
+     ],
+     "groupes": [
+      {
+       "ou": [
+        42,
+        44
+       ],
+       "unites": {
+        "melee": 4,
+        "tir": 5
+       }
+      },
+      {
+       "ou": [
+        60,
+        52
+       ],
+       "unites": {
+        "tir": 6,
+        "lance": 3,
+        "drone": 3
+       }
+      },
+      {
+       "ou": [
+        40,
+        34
+       ],
+       "unites": {
+        "tir": 4,
+        "melee": 4,
+        "lance": 2
+       }
+      },
+      {
+       "ou": [
+        68,
+        66
+       ],
+       "unites": {
+        "tir": 6,
+        "melee": 4,
+        "monte": 2
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "serveur",
+     "texte": "Détruire les 2 centres de brouillage"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      40,
+      38
+     ],
+     "n": 35,
+     "effet": "tourelles",
+     "texte": "Parabole nord : éteint les tourelles"
+    },
+    {
+     "type": "copier",
+     "ou": [
+      66,
+      62
+     ],
+     "n": 35,
+     "effet": "renfort",
+     "unites": {
+      "drone": 4,
+      "robot": 2,
+      "melee": 3
+     },
+     "texte": "Parabole sud : appelle des drones"
+    },
+    {
+     "type": "extraire",
+     "ou": [
+      82,
+      30
+     ],
+     "delai": 150,
+     "renfort": {
+      "helico": 1
+     },
+     "texte": "Ramener Vega à la navette"
+    }
+   ],
+   "bonus": {
+    "type": "guerriers",
+    "n": 14,
+    "fin": true,
+    "texte": "Garder 14 équipiers en vie"
+   },
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Vega est tombé. Le satellite chante dans le vide."
+    },
+    {
+     "type": "delai",
+     "texte": "La navette est repartie, et le satellite est passé derrière l'horizon."
+    }
+   ],
+   "vagues": [
+    {
+     "copie": 1,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "melee": 6,
+      "tir": 5
+     }
+    },
+    {
+     "copie": 2,
+     "t": 6,
+     "de": 1,
+     "unites": {
+      "drone": 6,
+      "tir": 4,
+      "melee": 3
+     }
+    },
+    {
+     "t": 120,
+     "chaque": 110,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    },
+    {
+     "active": 3,
+     "t": 4,
+     "de": 1,
+     "unites": {
+      "monte": 3,
+      "drone": 5,
+      "tir": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Agent Vega",
+     "texte": "Leurs centres lancent des impulsions IEM : tout ce qui a une puce y passe. Laisse les chars derrière, envoie les soldats. Eux, ils démarrent à la main."
+    },
+    {
+     "apres": 0,
+     "qui": "Agent Vega",
+     "texte": "Plus de brouillage. Les machines peuvent avancer. Et moi, je peux rallumer mon grille-pain."
+    },
+    {
+     "copie": 1,
+     "qui": "Agent Vega",
+     "texte": "J'écoute… Reste autour de moi. La Cendre aussi a des oreilles."
+    },
+    {
+     "apres": 1,
+     "qui": "Agent Vega",
+     "texte": "Bip ! Et j'ai trouvé la télécommande des tourelles. Elle était sous un coussin."
+    },
+    {
+     "apres": 2,
+     "qui": "Agent Vega",
+     "texte": "Bip bip ! Il va bien. Il voit la Terre, il dit qu'elle est bleue. Bon, c'est moi qui interprète."
+    },
+    {
+     "active": 3,
+     "qui": "Agent Vega",
+     "texte": "J'ai tout enregistré. À la navette, elle ne nous attendra pas !"
+    }
+   ],
+   "fin": "Ce soir-là, toutes les radios du monde ont diffusé le même son : bip, bip, bip. Et tout le monde est sorti regarder en l'air.",
+   "heritage": "Le satellite : quelque chose à nous tourne là-haut.",
+   "brouillage": true
+  },
+  {
+   "cle": "piratage",
+   "nom": "Mot de passe oublié",
+   "age": 8,
+   "age_max": 8,
+   "taille": 64,
+   "graine": 199,
+   "rang": 29,
+   "apprend": "Le centre de données pirate les défenses et lance des drones",
+   "temps_or": 900,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1500,
+      700,
+      900,
+      1700,
+      1100,
+      1200
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       2
+      ],
+      [
+       "centrale",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 5,
+      "tir": 6,
+      "lance": 4,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "tour",
+       5
+      ],
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 5,
+      "monte": 1
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "serveur",
+     "n": 1,
+     "texte": "Bâtir un centre de données"
+    },
+    {
+     "type": "pirater",
+     "n": 2,
+     "texte": "Pirater 2 bâtiments ennemis"
+    },
+    {
+     "type": "nombre",
+     "quoi": "drone",
+     "n": 4,
+     "texte": "Lancer 4 drones"
+    },
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "tour",
+     "texte": "Détruire toutes les tourelles"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "dome",
+    "n": 1,
+    "fin": true,
+    "texte": "Installer aussi un dôme antimissile"
+   },
+   "vagues": [
+    {
+     "t": 200,
+     "chaque": 160,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3
+     }
+    },
+    {
+     "t": 360,
+     "chaque": 220,
+     "de": 1,
+     "unites": {
+      "monte": 2,
+      "drone": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Agent Vega",
+     "texte": "Leurs tourelles et notre satellite sont sur le même réseau. Et leur mot de passe, c'est « motdepasse ». Construis un centre de données."
+    },
+    {
+     "apres": 0,
+     "qui": "Agent Vega",
+     "texte": "Touche-le, puis Pirater, puis une de leurs tourelles : elle s'éteint un moment. Recommence dès qu'il a refroidi."
+    },
+    {
+     "apres": 1,
+     "qui": "Agent Vega",
+     "texte": "Deux tourelles endormies. Forme des drones, ils harcèlent bien, mais ils n'aiment pas les murs, et encore moins les impulsions IEM."
+    },
+    {
+     "apres": 2,
+     "qui": "Agent Vega",
+     "texte": "Pirate une tourelle, puis attaque juste après avec les soldats. C'est presque de la triche. Presque."
+    }
+   ],
+   "fin": "Le satellite remonte. Sur tous les écrans de la Cendre s'affiche : « Merci de votre visite. » Vega jure que ce n'est pas lui.",
+   "recit": "Notre satellite descend un peu à chaque tour : la Cendre a pris la main sur ses commandes. Vega propose de la reprendre, et au passage de leur emprunter leurs tourelles.",
+   "heritage": "Le pilotage à distance : on peut réparer une orbite depuis une chaise."
+  },
+  {
+   "cle": "champion",
+   "nom": "La capsule perdue",
+   "age": 8,
+   "age_max": 8,
+   "taille": 64,
+   "graine": 157,
+   "temps_or": 780,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1200,
+      900,
+      1000,
+      1100,
+      700,
+      650
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "unites": {
+      "melee": 6,
+      "tir": 7,
+      "lance": 4,
+      "monte": 2,
+      "soin": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "tour",
+       5
+      ]
+     ],
+     "rempart": 11,
+     "unites": {
+      "melee": 7,
+      "tir": 8,
+      "lance": 4,
+      "monte": 2
+     },
+     "groupes": [
+      {
+       "ou": [
+        62,
+        34
+       ],
+       "unites": {
+        "champion": 1,
+        "tir": 4,
+        "melee": 4
+       }
+      },
+      {
+       "ou": [
+        24,
+        50
+       ],
+       "unites": {
+        "tir": 5,
+        "melee": 5,
+        "monte": 2
+       }
+      },
+      {
+       "ou": [
+        40,
+        20
+       ],
+       "unites": {
+        "tir": 4,
+        "lance": 3
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "nombre",
+     "quoi": "chateau",
+     "n": 1,
+     "texte": "Bâtir un château"
+    },
+    {
+     "type": "nombre",
+     "quoi": "champion",
+     "n": 1,
+     "texte": "Appeler ton champion au château"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "guerriers",
+     "n": 5,
+     "ou": [
+      24,
+      24
+     ],
+     "rayon": 5,
+     "texte": "Rejoindre la capsule avec 5 guerriers"
+    },
+    {
+     "type": "extraire",
+     "camp": 0,
+     "rayon": 7,
+     "texte": "Ramener Timo à la base"
+    }
+   ],
+   "bonus": {
+    "type": "tuer",
+    "quoi": "champion_1",
+    "n": 1,
+    "texte": "Abattre le champion de la Cendre"
+   },
+   "vagues": [
+    {
+     "t": 180,
+     "chaque": 150,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 3,
+      "monte": 1
+     }
+    },
+    {
+     "apres": 2,
+     "t": 4,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      46,
+      40
+     ],
+     "unites": {
+      "monte": 4,
+      "tir": 6
+     }
+    },
+    {
+     "apres": 2,
+     "t": 20,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      8,
+      44
+     ],
+     "unites": {
+      "melee": 7,
+      "lance": 4
+     }
+    },
+    {
+     "apres": 2,
+     "t": 45,
+     "de": 1,
+     "but": "vip",
+     "ou": [
+      40,
+      70
+     ],
+     "unites": {
+      "tir": 6,
+      "monte": 3
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Agent Vega",
+     "texte": "Timo est vivant, il se plaint du froid. La Cendre fouille la forêt. Il nous faut du lourd : bâtis un château."
+    },
+    {
+     "apres": 0,
+     "qui": "Agent Vega",
+     "texte": "Mes capteurs indiquent une légende. J'ai redémarré deux fois, c'est bien une légende. Touche le château pour l'appeler."
+    },
+    {
+     "apres": 1,
+     "qui": "Agent Vega",
+     "texte": "Il est là ! Personne ne m'avait dit qu'il serait aussi grand. Ne l'envoie pas seul. Suis le trait doré jusqu'à la capsule."
+    },
+    {
+     "apres": 2,
+     "qui": "Timo, cosmonaute",
+     "texte": "Bonjour ! De là-haut, on ne voit aucune frontière. Je le raconterai mieux avec une soupe. Touche-moi, puis ta base : je te suis."
+    },
+    {
+     "t": 170,
+     "qui": "Agent Vega",
+     "texte": "Leurs patrouilles nous cherchent. Garde des troupes au château."
+    }
+   ],
+   "fin": "Timo a mangé trois soupes et n'a parlé que d'une chose : la fine ligne bleue autour de la Terre. Le champion, lui, a signé des autographes avec une patte.",
+   "rang": 18,
+   "apprend": "Appeler un champion, et ramener quelqu'un",
+   "recit": "Timo est le premier humain à avoir fait le tour de la Terre. Une heure et quarante-huit minutes. Tout s'est bien passé, sauf l'atterrissage : du mauvais côté. Les gardiens du vieux serment se réveillent pour aller le chercher.",
+   "vip": {
+    "type": "soin",
+    "nom": "Timo, cosmonaute",
+    "pv": 300,
+    "ou": [
+     24,
+     24
+    ],
+    "cache": 2
+   },
+   "decor": [
+    {
+     "quoi": "capsule",
+     "ou": [
+      24,
+      24
+     ]
+    }
+   ],
+   "echecs": [
+    {
+     "type": "vip",
+     "texte": "Timo a fait le tour du monde, mais il n'est pas rentré."
+    },
+    {
+     "type": "temps",
+     "n": 1200,
+     "texte": "La Cendre a trouvé la capsule avant nous."
+    }
+   ],
+   "heritage": "Le premier voyageur : c'est possible, et on en revient."
+  },
+  {
+   "cle": "rebours",
+   "nom": "Compte à rebours",
+   "age": 9,
+   "age_max": 9,
+   "taille": 84,
+   "graine": 163,
+   "temps_or": 720,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1300,
+      900,
+      800,
+      1100,
+      700,
+      700
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "unites": {
+      "melee": 4,
+      "tir": 5,
+      "monte": 2,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 1,
+     "batiments": [
+      [
+       "fusee",
+       1
+      ],
+      [
+       "hutte",
+       4
+      ],
+      [
+       "camp",
+       1
+      ],
+      [
+       "aerodrome",
+       1
+      ],
+      [
+       "tour",
+       7
+      ]
+     ],
+     "rempart": 14,
+     "unites": {
+      "melee": 9,
+      "tir": 10,
+      "lance": 6,
+      "monte": 3,
+      "siege": 1,
+      "chasseur": 2
+     }
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "detruire",
+     "joueur": 1,
+     "quoi": "fusee",
+     "texte": "Détruire la fusée de la Cendre"
+    }
+   ],
+   "echecs": [
+    {
+     "type": "temps",
+     "n": 1080,
+     "texte": "La fusée de la Cendre a décollé, et la nuit avec elle."
+    }
+   ],
+   "bonus": {
+    "type": "detruire",
+    "joueur": 1,
+    "quoi": "aerodrome",
+    "fin": true,
+    "texte": "Détruire aussi leur aérodrome"
+   },
+   "vagues": [
+    {
+     "t": 200,
+     "chaque": 170,
+     "de": 1,
+     "unites": {
+      "melee": 3,
+      "tir": 4,
+      "monte": 1
+     }
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Commandante Ama",
+     "texte": "Par le ciel ou par la porte, peu importe. Cette fusée ne doit pas partir."
+    },
+    {
+     "t": 60,
+     "qui": "Commandante Ama",
+     "texte": "Les engins de siège ouvrent les murs, les bombardiers passent au-dessus. Prends les deux si tu peux."
+    },
+    {
+     "t": 780,
+     "qui": "Commandante Ama",
+     "texte": "Leurs moteurs chauffent. Cinq minutes, pas une de plus !"
+    }
+   ],
+   "fin": "Leur fusée s'est couchée comme un arbre. Au-dessus, le ciel n'a jamais été aussi clair. C'est notre tour.",
+   "rang": 19,
+   "apprend": "Combiner siège et aviation",
+   "recit": "La Cendre a sa fusée, elle aussi. Elle ne va nulle part : elle doit répandre là-haut un nuage de suie qui cachera les étoiles pour mille ans. Le décollage est dans dix-huit minutes.",
+   "heritage": "Un ciel propre : la fenêtre de tir est ouverte."
+  },
+  {
+   "cle": "convoi",
+   "nom": "Le convoi des étoiles",
+   "age": 9,
+   "age_max": 9,
+   "taille": 84,
+   "graine": 133,
+   "rang": 30,
+   "apprend": "Protéger un convoi ; les robots réparent les machines",
+   "temps_or": 420,
+   "camps": [
+    {
+     "equipe": 0,
+     "base": "aucune",
+     "unites": {
+      "villageois": 5,
+      "monte": 5,
+      "robot": 3,
+      "tir": 7,
+      "lance": 4,
+      "soin": 1
+     }
+    },
+    {
+     "equipe": 0,
+     "batiments": [
+      [
+       "hutte",
+       3
+      ],
+      [
+       "tour",
+       2
+      ]
+     ],
+     "unites": {
+      "tir": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "base": "aucune",
+     "groupes": [
+      {
+       "ou": [
+        58,
+        30
+       ],
+       "unites": {
+        "lance": 2,
+        "tir": 2
+       }
+      },
+      {
+       "ou": [
+        38,
+        37
+       ],
+       "unites": {
+        "tir": 3,
+        "melee": 2
+       }
+      },
+      {
+       "ou": [
+        60,
+        52
+       ],
+       "unites": {
+        "monte": 2,
+        "tir": 3
+       }
+      }
+     ]
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "consigne",
+     "quoi": "protege",
+     "n": 4,
+     "texte": "Protéger un colon avec 4 soldats (Consignes, puis Protéger)"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 3,
+     "ou": [
+      38,
+      37
+     ],
+     "texte": "Mener 3 colons au relais"
+    },
+    {
+     "type": "atteindre",
+     "quoi": "villageois",
+     "n": 3,
+     "camp": 1,
+     "rayon": 6,
+     "texte": "Rejoindre la piste d'envol"
+    }
+   ],
+   "bonus": {
+    "type": "nombre",
+    "quoi": "villageois",
+    "n": 5,
+    "fin": true,
+    "texte": "Sauver les 5 colons"
+   },
+   "vagues": [
+    {
+     "apres": 1,
+     "t": 10,
+     "de": 2,
+     "ou": [
+      14,
+      40
+     ],
+     "unites": {
+      "monte": 2,
+      "tir": 3
+     }
+    },
+    {
+     "apres": 1,
+     "t": 45,
+     "de": 2,
+     "ou": [
+      64,
+      67
+     ],
+     "unites": {
+      "tir": 3,
+      "lance": 2,
+      "drone": 3
+     }
+    }
+   ],
+   "echecs": [
+    {
+     "type": "perte",
+     "quoi": "villageois",
+     "n": 3,
+     "texte": "Trop de colons sont tombés. Personne ne sait bâtir la fusée."
+    }
+   ],
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Commandante Ama",
+     "texte": "Ces cinq-là savent bâtir une fusée. Choisis au moins 4 soldats, touche Consignes, Protéger, puis touche un colon : ils ne le quitteront plus."
+    },
+    {
+     "apres": 0,
+     "qui": "Commandante Ama",
+     "texte": "Bien. Garde les robots derrière les marcheurs : ils les réparent en route, sans qu'on le leur demande."
+    },
+    {
+     "apres": 1,
+     "qui": "Commandante Ama",
+     "texte": "Encore un effort. Je vois les lumières de la piste… et d'autres lumières, qui bougent."
+    }
+   ],
+   "fin": "Les cinq sont arrivés. Le plus jeune demande si, là-haut, il y aura des moutons. Ama pense au berger, et dit oui.",
+   "recit": "Cinq personnes au monde savent assembler la fusée. Elles sont dans le même convoi, ce qui est une très mauvaise idée. L'une d'elles porte une boîte en plomb. Dedans, une pierre qui brille quand la nuit est claire.",
+   "heritage": "L'équipage : cinq personnes et une très vieille pierre."
+  },
+  {
+   "cle": "etoiles",
+   "nom": "Vers les étoiles",
+   "age": 9,
+   "age_max": 9,
+   "taille": 84,
+   "graine": 97,
+   "temps_or": 1080,
+   "camps": [
+    {
+     "equipe": 0,
+     "stock": [
+      1400,
+      900,
+      800,
+      700,
+      450,
+      450
+     ],
+     "batiments": [
+      [
+       "hutte",
+       6
+      ],
+      [
+       "camp",
+       2
+      ],
+      [
+       "atelier",
+       1
+      ],
+      [
+       "marche",
+       1
+      ],
+      [
+       "tour",
+       3
+      ]
+     ],
+     "rempart": 13,
+     "unites": {
+      "melee": 5,
+      "tir": 6,
+      "monte": 2,
+      "soin": 2
+     }
+    },
+    {
+     "equipe": 1,
+     "niveau": 2
+    },
+    {
+     "equipe": 1,
+     "niveau": 2
+    }
+   ],
+   "objectifs": [
+    {
+     "type": "stock",
+     "quoi": "energie",
+     "n": 700,
+     "garde": true,
+     "texte": "Remplir les réservoirs : 700 d'énergie"
+    },
+    {
+     "type": "nombre",
+     "quoi": "fusee",
+     "n": 1,
+     "texte": "Construire la fusée"
+    },
+    {
+     "type": "equipage",
+     "n": 4,
+     "texte": "Faire monter 4 colons à bord"
+    },
+    {
+     "type": "fusee",
+     "texte": "Protéger le compte à rebours, 90 secondes"
+    }
+   ],
+   "bonus": {
+    "type": "vaincre",
+    "n": 1,
+    "texte": "Vaincre au moins un camp de la Cendre"
+   },
+   "textes": [
+    {
+     "t": 3,
+     "qui": "Commandante Ama",
+     "texte": "Oui, comme la doyenne. C'est sa promesse qu'on tient aujourd'hui. Commence par les réservoirs : il faut 700 d'énergie."
+    },
+    {
+     "apres": 0,
+     "qui": "Commandante Ama",
+     "texte": "Les réservoirs sont pleins. Bâtis la fusée : six ouvriers iront plus vite que deux."
+    },
+    {
+     "apres": 1,
+     "qui": "Commandante Ama",
+     "texte": "Elle est debout ! Choisis quatre villageois, touche la fusée, et ils montent à bord. La pierre monte avec eux."
+    },
+    {
+     "apres": 2,
+     "qui": "Commandante Ama",
+     "texte": "Écoutilles fermées. Quatre-vingt-dix secondes. Personne ne s'approche du pas de tir !"
+    }
+   ],
+   "fin": "La Flamme brûle là où il n'y a pas de vent, et l'étoile est rentrée chez elle. Dernière page du carnet : « Et maintenant, on continue. »",
+   "rang": 9,
+   "apprend": "Préparer un décollage : réservoirs, équipage, compte à rebours",
+   "vagues": [
+    {
+     "apres": 1,
+     "t": 12,
+     "de": 1,
+     "unites": {
+      "melee": 4,
+      "tir": 4,
+      "monte": 1
+     }
+    },
+    {
+     "apres": 2,
+     "t": 4,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "tir": 5,
+      "monte": 2
+     }
+    },
+    {
+     "apres": 2,
+     "t": 28,
+     "de": 2,
+     "unites": {
+      "lance": 4,
+      "tir": 5,
+      "monte": 2
+     }
+    },
+    {
+     "apres": 2,
+     "t": 52,
+     "de": 1,
+     "unites": {
+      "melee": 5,
+      "siege": 1,
+      "monte": 3
+     }
+    }
+   ],
+   "recit": "Vingt-neuf pages de carnet, une défense de mammouth gravée, un feu qui ne s'est jamais éteint. Tout est là, au pied de la tour. Il ne manque qu'une page. La Cendre jette ses dernières armées dessus.",
+   "heritage": "La promesse, tenue. Dix mille ans après."
+  }
+ ],
+ "actes": [
+  {
+   "nom": "L'étoile tombée",
+   "texte": "Un éclat de ciel, une promesse"
+  },
+  {
+   "nom": "Ceux qui comptent les étoiles",
+   "texte": "Pierres levées, miroirs et livres interdits"
+  },
+  {
+   "nom": "Quitter le sol",
+   "texte": "Cartes du ciel, vapeur et toile gonflée"
+  },
+  {
+   "nom": "Le feu qui monte",
+   "texte": "Ailes, moteurs et bouton rouge"
+  },
+  {
+   "nom": "Vers les étoiles",
+   "texte": "Le premier signal, la dernière marche"
+  }
+ ],
+ "didacticiel": {
+  "cle": "didacticiel",
+  "nom": "Didacticiel",
+  "age": 0,
+  "age_max": 1,
+  "taille": 48,
+  "graine": 11,
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     400,
+     300,
+     200,
+     0,
+     0,
+     0
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
+ },
+ "avance": {
+  "cle": "avance",
+  "nom": "Aller plus loin",
+  "age": 8,
+  "age_max": 8,
+  "taille": 64,
+  "graine": 21,
+  "relief": "iles",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
+ },
+ "manoeuvres": {
+  "cle": "manoeuvres",
+  "nom": "Mieux commander",
+  "age": 3,
+  "age_max": 3,
+  "taille": 64,
+  "graine": 45,
+  "relief": "terres",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
+ },
+ "ouvrages": {
+  "cle": "ouvrages",
+  "nom": "Terrain et pièges",
+  "age": 5,
+  "age_max": 5,
+  "taille": 64,
+  "graine": 35,
+  "relief": "iles",
+  "temps_or": 600,
+  "recit": "",
+  "camps": [
+   {
+    "equipe": 0,
+    "stock": [
+     2000,
+     2000,
+     2000,
+     2000,
+     2000,
+     2000
+    ]
+   },
+   {
+    "equipe": 1,
+    "base": "aucune"
+   }
+  ],
+  "objectifs": [
+   {
+    "type": "lecon",
+    "texte": "Suivre les leçons d'Ama"
+   }
+  ],
+  "textes": []
+ }
+}

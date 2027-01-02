@@ -1,0 +1,335 @@
+{
+ "europe": {
+  "nom": "Europe",
+  "devise": "Les bâtisseurs",
+  "couleur": "#3f7fe0",
+  "forces": [
+   "Bâtiments : +20 % de vie, +15 % d'attaque",
+   "Construction : +25 %",
+   "Guerriers : +6 % de vie"
+  ],
+  "faiblesses": [
+   "Guerriers formés 3 % moins vite"
+  ],
+  "effets": {
+   "batiment.pv": 20,
+   "batiment.attaque": 15,
+   "construction": 25,
+   "militaire.temps": 3,
+   "militaire.pv": 6
+  },
+  "avenir": "Châteaux forts, imprimerie, puis une agence spatiale commune.",
+  "fiction": "Des cités-forteresses reliées par des rails magnétiques.",
+  "regle": {
+   "nom": "Maîtres bâtisseurs",
+   "texte": "Les bâtiments proches d'un forum ou d'un château se réparent seuls quand on ne les attaque plus",
+   "depart": "80 pierres et 60 bois de plus"
+  },
+  "chef": {
+   "nom": "Aliénor de Valbrume",
+   "titre": "Dame des bâtisseurs",
+   "genre": "f",
+   "repliques": {
+    "salut": [
+     "Bienvenue, voisin. Mes murs sont hauts, mais ma porte est ouverte. Pour l'instant."
+    ],
+    "attaque": [
+     "J'aurais préféré vous construire un pont. Tant pis.",
+     "Vos murs sont jolis. Voyons s'ils sont solides."
+    ],
+    "perd": [
+     "Une forteresse se rebâtit. Un affront, non."
+    ],
+    "prend": [
+     "Belle architecture. Dommage pour les fondations."
+    ],
+    "respect": [
+     "Vous vous battez bien. Mes architectes prennent des notes."
+    ],
+    "vaincu": [
+     "Mes murs tombent, mais mes plans restent. Prenez-en soin."
+    ],
+    "gagne": [
+     "Je ferai de votre forum un très beau musée."
+    ]
+   }
+  }
+ },
+ "etats_unis": {
+  "nom": "États-Unis",
+  "devise": "Les pionniers",
+  "couleur": "#e8edf2",
+  "forces": [
+   "Toutes les unités : +6 % de vitesse",
+   "Dépôts et camps : −10 % de coût"
+  ],
+  "faiblesses": [
+   "Bâtiments : −14 % de vie"
+  ],
+  "effets": {
+   "unite.vitesse": 6,
+   "depot.cout": -10,
+   "camp.cout": -10,
+   "batiment.pv": -14
+  },
+  "avenir": "Chaîne de montage, aviation, premiers pas sur la Lune.",
+  "fiction": "Des bases orbitales privées déployables en pleine bataille.",
+  "regle": {
+   "nom": "Esprit pionnier",
+   "texte": "Chaque gisement découvert rapporte 4 ressources, puis de plus en plus à chaque époque, et les dépôts se construisent trois fois plus vite",
+   "depart": "Un éclaireur armé (ou 100 ressources aux âges avancés)"
+  },
+  "chef": {
+   "nom": "Sam Whitlock",
+   "titre": "Chef des pionniers",
+   "genre": "h",
+   "repliques": {
+    "salut": [
+     "Salut, voisin ! Grande vallée, hein ? Assez pour deux. Enfin, peut-être."
+    ],
+    "attaque": [
+     "Rien de personnel : ma carte s'arrêtait à votre clôture.",
+     "En selle ! On va voir ce qu'il y a de l'autre côté."
+    ],
+    "perd": [
+     "Pas grave, on reconstruira plus loin. Il y a toujours plus loin."
+    ],
+    "prend": [
+     "Et une nouvelle étape sur la piste !"
+    ],
+    "respect": [
+     "Chapeau, partenaire. Vous ne lâchez rien."
+    ],
+    "vaincu": [
+     "Bien joué. Je plie ma tente, et je vous laisse la vallée."
+    ],
+    "gagne": [
+     "La piste continue. Sans vous, on dirait."
+    ]
+   }
+  }
+ },
+ "russie": {
+  "nom": "Russie",
+  "devise": "Les endurants",
+  "couleur": "#d8483e",
+  "forces": [
+   "Guerriers : +8 % de vie",
+   "Récolte du bois : +8 %"
+  ],
+  "faiblesses": [
+   "Guerriers : −6 % de vitesse"
+  ],
+  "effets": {
+   "militaire.pv": 8,
+   "recolte.bois": 8,
+   "militaire.vitesse": -6
+  },
+  "avenir": "Artillerie, blindés, premier satellite et premier humain dans l'espace.",
+  "fiction": "Des colosses marcheurs taillés pour le grand froid.",
+  "regle": {
+   "nom": "Terre natale",
+   "texte": "Près d'un forum ou d'un château, tes unités subissent 15 % de dégâts en moins (8 % aux âges avancés). Tes bâtiments détruits ne laissent aucun butin",
+   "depart": "100 bois de plus"
+  },
+  "chef": {
+   "nom": "Grigori Zimov",
+   "titre": "Gardien du grand froid",
+   "genre": "h",
+   "repliques": {
+    "salut": [
+     "Asseyez-vous, prenez un thé. L'hiver est long, et je suis patient."
+    ],
+    "attaque": [
+     "J'ai attendu la neige. Elle est là.",
+     "Avancez lentement. Mais avancez."
+    ],
+    "perd": [
+     "Prenez ces ruines. Vous n'y trouverez que du froid."
+    ],
+    "prend": [
+     "Vous aviez chaud, là-dedans. C'est fini."
+    ],
+    "respect": [
+     "Vous tenez bon. Chez moi, c'est le plus beau compliment."
+    ],
+    "vaincu": [
+     "Même l'hiver finit par finir. Bravo."
+    ],
+    "gagne": [
+     "Le froid finit toujours par gagner."
+    ]
+   }
+  }
+ },
+ "chine": {
+  "nom": "Chine",
+  "devise": "Le grand nombre",
+  "couleur": "#f0b429",
+  "forces": [
+   "Villageois : 15 % plus rapides à former, −8 % de coût",
+   "Huttes : +1 place"
+  ],
+  "faiblesses": [
+   "Guerriers : −5 % d'attaque"
+  ],
+  "effets": {
+   "villageois.temps": -15,
+   "villageois.cout": -8,
+   "hutte.population": 1,
+   "militaire.attaque": -5
+  },
+  "avenir": "Poudre, Grande Muraille, sa propre station spatiale.",
+  "fiction": "Des essaims de dragons-drones.",
+  "lieux": {
+   "eglise": "Pagode"
+  },
+  "regle": {
+   "nom": "Rangs serrés",
+   "texte": "Chaque soldat allié à côté réduit les dégâts reçus de 2 %, jusqu'à 8 %",
+   "depart": "Un villageois de plus (ou 100 ressources aux âges avancés)"
+  },
+  "chef": {
+   "nom": "Shen Meilin",
+   "titre": "Stratège des dix mille",
+   "genre": "f",
+   "repliques": {
+    "salut": [
+     "Une seule baguette se casse. Dix mille, jamais. Mon peuple vous salue."
+    ],
+    "attaque": [
+     "Comptez-les, si vous avez le temps.",
+     "En rangs serrés, et du même pas."
+    ],
+    "perd": [
+     "Une pierre manque au mur. Mille mains la remplaceront."
+    ],
+    "prend": [
+     "La patience ouvre toutes les portes. Les béliers aussi."
+    ],
+    "respect": [
+     "Vous jouez bien. Ce plateau n'est pas près d'être rangé."
+    ],
+    "vaincu": [
+     "J'ai perdu la partie, pas la leçon. Merci."
+    ],
+    "gagne": [
+     "La partie était belle. Rangeons les pièces."
+    ]
+   }
+  }
+ },
+ "inde": {
+  "nom": "Inde",
+  "devise": "Les terres fertiles",
+  "couleur": "#f08a35",
+  "forces": [
+   "Récolte de nourriture : +10 %",
+   "Champs : −25 % de coût"
+  ],
+  "faiblesses": [
+   "Récolte de la pierre : −10 %"
+  ],
+  "effets": {
+   "recolte.nourriture": 10,
+   "champ.cout": -25,
+   "recolte.pierre": -10,
+   "champ.places": 1
+  },
+  "avenir": "Acier réputé, éléphants de guerre, missions lunaires à petit budget.",
+  "fiction": "Des palais volants inspirés des vimanas légendaires.",
+  "lieux": {
+   "eglise": "Temple"
+  },
+  "regle": {
+   "nom": "Terre nourricière",
+   "texte": "Un champ occupe 3 villageois au lieu de 2, et tes unités se soignent à côté des champs et des enclos",
+   "depart": "Un champ déjà semé"
+  },
+  "chef": {
+   "nom": "Arjun Rathore",
+   "titre": "Prince des moissons",
+   "genre": "h",
+   "repliques": {
+    "salut": [
+     "Mes champs sont pleins et ma table est mise. Venez en ami, vous repartirez rassasié."
+    ],
+    "attaque": [
+     "La récolte est rentrée. J'ai donc tout mon temps pour vous.",
+     "Que les tambours sonnent !"
+    ],
+    "perd": [
+     "Ce qui a poussé une fois repoussera."
+    ],
+    "prend": [
+     "Voilà un terrain qui sera superbe une fois semé."
+    ],
+    "respect": [
+     "Votre courage mérite un festin. Après la bataille."
+    ],
+    "vaincu": [
+     "Prenez mes terres, mais arrosez-les, je vous en prie."
+    ],
+    "gagne": [
+     "Tout vient à point à qui sait semer."
+    ]
+   }
+  }
+ },
+ "japon": {
+  "nom": "Japon",
+  "devise": "Les artisans",
+  "couleur": "#c06be0",
+  "forces": [
+   "Guerriers : +10 % d'attaque",
+   "Tours : −20 % de coût"
+  ],
+  "faiblesses": [
+   "Récolte du bois : −3 %"
+  ],
+  "effets": {
+   "militaire.attaque": 10,
+   "tour.cout": -20,
+   "recolte.bois": -3
+  },
+  "avenir": "Forge de précision, robotique, sondes vers les astéroïdes.",
+  "fiction": "Des armures robotisées géantes pilotées par un guerrier.",
+  "lieux": {
+   "eglise": "Sanctuaire"
+  },
+  "regle": {
+   "nom": "Voie du guerrier",
+   "texte": "Un soldat qui a vaincu 1, 3 puis 6 ennemis monte en grade : +5 % d'attaque et de vie à chaque fois",
+   "depart": "Un guerrier de plus (ou 100 ressources aux âges avancés)"
+  },
+  "chef": {
+   "nom": "Kaede Mori",
+   "titre": "Maîtresse d'armes",
+   "genre": "f",
+   "repliques": {
+    "salut": [
+     "Je m'incline devant un adversaire. J'espère que vous en êtes un."
+    ],
+    "attaque": [
+     "Un seul coup, mais le bon.",
+     "Je vous préviens : c'est par politesse."
+    ],
+    "perd": [
+     "Une erreur. Je la travaillerai mille fois."
+    ],
+    "prend": [
+     "Votre garde était trop basse."
+    ],
+    "respect": [
+     "Enfin un duel digne de ce nom."
+    ],
+    "vaincu": [
+     "Vous m'avez beaucoup appris. Je m'incline."
+    ],
+    "gagne": [
+     "Relevez-vous, et revenez plus fort."
+    ]
+   }
+  }
+ }
+}

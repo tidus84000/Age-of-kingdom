@@ -1,0 +1,63 @@
+{
+ "bord": [
+  {"nom": "Étudier", "texte": "La flotte cherche en chemin : plus elle est nombreuse et le trajet long, plus tu apprends."},
+  {"nom": "S'entraîner", "texte": "Attaque de cette flotte : jusqu'à +30 % à l'arrivée."},
+  {"nom": "Réparer", "texte": "La flotte remet des vaisseaux en état : jusqu'à +25 % de troupes à l'arrivée."}
+ ],
+ "rencontres": [
+  {"nom": "L'épave", "texte": "Une épave dérive, feux éteints. Sur la coque, une main a peint une petite flamme.", "choix": [
+   {"nom": "Fouiller l'épave", "aide": "On arrive en retard. Il y a peut-être un piège.", "chance": 70, "oui": {"retard": 25, "science": 24, "dit": "Des journaux de bord, encore lisibles."}, "non": {"retard": 25, "troupes": -15, "dit": "Un réacteur piégé. On y laisse des hommes."}},
+   {"nom": "Chercher des survivants", "aide": "Beaucoup de retard, quelques bras en plus.", "oui": {"retard": 40, "troupes": 20, "estime": 5, "dit": "Ils étaient encore douze. Ils se battront avec nous."}},
+   {"nom": "Passer au large", "aide": "Rien ne change.", "oui": {"dit": "On éteint les feux de position en passant. Par respect."}}]},
+  {"nom": "La berceuse", "texte": "Un signal se répète toutes les neuf secondes. Ce n'est pas un appel au secours. C'est une berceuse.", "choix": [
+   {"nom": "Suivre le signal", "aide": "Un détour. Peut-être une page perdue.", "chance": 50, "oui": {"retard": 35, "page": 1, "science": 10, "dit": "Au bout du signal, une boîte à musique, et une page pliée dedans."}, "non": {"retard": 35, "science": 22, "dit": "Une balise très ancienne. Les savants sont ravis."}},
+   {"nom": "L'enregistrer", "aide": "Un peu de recherche, sans s'arrêter.", "oui": {"science": 12, "dit": "L'équipage la fredonne encore à l'arrivée."}},
+   {"nom": "Accélérer", "aide": "On arrive un peu plus tôt.", "oui": {"avance": 12, "dit": "La chanson s'éteint derrière nous."}}]},
+  {"nom": "Le convoi des familles", "texte": "Un convoi de familles est à court d'air. Un enfant agite la main derrière un hublot.", "choix": [
+   {"nom": "Partager notre air", "aide": "On perd des troupes. Les peuples anciens l'apprendront.", "oui": {"troupes": -10, "estime": 14, "dit": "On respire un peu moins bien. On dort un peu mieux."}},
+   {"nom": "Les escorter", "aide": "Beaucoup de retard, mais des volontaires.", "oui": {"retard": 45, "troupes": 22, "estime": 8, "dit": "Arrivés à bon port, plusieurs demandent à rester avec nous."}},
+   {"nom": "Leur souhaiter bonne chance", "aide": "Rien ne change, mais cela se saura.", "oui": {"estime": -5, "dit": "La radio reste silencieuse un long moment."}}]},
+  {"nom": "La comète", "texte": "Une comète croise notre route. Le pilote prétend qu'on peut s'accrocher à sa queue. Il l'a lu quelque part.", "choix": [
+   {"nom": "S'accrocher", "aide": "Très rapide, si ça marche.", "chance": 70, "oui": {"avance": 45, "dit": "Ça marche ! Le pilote est le premier surpris."}, "non": {"troupes": -18, "dit": "Il avait mal lu."}},
+   {"nom": "Récolter sa glace", "aide": "Un court arrêt, de quoi nourrir plus de monde.", "oui": {"retard": 20, "troupes": 12, "dit": "De l'eau vieille de quatre milliards d'années. Elle a un goût de caillou."}},
+   {"nom": "La regarder passer", "aide": "Un peu de recherche.", "oui": {"science": 8, "dit": "Personne ne dit rien pendant dix minutes."}}]},
+  {"nom": "Ceux qui ont froid", "texte": "Des vaisseaux de la Cendre dérivent, moteurs coupés. Leur message tient en une phrase : « Nous ne voulons plus éteindre. »", "choix": [
+   {"nom": "Les accueillir", "aide": "Des troupes en plus. Tous ne sont peut-être pas sincères.", "chance": 75, "oui": {"troupes": 28, "estime": 6, "dit": "Ils tendent les mains vers le poêle. On leur fait de la place."}, "non": {"troupes": -14, "dit": "L'un d'eux mentait. Les autres l'ont arrêté, trop tard."}},
+   {"nom": "Leur laisser des vivres", "aide": "On perd un peu, on est estimé.", "oui": {"troupes": -5, "estime": 11, "science": 8, "dit": "Ils nous donnent leurs cartes du ciel en échange."}},
+   {"nom": "Garder ses distances", "aide": "Rien ne change.", "oui": {"dit": "Leurs feux restent longtemps derrière nous."}}]},
+  {"nom": "Le jardin", "texte": "Un jardin pousse dans une station vide. Les tomates sont mûres. Quelqu'un les arrose encore.", "choix": [
+   {"nom": "Attendre le jardinier", "aide": "Du retard. Il a peut-être quelque chose à raconter.", "chance": 45, "oui": {"retard": 30, "estime": 9, "page": 1, "dit": "Il servait de page à marquer les semis. Elle vient du carnet."}, "non": {"retard": 30, "estime": 9, "science": 14, "dit": "Il parle surtout de tomates. C'est très instructif."}},
+   {"nom": "Demander des graines", "aide": "Un peu de recherche.", "oui": {"science": 14, "dit": "Un petit mot dit : servez-vous."}},
+   {"nom": "Repartir sans bruit", "aide": "Rien ne change.", "oui": {"dit": "On referme la porte pour garder la chaleur."}}]},
+  {"nom": "Le miroir", "texte": "Une flotte identique à la nôtre avance en face, exactement à la même vitesse. Même coque, mêmes rayures.", "choix": [
+   {"nom": "La saluer", "aide": "Qui sait ce qui répondra.", "chance": 60, "oui": {"science": 30, "dit": "Elle répond une seconde avant notre salut. Les savants n'en dorment plus."}, "non": {"retard": 12, "dit": "C'était un reflet. Un très gros reflet."}},
+   {"nom": "La contourner", "aide": "Un léger détour, prudent.", "oui": {"retard": 15, "science": 6, "dit": "Elle a contourné du même côté. On a failli se rentrer dedans."}},
+   {"nom": "Foncer dedans", "aide": "On gagne du temps, on perd des vitres.", "oui": {"avance": 22, "troupes": -8, "dit": "C'était de la glace très fine. Beaucoup de glace très fine."}}]},
+  {"nom": "La balise", "texte": "Une très vieille balise s'allume à notre passage. Elle demande : « Qui porte la lanterne ? »", "choix": [
+   {"nom": "« Nous »", "aide": "Il faut être sûr de soi.", "chance": 55, "oui": {"page": 1, "estime": 5, "dit": "« Alors ceci est à vous. » Une trappe s'ouvre. Une page."}, "non": {"science": 15, "dit": "« Pas encore », répond la balise, assez poliment."}},
+   {"nom": "« Tout le monde »", "aide": "Les peuples anciens aiment cette réponse.", "oui": {"estime": 12, "dit": "La balise réfléchit longtemps. Puis elle passe au vert."}},
+   {"nom": "Ne pas répondre", "aide": "Rien ne change.", "oui": {"dit": "Elle s'éteint et attend le prochain. Elle a l'habitude."}}]}
+ ],
+ "peuples": [
+  {"nom": "Les Veilleuses", "texte": "Elles gardent une lampe allumée à chaque fenêtre, au cas où quelqu'un rentrerait tard.", "don": "Recherche +15 %", "effets": {"science": 15}, "teinte": "ffd97a"},
+  {"nom": "Les Tisserands du vide", "texte": "Ils tendent des fils entre les étoiles et savent toujours lequel tremble.", "don": "Flottes 20 % plus rapides", "effets": {"vitesse": 20}, "teinte": "8fd4ff"},
+  {"nom": "Les Jardiniers", "texte": "Ils plantent des forêts sur des mondes où ils ne vivront jamais.", "don": "Troupes formées 20 % plus vite", "effets": {"troupes": 20}, "teinte": "8fe0a0"},
+  {"nom": "Les Dessineurs", "texte": "Ils ne parlent pas. Ils dessinent, et tout le monde comprend.", "don": "Défense de tes mondes +20", "effets": {"defense": 20}, "teinte": "e0a0ff"}
+ ],
+ "enigmes": [
+  {"q": "Plus on me partage, plus je grandis. Qui suis-je ?", "bonne": "Le feu", "autres": ["Le pain", "L'or"]},
+  {"q": "Je traverse tout l'espace et je ne pèse rien. Qui suis-je ?", "bonne": "La lumière", "autres": ["La comète", "Le vaisseau"]},
+  {"q": "Il faut me donner avant de pouvoir me tenir. Que suis-je ?", "bonne": "Une promesse", "autres": ["Un secret", "Une lanterne"]},
+  {"q": "Plus il y en a, moins on voit. De quoi parle-t-on ?", "bonne": "L'obscurité", "autres": ["Les étoiles", "Les fenêtres"]},
+  {"q": "Sans bouche, je réponds à tous ceux qui crient. Qui suis-je ?", "bonne": "L'écho", "autres": ["Le silence", "La lune"]},
+  {"q": "Je suis toujours devant toi, et tu ne me vois jamais. Qui suis-je ?", "bonne": "L'avenir", "autres": ["L'horizon", "Ton ombre"]}
+ ],
+ "pages": [
+  {"nom": "La première lanterne", "texte": "Avant Ama, avant la grotte, quelqu'un a marché entre les étoiles avec une lanterne. Personne ne se souvient de son nom. On se souvient seulement qu'il faisait froid, et qu'elle s'arrêtait à chaque monde."},
+  {"nom": "Ce qu'elle laissait", "texte": "Sur chaque monde, elle laissait une braise et repartait avant le matin. Ici, on en a fait un soleil. Là, une berceuse. Chez nous, un foyer au fond d'une grotte."},
+  {"nom": "La première cendre", "texte": "Un de ses compagnons a pris peur. Un feu qu'on partage, disait-il, finit toujours par nous échapper. Il a voulu tout éteindre pour ne rien perdre. La Cendre est née comme ça : d'un ami inquiet."},
+  {"nom": "Ceux qui attendent", "texte": "Des peuples ont gardé la lumière pendant qu'elle marchait. Ils attendent toujours. Ils ne demandent pas qui est le plus fort. Ils demandent s'il reste de la place autour du feu."},
+  {"nom": "La dernière page", "texte": "Elle n'est jamais revenue, parce qu'elle n'est jamais partie. Chaque fois qu'une lanterne passe d'une main à l'autre, c'est elle qui marche. Le carnet s'arrête ici. La suite est à toi."}
+ ],
+ "fin": "Le Phare s'est allumé. De monde en monde, d'autres lumières ont répondu, d'abord une, puis mille. À la fin, même les vaisseaux de la Cendre se sont approchés, les mains tendues vers la chaleur. On s'est serrés. Il y avait assez de place."
+}

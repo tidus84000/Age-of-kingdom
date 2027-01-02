@@ -1,0 +1,524 @@
+{
+ "puissance": [
+  100,
+  120,
+  144,
+  173,
+  207,
+  249,
+  299,
+  358,
+  430,
+  516,
+  619,
+  743,
+  892,
+  1070,
+  1284
+ ],
+ "ages": [
+  {
+   "id": "pierre",
+   "nom": "Âge de pierre"
+  },
+  {
+   "id": "bronze",
+   "nom": "Âge du bronze",
+   "cout": {
+    "nourriture": 450,
+    "bois": 200,
+    "pierre": 150
+   },
+   "temps": 400,
+   "voies": {
+    "a": {
+     "nom": "Voie guerrière",
+     "texte": "Guerriers : +10 % d'attaque et de vie",
+     "effets": {
+      "militaire.attaque": 10,
+      "militaire.pv": 10
+     }
+    },
+    "b": {
+     "nom": "Voie savante",
+     "texte": "Récolte +12 %, construction +25 %",
+     "effets": {
+      "recolte": 12,
+      "construction": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "fer",
+   "nom": "Âge du fer",
+   "cout": {
+    "nourriture": 600,
+    "metal": 350,
+    "bois": 200
+   },
+   "temps": 420,
+   "voies": {
+    "a": {
+     "nom": "Grandes armées",
+     "texte": "Guerriers formés 15 % plus vite",
+     "effets": {
+      "militaire.temps": -15
+     }
+    },
+    "b": {
+     "nom": "Routes pavées",
+     "texte": "Toutes les unités : +8 % de vitesse",
+     "effets": {
+      "unite.vitesse": 8
+     }
+    }
+   }
+  },
+  {
+   "id": "medieval",
+   "nom": "Âge médiéval",
+   "cout": {
+    "nourriture": 750,
+    "metal": 600,
+    "pierre": 350
+   },
+   "temps": 440,
+   "voies": {
+    "a": {
+     "nom": "Forteresses",
+     "texte": "Bâtiments : +25 % de vie et d'attaque",
+     "effets": {
+      "batiment.pv": 25,
+      "batiment.attaque": 25
+     }
+    },
+    "b": {
+     "nom": "Guildes",
+     "texte": "Bâtiments : −15 % de coût, construction +15 %",
+     "effets": {
+      "batiment.cout": -15,
+      "construction": 15
+     }
+    }
+   }
+  },
+  {
+   "id": "renaissance",
+   "nom": "Renaissance",
+   "cout": {
+    "nourriture": 850,
+    "or": 500,
+    "bois": 400
+   },
+   "temps": 460,
+   "voies": {
+    "a": {
+     "nom": "Grandes découvertes",
+     "texte": "Récolte d'or et de métal : +20 %",
+     "effets": {
+      "recolte.or": 20,
+      "recolte.metal": 20
+     }
+    },
+    "b": {
+     "nom": "Mécènes",
+     "texte": "Villageois : −20 % de coût et de temps",
+     "effets": {
+      "villageois.cout": -20,
+      "villageois.temps": -20
+     }
+    }
+   }
+  },
+  {
+   "id": "industriel",
+   "nom": "Âge industriel",
+   "cout": {
+    "nourriture": 950,
+    "or": 650,
+    "metal": 500
+   },
+   "temps": 480,
+   "voies": {
+    "a": {
+     "nom": "Machine de guerre",
+     "texte": "Montés et siège : −15 % de coût",
+     "effets": {
+      "monte.cout": -15,
+      "siege.cout": -15
+     }
+    },
+    "b": {
+     "nom": "Machine à vapeur",
+     "texte": "Récolte : +12 %",
+     "effets": {
+      "recolte": 12
+     }
+    }
+   }
+  },
+  {
+   "id": "guerres",
+   "nom": "Guerres mondiales",
+   "cout": {
+    "nourriture": 1050,
+    "energie": 600,
+    "metal": 700
+   },
+   "temps": 500,
+   "voies": {
+    "a": {
+     "nom": "Mobilisation",
+     "texte": "Guerriers : −12 % de coût",
+     "effets": {
+      "militaire.cout": -12
+     }
+    },
+    "b": {
+     "nom": "Blindage",
+     "texte": "Montés : +18 % de vie",
+     "effets": {
+      "monte.pv": 18
+     }
+    }
+   }
+  },
+  {
+   "id": "atomique",
+   "nom": "Âge atomique",
+   "cout": {
+    "nourriture": 1200,
+    "energie": 850,
+    "metal": 800
+   },
+   "temps": 520,
+   "voies": {
+    "a": {
+     "nom": "Dissuasion",
+     "texte": "Guerriers : +10 % d'attaque",
+     "effets": {
+      "militaire.attaque": 10
+     }
+    },
+    "b": {
+     "nom": "Énergie nucléaire",
+     "texte": "Récolte d'énergie +35 %, de métal +10 %",
+     "effets": {
+      "recolte.energie": 35,
+      "recolte.metal": 10
+     }
+    }
+   }
+  },
+  {
+   "id": "numerique",
+   "nom": "Âge numérique",
+   "cout": {
+    "nourriture": 1350,
+    "energie": 1100,
+    "or": 800
+   },
+   "temps": 540,
+   "voies": {
+    "a": {
+     "nom": "Drones de combat",
+     "texte": "Tireurs : +15 % d'attaque et de vie",
+     "effets": {
+      "tir.attaque": 15,
+      "tir.pv": 15
+     }
+    },
+    "b": {
+     "nom": "Automatisation",
+     "texte": "Récolte +15 %, construction +25 %",
+     "effets": {
+      "recolte": 15,
+      "construction": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "spatial",
+   "nom": "Âge spatial",
+   "cout": {
+    "nourriture": 1600,
+    "energie": 1500,
+    "metal": 1300
+   },
+   "temps": 600,
+   "voies": {
+    "a": {
+     "nom": "Empire galactique",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    },
+    "b": {
+     "nom": "Programme spatial",
+     "texte": "Fusée : −25 % de coût et de temps",
+     "effets": {
+      "fusee.cout": -25,
+      "fusee.temps": -25
+     }
+    }
+   }
+  },
+  {
+   "id": "orbital",
+   "nom": "Colonies orbitales",
+   "cout": {
+    "nourriture": 1800,
+    "energie": 1700,
+    "metal": 1500
+   },
+   "temps": 620,
+   "voies": {
+    "a": {
+     "nom": "Flotte de ligne",
+     "texte": "Aviation : +15 % d'attaque et de vie",
+     "effets": {
+      "aviation.attaque": 15,
+      "aviation.pv": 15
+     }
+    },
+    "b": {
+     "nom": "Mineurs d'astéroïdes",
+     "texte": "Récolte de métal et d'or +25 %",
+     "effets": {
+      "recolte.metal": 25,
+      "recolte.or": 25
+     }
+    }
+   }
+  },
+  {
+   "id": "terraforme",
+   "nom": "Terraformation",
+   "cout": {
+    "nourriture": 2000,
+    "energie": 1900,
+    "bois": 900
+   },
+   "temps": 640,
+   "voies": {
+    "a": {
+     "nom": "Mondes forteresses",
+     "texte": "Bâtiments : +30 % de vie",
+     "effets": {
+      "batiment.pv": 30
+     }
+    },
+    "b": {
+     "nom": "Mondes jardins",
+     "texte": "Récolte de nourriture et de bois +30 %",
+     "effets": {
+      "recolte.nourriture": 30,
+      "recolte.bois": 30
+     }
+    }
+   }
+  },
+  {
+   "id": "fusion",
+   "nom": "Fusion",
+   "cout": {
+    "metal": 2000,
+    "energie": 2300,
+    "or": 1200
+   },
+   "temps": 660,
+   "voies": {
+    "a": {
+     "nom": "Armes à fusion",
+     "texte": "Guerriers : +15 % d'attaque",
+     "effets": {
+      "militaire.attaque": 15
+     }
+    },
+    "b": {
+     "nom": "Énergie sans fin",
+     "texte": "Récolte d'énergie +40 %, réacteurs +50 %",
+     "effets": {
+      "recolte.energie": 40,
+      "centrale": 50
+     }
+    }
+   }
+  },
+  {
+   "id": "mondes",
+   "nom": "Vaisseaux-mondes",
+   "cout": {
+    "metal": 2600,
+    "energie": 2600,
+    "or": 1600
+   },
+   "temps": 680,
+   "voies": {
+    "a": {
+     "nom": "Armada",
+     "texte": "Guerriers : +15 % de vie, formés plus vite",
+     "effets": {
+      "militaire.pv": 15,
+      "militaire.temps": -15
+     }
+    },
+    "b": {
+     "nom": "Chantiers stellaires",
+     "texte": "Construction +40 %, guerriers 10 % moins chers",
+     "effets": {
+      "construction": 40,
+      "militaire.cout": -10
+     }
+    }
+   }
+  },
+  {
+   "id": "interstellaire",
+   "nom": "Voyage interstellaire",
+   "cout": {
+    "nourriture": 2600,
+    "energie": 3200,
+    "or": 2200
+   },
+   "temps": 700,
+   "voies": {
+    "a": {
+     "nom": "Conquérants",
+     "texte": "Guerriers : +15 % d'attaque, +10 % de vie",
+     "effets": {
+      "militaire.attaque": 15,
+      "militaire.pv": 10
+     }
+    },
+    "b": {
+     "nom": "Bâtisseurs de portes",
+     "texte": "Porte galactique : 25 % moins chère et plus rapide",
+     "effets": {
+      "portail.cout": -25,
+      "portail.temps": -25
+     }
+    }
+   }
+  }
+ ],
+ "colonie": [
+  {
+   "nom": "Site d'atterrissage",
+   "age": 0
+  },
+  {
+   "nom": "Avant-poste",
+   "age": 1,
+   "cout": {
+    "nourriture": 350,
+    "bois": 200
+   },
+   "temps": 350,
+   "voies": {
+    "a": {
+     "nom": "Pionniers",
+     "texte": "Récoltes : +15 %",
+     "effets": {
+      "recolte": 15
+     }
+    },
+    "b": {
+     "nom": "Sentinelles",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    }
+   }
+  },
+  {
+   "nom": "Comptoir",
+   "age": 3,
+   "cout": {
+    "nourriture": 550,
+    "pierre": 250,
+    "metal": 250
+   },
+   "temps": 400,
+   "voies": {
+    "a": {
+     "nom": "Géologues",
+     "texte": "Pierre, métal et or : +20 %",
+     "effets": {
+      "recolte.pierre": 20,
+      "recolte.metal": 20,
+      "recolte.or": 20
+     }
+    },
+    "b": {
+     "nom": "Bâtisseurs",
+     "texte": "Bâtiments : +25 % de vie, construction +30 %",
+     "effets": {
+      "batiment.pv": 25,
+      "construction": 30
+     }
+    }
+   }
+  },
+  {
+   "nom": "Cité sous dôme",
+   "age": 6,
+   "cout": {
+    "nourriture": 800,
+    "metal": 500,
+    "energie": 350
+   },
+   "temps": 450,
+   "voies": {
+    "a": {
+     "nom": "Académie",
+     "texte": "Améliorations : −25 % de coût",
+     "effets": {
+      "recherche": -25
+     }
+    },
+    "b": {
+     "nom": "Garnison",
+     "texte": "Guerriers formés 20 % plus vite",
+     "effets": {
+      "militaire.temps": -20
+     }
+    }
+   }
+  },
+  {
+   "nom": "Monde vivant",
+   "age": 99,
+   "cout": {
+    "nourriture": 1100,
+    "metal": 800,
+    "or": 300,
+    "energie": 600
+   },
+   "temps": 500,
+   "voies": {
+    "a": {
+     "nom": "Terre promise",
+     "texte": "Récoltes : +15 %",
+     "effets": {
+      "recolte": 15
+     }
+    },
+    "b": {
+     "nom": "Bastion de la Flamme",
+     "texte": "Guerriers : +12 % de vie et d'attaque",
+     "effets": {
+      "militaire.pv": 12,
+      "militaire.attaque": 12
+     }
+    }
+   }
+  }
+ ]
+}

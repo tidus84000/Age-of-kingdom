@@ -1,0 +1,1416 @@
+{
+ "foyer": {
+  "noms": [
+   [
+    0,
+    "Foyer"
+   ],
+   [
+    1,
+    "Grande demeure"
+   ],
+   [
+    2,
+    "Temple"
+   ],
+   [
+    3,
+    "Donjon seigneurial"
+   ],
+   [
+    4,
+    "Palais"
+   ],
+   [
+    5,
+    "Hôtel de ville"
+   ],
+   [
+    6,
+    "Quartier général"
+   ],
+   [
+    7,
+    "Centre de commandement"
+   ],
+   [
+    8,
+    "Tour centrale"
+   ],
+   [
+    9,
+    "Dôme capital"
+   ],
+   [
+    10,
+    "Colonie mère"
+   ],
+   [
+    12,
+    "Arche à fusion"
+   ],
+   [
+    14,
+    "Nexus stellaire"
+   ]
+  ],
+  "role": "Cœur de ton peuple : forme les villageois et reçoit les récoltes. S'il n'en reste aucun, la partie est perdue.",
+  "cout": {
+   "bois": 350,
+   "pierre": 250
+  },
+  "temps": 900,
+  "pv": 2200,
+  "taille": 3,
+  "vision": 8,
+  "population": 10,
+  "depot": true,
+  "forme": [
+   "villageois"
+  ],
+  "attaque": 10,
+  "portee": 5500,
+  "cadence": 14,
+  "armure": 0,
+  "abri": 15
+ },
+ "hutte": {
+  "noms": [
+   [
+    0,
+    "Hutte"
+   ],
+   [
+    2,
+    "Maison"
+   ],
+   [
+    5,
+    "Maison ouvrière"
+   ],
+   [
+    8,
+    "Résidence"
+   ],
+   [
+    9,
+    "Habitat"
+   ],
+   [
+    11,
+    "Biodôme"
+   ]
+  ],
+  "role": "+6 places de population",
+  "cout": {
+   "bois": 50
+  },
+  "temps": 160,
+  "pv": 320,
+  "taille": 2,
+  "vision": 4,
+  "population": 6,
+  "armure": 0,
+  "pluriels": [
+   [
+    0,
+    "Huttes"
+   ],
+   [
+    2,
+    "Maisons"
+   ],
+   [
+    5,
+    "Maisons ouvrières"
+   ],
+   [
+    8,
+    "Résidences"
+   ],
+   [
+    9,
+    "Habitats"
+   ],
+   [
+    11,
+    "Biodômes"
+   ]
+  ]
+ },
+ "depot": {
+  "noms": [
+   [
+    0,
+    "Dépôt"
+   ],
+   [
+    5,
+    "Entrepôt"
+   ],
+   [
+    8,
+    "Plateforme logistique"
+   ]
+  ],
+  "role": "À poser près des ressources pour raccourcir les trajets",
+  "cout": {
+   "bois": 60
+  },
+  "temps": 160,
+  "pv": 320,
+  "taille": 2,
+  "vision": 5,
+  "depot": true,
+  "armure": 0
+ },
+ "champ": {
+  "noms": [
+   [
+    0,
+    "Champ"
+   ],
+   [
+    8,
+    "Serre"
+   ],
+   [
+    11,
+    "Ferme climatique"
+   ]
+  ],
+  "role": "Nourriture sans fin pour 2 villageois",
+  "cout": {
+   "bois": 60
+  },
+  "temps": 130,
+  "pv": 160,
+  "taille": 2,
+  "vision": 3,
+  "traversable": true,
+  "places": 2,
+  "armure": 0
+ },
+ "enclos": {
+  "age": 1,
+  "noms": [
+   [
+    1,
+    "Enclos"
+   ],
+   [
+    5,
+    "Bergerie"
+   ],
+   [
+    8,
+    "Bergerie connectée"
+   ]
+  ],
+  "role": "Les moutons donnent de la viande toutes les 20 secondes, sans villageois",
+  "cout": {
+   "bois": 90,
+   "nourriture": 50
+  },
+  "temps": 210,
+  "pv": 260,
+  "taille": 3,
+  "vision": 4,
+  "armure": 0,
+  "limite": 3,
+  "viande": 4
+ },
+ "camp": {
+  "noms": [
+   [
+    0,
+    "Camp de guerre"
+   ],
+   [
+    2,
+    "Caserne"
+   ]
+  ],
+  "role": "Forme les fantassins, lanciers, tireurs et soigneurs",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 260,
+  "pv": 700,
+  "taille": 3,
+  "vision": 6,
+  "forme": [
+   "melee",
+   "lance",
+   "tir",
+   "soin",
+   "bouclier",
+   "sauteur"
+  ],
+  "armure": 0
+ },
+ "atelier": {
+  "age": 2,
+  "noms": [
+   [
+    2,
+    "Atelier"
+   ],
+   [
+    5,
+    "Usine"
+   ],
+   [
+    9,
+    "Hangar"
+   ],
+   [
+    12,
+    "Forge de titans"
+   ]
+  ],
+  "role": "Forme les montés, puis les blindés et les engins de siège",
+  "cout": {
+   "bois": 150,
+   "pierre": 60
+  },
+  "temps": 300,
+  "pv": 750,
+  "taille": 3,
+  "vision": 6,
+  "forme": [
+   "monte",
+   "siege",
+   "belier",
+   "foreur",
+   "rover",
+   "titan",
+   "glacier",
+   "araignee"
+  ],
+  "armure": 0
+ },
+ "marche": {
+  "age": 2,
+  "noms": [
+   [
+    2,
+    "Marché"
+   ],
+   [
+    6,
+    "Centre commercial"
+   ]
+  ],
+  "role": "Rapporte de l'or et échange des ressources",
+  "cout": {
+   "bois": 130,
+   "pierre": 50
+  },
+  "temps": 240,
+  "pv": 500,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0,
+  "forme": [
+   "charrette"
+  ],
+  "pluriels": [
+   [
+    2,
+    "Marchés"
+   ],
+   [
+    6,
+    "Centres commerciaux"
+   ]
+  ]
+ },
+ "tour": {
+  "noms": [
+   [
+    1,
+    "Tour de guet"
+   ],
+   [
+    5,
+    "Tourelle"
+   ],
+   [
+    12,
+    "Tour à fusion"
+   ]
+  ],
+  "role": "Voit loin, tire sur les ennemis et abrite 5 villageois",
+  "cout": {
+   "bois": 50,
+   "pierre": 80
+  },
+  "temps": 260,
+  "pv": 480,
+  "taille": 1,
+  "vision": 9,
+  "attaque": 9,
+  "portee": 6000,
+  "cadence": 13,
+  "armure": 0,
+  "abri": 5,
+  "age": 1,
+  "bonus": {
+   "ballon": 115,
+   "cargo": 115,
+   "chasseur": 115,
+   "bombardier": 115,
+   "helico": 115,
+   "drone": 115,
+   "aigle": 115
+  },
+  "pluriels": [
+   [
+    1,
+    "Tours"
+   ],
+   [
+    5,
+    "Tourelles"
+   ],
+   [
+    12,
+    "Tours à fusion"
+   ]
+  ],
+  "cout_ages": [
+   [
+    5,
+    {
+     "bois": 60,
+     "pierre": 110
+    }
+   ],
+   [
+    7,
+    {
+     "pierre": 120,
+     "metal": 50
+    }
+   ],
+   [
+    9,
+    {
+     "pierre": 130,
+     "metal": 80
+    }
+   ]
+  ]
+ },
+ "mur": {
+  "noms": [
+   [
+    1,
+    "Palissade"
+   ],
+   [
+    2,
+    "Muraille"
+   ],
+   [
+    5,
+    "Mur de brique"
+   ],
+   [
+    6,
+    "Mur de béton"
+   ],
+   [
+    8,
+    "Clôture électrique"
+   ],
+   [
+    9,
+    "Barrière d'énergie"
+   ]
+  ],
+  "role": "Bloque les ennemis : il leur faut ouvrir une brèche. Trace-le au doigt.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 5
+    }
+   ],
+   [
+    2,
+    {
+     "pierre": 5
+    }
+   ],
+   [
+    8,
+    {
+     "metal": 5
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 5
+  },
+  "temps": 45,
+  "pv": 520,
+  "taille": 1,
+  "vision": 2,
+  "armure": 20,
+  "ligne": true,
+  "age": 1,
+  "pluriels": [
+   [
+    1,
+    "Palissades"
+   ],
+   [
+    2,
+    "Murailles"
+   ],
+   [
+    5,
+    "Murs"
+   ],
+   [
+    6,
+    "Murs de béton"
+   ],
+   [
+    8,
+    "Clôtures"
+   ],
+   [
+    9,
+    "Barrières"
+   ]
+  ]
+ },
+ "porte": {
+  "noms": [
+   [
+    1,
+    "Porte"
+   ]
+  ],
+  "role": "Laisse passer ton camp, jamais l'ennemi. Pose-la sur un mur ou seule.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 30
+    }
+   ],
+   [
+    2,
+    {
+     "bois": 20,
+     "pierre": 20
+    }
+   ],
+   [
+    8,
+    {
+     "metal": 30
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 30
+  },
+  "temps": 90,
+  "pv": 700,
+  "taille": 1,
+  "vision": 3,
+  "armure": 20,
+  "age": 1
+ },
+ "chateau": {
+  "age": 3,
+  "noms": [
+   [
+    3,
+    "Château fort"
+   ],
+   [
+    4,
+    "Citadelle"
+   ],
+   [
+    5,
+    "Fort"
+   ],
+   [
+    6,
+    "Complexe de bunkers"
+   ],
+   [
+    7,
+    "Base fortifiée"
+   ],
+   [
+    8,
+    "Bastion connecté"
+   ],
+   [
+    9,
+    "Citadelle orbitale"
+   ],
+   [
+    13,
+    "Citadelle-monde"
+   ]
+  ],
+  "role": "Verrou de ta défense : tire loin et vite, abrite 20 villageois, forme les unités de ton peuple et étudie ses savoirs. Trois au plus.",
+  "cout_ages": [
+   [
+    2,
+    {
+     "bois": 150,
+     "pierre": 350
+    }
+   ],
+   [
+    6,
+    {
+     "pierre": 300,
+     "metal": 250
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 150,
+   "pierre": 350
+  },
+  "temps": 900,
+  "pv": 2400,
+  "taille": 4,
+  "vision": 10,
+  "attaque": 13,
+  "portee": 6500,
+  "cadence": 7,
+  "armure": 20,
+  "abri": 20,
+  "limite": 3,
+  "forme": [
+   "paladin",
+   "trappeur",
+   "droujinnik",
+   "repetition",
+   "elephant",
+   "samourai",
+   "hospitalier",
+   "plaines",
+   "orgue",
+   "terrecuite",
+   "chakram",
+   "ninja",
+   "tortue",
+   "aigle",
+   "ours",
+   "dragon",
+   "tigre",
+   "renard",
+   "melee",
+   "belier",
+   "foreur"
+  ],
+  "pluriels": [
+   [
+    3,
+    "Châteaux"
+   ],
+   [
+    4,
+    "Citadelles"
+   ],
+   [
+    5,
+    "Forts"
+   ],
+   [
+    6,
+    "Bunkers"
+   ],
+   [
+    7,
+    "Bases fortifiées"
+   ],
+   [
+    8,
+    "Bastions"
+   ],
+   [
+    9,
+    "Citadelles"
+   ],
+   [
+    13,
+    "Citadelles"
+   ]
+  ]
+ },
+ "port": {
+  "noms": [
+   [
+    1,
+    "Ponton"
+   ],
+   [
+    2,
+    "Port"
+   ],
+   [
+    5,
+    "Docks"
+   ],
+   [
+    8,
+    "Base navale"
+   ]
+  ],
+  "role": "Se pose sur l'eau, contre la rive. Forme les bateaux et répare ceux qui sont à quai.",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 260,
+  "pv": 700,
+  "taille": 3,
+  "vision": 8,
+  "armure": 10,
+  "forme": [
+   "peche",
+   "transport",
+   "navire",
+   "bombarde",
+   "marchand"
+  ],
+  "age": 1
+ },
+ "eglise": {
+  "age": 3,
+  "noms": [
+   [
+    3,
+    "Église"
+   ],
+   [
+    5,
+    "Cathédrale"
+   ],
+   [
+    8,
+    "Sanctuaire de lumière"
+   ]
+  ],
+  "role": "Forme les prêtres, qui soignent les tiens et convertissent les ennemis",
+  "cout": {
+   "bois": 120,
+   "pierre": 120
+  },
+  "temps": 300,
+  "pv": 650,
+  "taille": 3,
+  "vision": 6,
+  "armure": 0,
+  "forme": [
+   "pretre",
+   "tisseur"
+  ]
+ },
+ "universite": {
+  "age": 4,
+  "noms": [
+   [
+    4,
+    "Université"
+   ],
+   [
+    8,
+    "Campus"
+   ]
+  ],
+  "role": "Recherche les grandes améliorations : guerriers, récoltes, bâtiments",
+  "cout": {
+   "bois": 180,
+   "pierre": 120
+  },
+  "temps": 340,
+  "pv": 650,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0,
+  "limite": 1
+ },
+ "aerodrome": {
+  "age": 5,
+  "noms": [
+   [
+    5,
+    "Champ de ballons"
+   ],
+   [
+    6,
+    "Aérodrome"
+   ],
+   [
+    9,
+    "Astroport"
+   ],
+   [
+    13,
+    "Chantier spatial"
+   ]
+  ],
+  "role": "Forme ballons, avions de transport, chasseurs, bombardiers et hélicoptères. L'aviation survole murs, forêts et mers.",
+  "cout_ages": [
+   [
+    4,
+    {
+     "bois": 200,
+     "or": 60
+    }
+   ],
+   [
+    6,
+    {
+     "bois": 80,
+     "metal": 200,
+     "or": 60
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 200,
+   "or": 60
+  },
+  "temps": 340,
+  "pv": 700,
+  "taille": 3,
+  "vision": 8,
+  "armure": 0,
+  "forme": [
+   "ballon",
+   "cargo",
+   "chasseur",
+   "bombardier",
+   "helico",
+   "vaisseau"
+  ]
+ },
+ "fusee": {
+  "age": 9,
+  "noms": [
+   [
+    9,
+    "Fusée"
+   ]
+  ],
+  "role": "Construis-la, puis protège-la 90 secondes : elle s'envole vers les étoiles.",
+  "cout": {
+   "nourriture": 800,
+   "pierre": 600,
+   "metal": 1500,
+   "or": 900,
+   "energie": 1200
+  },
+  "temps": 3000,
+  "pv": 2200,
+  "taille": 4,
+  "vision": 7,
+  "armure": 0,
+  "limite": 1,
+  "abri": 6
+ },
+ "centrale": {
+  "age": 7,
+  "noms": [
+   [
+    7,
+    "Centrale nucléaire"
+   ],
+   [
+    9,
+    "Réacteur à fusion"
+   ],
+   [
+    12,
+    "Étoile captive"
+   ]
+  ],
+  "role": "Produit de l'énergie toute seule. Protège-la : détruite, elle explose et souffle tout autour.",
+  "cout": {
+   "pierre": 250,
+   "metal": 350,
+   "or": 150
+  },
+  "temps": 500,
+  "pv": 900,
+  "taille": 3,
+  "vision": 5,
+  "armure": 0,
+  "limite": 2,
+  "produit": 5
+ },
+ "silo": {
+  "age": 7,
+  "noms": [
+   [
+    7,
+    "Silo à missile"
+   ],
+   [
+    9,
+    "Silo orbital"
+   ]
+  ],
+  "role": "Lance un missile n'importe où sur la carte, et en garde trois prêts à partir. La cible est visible 10 secondes avant l'impact.",
+  "cout": {
+   "pierre": 300,
+   "metal": 400,
+   "energie": 300
+  },
+  "temps": 600,
+  "pv": 800,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "limite": 1,
+  "pouvoir": "missile",
+  "tir": {
+   "metal": 250,
+   "or": 100,
+   "energie": 250
+  },
+  "attente": 1500
+ },
+ "serveur": {
+  "age": 8,
+  "noms": [
+   [
+    8,
+    "Centre de données"
+   ],
+   [
+    9,
+    "Cœur quantique"
+   ]
+  ],
+  "role": "Forme drones et robots, pirate un bâtiment (25 s de panne) ou lance une impulsion IEM sur tout ce qui est électronique.",
+  "cout": {
+   "metal": 350,
+   "or": 250,
+   "energie": 200
+  },
+  "temps": 480,
+  "pv": 700,
+  "taille": 3,
+  "vision": 6,
+  "armure": 0,
+  "limite": 1,
+  "forme": [
+   "drone",
+   "robot",
+   "mirage",
+   "passeur"
+  ],
+  "pouvoir": "piratage",
+  "tir": {
+   "or": 120,
+   "energie": 150
+  },
+  "attente": 900,
+  "iem": {
+   "or": 80,
+   "energie": 180
+  }
+ },
+ "dome": {
+  "age": 8,
+  "noms": [
+   [
+    8,
+    "Dôme antimissile"
+   ],
+   [
+    9,
+    "Bouclier orbital"
+   ]
+  ],
+  "role": "Arrête les missiles à 12 cases à la ronde, un par minute, et tire sur l'aviation.",
+  "cout": {
+   "pierre": 150,
+   "metal": 250,
+   "energie": 150
+  },
+  "temps": 360,
+  "pv": 650,
+  "taille": 2,
+  "vision": 9,
+  "attaque": 14,
+  "portee": 8000,
+  "cadence": 11,
+  "armure": 0,
+  "limite": 3,
+  "antiaerien": true
+ },
+ "pont": {
+  "noms": [
+   [
+    0,
+    "Pont de troncs"
+   ],
+   [
+    1,
+    "Pont de bois"
+   ],
+   [
+    3,
+    "Pont de pierre"
+   ],
+   [
+    5,
+    "Pont d'acier"
+   ],
+   [
+    7,
+    "Pont suspendu"
+   ],
+   [
+    9,
+    "Pont de lumière"
+   ]
+  ],
+  "role": "Relie deux îles où tu as déjà posé le pied. Tout le monde peut l'emprunter.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 10
+    }
+   ],
+   [
+    1,
+    {
+     "bois": 18
+    }
+   ],
+   [
+    3,
+    {
+     "pierre": 18,
+     "bois": 6
+    }
+   ],
+   [
+    5,
+    {
+     "metal": 20,
+     "pierre": 16
+    }
+   ],
+   [
+    7,
+    {
+     "metal": 28,
+     "pierre": 20
+    }
+   ],
+   [
+    9,
+    {
+     "metal": 30,
+     "energie": 30
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 10
+  },
+  "temps": 60,
+  "pv": 260,
+  "taille": 1,
+  "vision": 2,
+  "armure": 15,
+  "traversable": true,
+  "age": 0,
+  "levis": {
+   "age": 3,
+   "cout": {
+    "bois": 60,
+    "metal": 60
+   }
+  },
+  "paliers": [
+   {
+    "age": 0,
+    "nom": "Pont de troncs",
+    "long": 3,
+    "cout": {
+     "bois": 10
+    },
+    "solidite": 100
+   },
+   {
+    "age": 1,
+    "nom": "Pont de bois",
+    "long": 6,
+    "cout": {
+     "bois": 18
+    },
+    "solidite": 130
+   },
+   {
+    "age": 3,
+    "nom": "Pont de pierre",
+    "long": 10,
+    "cout": {
+     "pierre": 18,
+     "bois": 6
+    },
+    "solidite": 200
+   },
+   {
+    "age": 5,
+    "nom": "Pont d'acier",
+    "long": 16,
+    "cout": {
+     "metal": 20,
+     "pierre": 16
+    },
+    "solidite": 220
+   },
+   {
+    "age": 7,
+    "nom": "Pont suspendu",
+    "long": 24,
+    "cout": {
+     "metal": 28,
+     "pierre": 20
+    },
+    "solidite": 220
+   },
+   {
+    "age": 9,
+    "nom": "Pont de lumière",
+    "long": 35,
+    "cout": {
+     "metal": 30,
+     "energie": 30
+    },
+    "solidite": 220
+   }
+  ]
+ },
+ "piege": {
+  "noms": [
+   [
+    2,
+    "Fosse cachée"
+   ],
+   [
+    6,
+    "Mine"
+   ],
+   [
+    8,
+    "Mine intelligente"
+   ]
+  ],
+  "role": "Caché : l'ennemi ne le voit pas, sauf une tour ou un ballon tout proche. Blesse et arrête. Trace-le au doigt.",
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 25
+    }
+   ],
+   [
+    6,
+    {
+     "metal": 25,
+     "energie": 10
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 25
+  },
+  "temps": 70,
+  "pv": 90,
+  "taille": 1,
+  "vision": 1,
+  "armure": 0,
+  "traversable": true,
+  "ligne": true,
+  "limite": 20,
+  "age": 2,
+  "role_ages": [
+   [
+    6,
+    "Cachée et à usage unique : dévastatrice contre les chars, faible contre les fantassins. Trace-les au doigt."
+   ]
+  ]
+ },
+ "obstacle": {
+  "noms": [
+   [
+    3,
+    "Chevaux de frise"
+   ],
+   [
+    5,
+    "Barbelés"
+   ],
+   [
+    6,
+    "Hérissons antichars"
+   ],
+   [
+    9,
+    "Plots magnétiques"
+   ]
+  ],
+  "role": "Arrête cavaliers et chars, ralentit les hommes à pied. Trace-le au doigt.",
+  "role_ages": [
+   [
+    5,
+    "Ralentit beaucoup les hommes à pied et les blesse. Les chars les écrasent. Trace-les au doigt."
+   ],
+   [
+    6,
+    "Arrête les chars et les engins ennemis, ralentit les hommes à pied. Trace-les au doigt."
+   ]
+  ],
+  "cout_ages": [
+   [
+    0,
+    {
+     "bois": 20
+    }
+   ],
+   [
+    5,
+    {
+     "metal": 10
+    }
+   ],
+   [
+    6,
+    {
+     "metal": 22
+    }
+   ]
+  ],
+  "cout": {
+   "bois": 20
+  },
+  "temps": 60,
+  "pv": 170,
+  "taille": 1,
+  "vision": 1,
+  "armure": 10,
+  "traversable": true,
+  "ligne": true,
+  "limite": 40,
+  "age": 3
+ },
+ "mine": {
+  "noms": [
+   [
+    1,
+    "Mine"
+   ],
+   [
+    5,
+    "Puits de mine"
+   ],
+   [
+    8,
+    "Mine automatisée"
+   ]
+  ],
+  "role": "Se pose sur un gisement de pierre, de métal ou d'or. Jusqu'à 5 villageois (7 avec les étais) y travaillent à l'abri, sans aller-retour.",
+  "age": 1,
+  "cout": {
+   "bois": 100
+  },
+  "cout_ages": [
+   [
+    5,
+    {
+     "bois": 80,
+     "metal": 40
+    }
+   ]
+  ],
+  "temps": 220,
+  "pv": 420,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "limite": 4
+ },
+ "derrick": {
+  "noms": [
+   [
+    5,
+    "Derrick"
+   ],
+   [
+    8,
+    "Forage automatique"
+   ]
+  ],
+  "role": "Se pose sur une nappe de pétrole et pompe tout seul. Fragile : protège-le.",
+  "age": 5,
+  "cout": {
+   "bois": 60,
+   "metal": 80
+  },
+  "temps": 220,
+  "pv": 200,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "debit": 60,
+  "limite": 3
+ },
+ "plateforme": {
+  "noms": [
+   [
+    6,
+    "Plateforme en mer"
+   ],
+   [
+    8,
+    "Plateforme de forage"
+   ]
+  ],
+  "role": "Exploite une nappe sous-marine, au large. Demande un port, et une flotte pour la défendre.",
+  "age": 6,
+  "cout": {
+   "metal": 220,
+   "or": 60
+  },
+  "temps": 420,
+  "pv": 450,
+  "taille": 2,
+  "vision": 7,
+  "armure": 0,
+  "debit": 130,
+  "limite": 2
+ },
+ "fonderie": {
+  "noms": [
+   [
+    2,
+    "Fonderie"
+   ],
+   [
+    5,
+    "Haut-fourneau"
+   ],
+   [
+    8,
+    "Aciérie électrique"
+   ]
+  ],
+  "role": "Change le bois et la pierre en métal, sans jamais descendre sous 100 de chaque. S'arrête d'un toucher.",
+  "age": 2,
+  "cout": {
+   "bois": 120,
+   "pierre": 80
+  },
+  "temps": 240,
+  "pv": 480,
+  "taille": 2,
+  "vision": 5,
+  "armure": 0,
+  "cycle": 40,
+  "bois": 6,
+  "pierre": 4,
+  "metal": 5,
+  "limite": 2
+ },
+ "station": {
+  "noms": [
+   [
+    10,
+    "Ascenseur orbital"
+   ],
+   [
+    13,
+    "Quai des mondes"
+   ]
+  ],
+  "role": "Ramène tout seul du métal et de l'or des astéroïdes.",
+  "age": 10,
+  "cout": {
+   "metal": 260,
+   "or": 120,
+   "energie": 120
+  },
+  "temps": 420,
+  "pv": 420,
+  "taille": 2,
+  "vision": 8,
+  "armure": 0,
+  "limite": 2,
+  "revenu": {
+   "metal": 3,
+   "or": 2
+  }
+ },
+ "terraformeur": {
+  "noms": [
+   [
+    11,
+    "Terraformeur"
+   ],
+   [
+    14,
+    "Jardin de mondes"
+   ]
+  ],
+  "role": "Fait pousser toute seule de la nourriture et du bois.",
+  "age": 11,
+  "cout": {
+   "metal": 220,
+   "energie": 160
+  },
+  "temps": 400,
+  "pv": 480,
+  "taille": 2,
+  "vision": 6,
+  "armure": 0,
+  "limite": 2,
+  "revenu": {
+   "nourriture": 4,
+   "bois": 3
+  }
+ },
+ "portail": {
+  "noms": [
+   [
+    14,
+    "Porte galactique"
+   ]
+  ],
+  "role": "Construis-la puis protège-la 90 secondes : c'est la victoire finale !",
+  "age": 14,
+  "cout": {
+   "metal": 2200,
+   "or": 1600,
+   "energie": 2600
+  },
+  "temps": 3000,
+  "pv": 2200,
+  "taille": 4,
+  "vision": 9,
+  "armure": 0,
+  "limite": 1
+ }
+}

@@ -1,0 +1,1648 @@
+{
+ "hottes": {
+  "batiment": "foyer",
+  "age": 1,
+  "nom": "Grandes hottes",
+  "texte": "{villageois} : +5 de charge",
+  "icone": "i_ouvrier",
+  "cout": {
+   "nourriture": 120,
+   "bois": 60
+  },
+  "temps": 750,
+  "effets": {
+   "villageois.charge": 5
+  },
+  "noms": [
+   [
+    1,
+    "Grandes hottes"
+   ],
+   [
+    5,
+    "Sacs de toile"
+   ],
+   [
+    8,
+    "Harnais assistés"
+   ]
+  ]
+ },
+ "milice": {
+  "batiment": "foyer",
+  "age": 2,
+  "nom": "Milice",
+  "texte": "{villageois} : +50 % de vie et d'attaque",
+  "icone": "i_ouvrier",
+  "cout": {
+   "nourriture": 150,
+   "metal": 50
+  },
+  "temps": 1350,
+  "effets": {
+   "villageois.pv": 50,
+   "villageois.attaque": 50
+  },
+  "noms": [
+   [
+    2,
+    "Milice"
+   ],
+   [
+    6,
+    "Défense civile"
+   ],
+   [
+    9,
+    "Autodéfense des colons"
+   ]
+  ]
+ },
+ "vigie": {
+  "batiment": "foyer",
+  "age": 3,
+  "nom": "Tour de vigie",
+  "texte": "Bâtiments : vision +3 cases",
+  "icone": "i_cadre",
+  "cout": {
+   "bois": 100,
+   "or": 50
+  },
+  "temps": 800,
+  "effets": {
+   "batiment.vision": 3
+  },
+  "noms": [
+   [
+    3,
+    "Tour de vigie"
+   ],
+   [
+    5,
+    "Longues-vues"
+   ],
+   [
+    6,
+    "Postes d'observation"
+   ],
+   [
+    8,
+    "Caméras"
+   ],
+   [
+    9,
+    "Satellites"
+   ]
+  ]
+ },
+ "etages": {
+  "batiment": "hutte",
+  "age": 3,
+  "nom": "Étages",
+  "texte": "{hutte} : +2 places",
+  "icone": "i_population",
+  "cout": {
+   "bois": 200,
+   "pierre": 100
+  },
+  "temps": 900,
+  "effets": {
+   "hutte.population": 2
+  }
+ },
+ "paniers": {
+  "batiment": "depot",
+  "age": 0,
+  "nom": "Paniers tressés",
+  "texte": "Cueillette des baies : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 80
+  },
+  "temps": 450,
+  "effets": {
+   "cueillette.baies": 25
+  },
+  "noms": [
+   [
+    0,
+    "Paniers tressés"
+   ],
+   [
+    5,
+    "Cagettes"
+   ],
+   [
+    8,
+    "Bacs réfrigérés"
+   ]
+  ]
+ },
+ "silex": {"terre": true, 
+  "batiment": "depot",
+  "age": 0,
+  "nom": "Couteaux de silex",
+  "texte": "Viande des animaux chassés : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 50,
+   "pierre": 50
+  },
+  "temps": 450,
+  "effets": {
+   "cueillette.gibier": 25
+  },
+  "noms": [
+   [
+    0,
+    "Couteaux de silex"
+   ],
+   [
+    1,
+    "Couteaux de bronze"
+   ],
+   [
+    2,
+    "Couteaux de boucher"
+   ],
+   [
+    8,
+    "Découpe laser"
+   ]
+  ]
+ },
+ "serpettes": {
+  "batiment": "depot",
+  "age": 1,
+  "nom": "Serpettes",
+  "texte": "Cueillette des baies : +25 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 60,
+   "metal": 50
+  },
+  "temps": 600,
+  "effets": {
+   "cueillette.baies": 25
+  },
+  "noms": [
+   [
+    1,
+    "Serpettes"
+   ],
+   [
+    5,
+    "Sécateurs"
+   ],
+   [
+    8,
+    "Cueillette robotisée"
+   ]
+  ]
+ },
+ "fumoir": {"terre": true, 
+  "batiment": "depot",
+  "age": 2,
+  "nom": "Fumoir",
+  "texte": "Viande des animaux chassés : +30 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 100,
+   "metal": 60
+  },
+  "temps": 750,
+  "effets": {
+   "cueillette.gibier": 30
+  },
+  "noms": [
+   [
+    2,
+    "Fumoir"
+   ],
+   [
+    5,
+    "Conserverie"
+   ],
+   [
+    8,
+    "Chambre froide"
+   ]
+  ]
+ },
+ "haches": {
+  "batiment": "depot",
+  "age": 1,
+  "nom": "Haches affûtées",
+  "texte": "Récolte du bois : +15 %",
+  "icone": "i_bois",
+  "cout": {
+   "nourriture": 100,
+   "metal": 40
+  },
+  "temps": 650,
+  "effets": {
+   "recolte.bois": 15
+  },
+  "noms": [
+   [
+    1,
+    "Haches affûtées"
+   ],
+   [
+    5,
+    "Scies à vapeur"
+   ],
+   [
+    6,
+    "Tronçonneuses"
+   ],
+   [
+    9,
+    "Scies laser"
+   ]
+  ]
+ },
+ "pics": {
+  "batiment": "depot",
+  "age": 2,
+  "nom": "Pics trempés",
+  "texte": "Récolte de pierre et de métal : +12 %",
+  "icone": "i_pierre",
+  "cout": {
+   "nourriture": 120,
+   "bois": 60
+  },
+  "temps": 850,
+  "effets": {
+   "recolte.pierre": 12,
+   "recolte.metal": 12
+  },
+  "noms": [
+   [
+    2,
+    "Pics trempés"
+   ],
+   [
+    5,
+    "Marteaux-piqueurs"
+   ],
+   [
+    9,
+    "Pics soniques"
+   ]
+  ]
+ },
+ "tamis": {
+  "batiment": "depot",
+  "age": 3,
+  "nom": "Tamis à or",
+  "texte": "Récolte de l'or : +18 %",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 160,
+   "bois": 100
+  },
+  "temps": 750,
+  "effets": {
+   "recolte.or": 18
+  },
+  "noms": [
+   [
+    3,
+    "Tamis à or"
+   ],
+   [
+    5,
+    "Bacs de lavage"
+   ],
+   [
+    8,
+    "Tri optique de l'or"
+   ]
+  ]
+ },
+ "jacheres": {
+  "batiment": "champ",
+  "age": 1,
+  "nom": "Rotation des cultures",
+  "texte": "Récolte de nourriture : +12 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 600,
+  "effets": {
+   "recolte.nourriture": 12
+  },
+  "noms": [
+   [
+    1,
+    "Rotation des cultures"
+   ],
+   [
+    8,
+    "Cultures optimisées"
+   ]
+  ]
+ },
+ "engrais": {
+  "batiment": "champ",
+  "age": 5,
+  "nom": "Engrais",
+  "texte": "Récolte de nourriture : +12 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 150,
+   "or": 80
+  },
+  "temps": 650,
+  "effets": {
+   "recolte.nourriture": 12
+  },
+  "noms": [
+   [
+    5,
+    "Engrais"
+   ],
+   [
+    8,
+    "Nutriments de synthèse"
+   ]
+  ]
+ },
+ "lames": {
+  "batiment": "camp",
+  "age": 2,
+  "nom": "Lames forgées",
+  "texte": "{melee} et {lance} : +10 % d'attaque",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 140,
+   "metal": 60
+  },
+  "temps": 600,
+  "effets": {
+   "infanterie.attaque": 10
+  },
+  "noms": [
+   [
+    2,
+    "Lames forgées"
+   ],
+   [
+    4,
+    "Acier trempé"
+   ],
+   [
+    5,
+    "Lames d'acier"
+   ],
+   [
+    6,
+    "Balles perforantes"
+   ],
+   [
+    8,
+    "Munitions intelligentes"
+   ],
+   [
+    9,
+    "Lames à plasma"
+   ]
+  ]
+ },
+ "boucliers": {
+  "batiment": "camp",
+  "age": 2,
+  "nom": "Boucliers renforcés",
+  "texte": "{melee} et {lance} : armure +6",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 160,
+   "metal": 80
+  },
+  "temps": 700,
+  "effets": {
+   "infanterie.armure": 6
+  },
+  "noms": [
+   [
+    2,
+    "Boucliers renforcés"
+   ],
+   [
+    4,
+    "Cuirasses"
+   ],
+   [
+    5,
+    "Uniformes matelassés"
+   ],
+   [
+    6,
+    "Casques d'acier"
+   ],
+   [
+    7,
+    "Gilets pare-balles"
+   ],
+   [
+    8,
+    "Exosquelettes"
+   ],
+   [
+    9,
+    "Champs protecteurs"
+   ]
+  ]
+ },
+ "viseurs": {
+  "batiment": "camp",
+  "age": 3,
+  "nom": "Œil d'aigle",
+  "texte": "{tir} : portée +10 %, vision +1",
+  "icone": "i_cadre",
+  "cout": {
+   "bois": 140,
+   "or": 50
+  },
+  "temps": 750,
+  "effets": {
+   "tireurs.portee": 10,
+   "tireurs.vision": 1
+  },
+  "noms": [
+   [
+    3,
+    "Œil d'aigle"
+   ],
+   [
+    5,
+    "Canons rayés"
+   ],
+   [
+    6,
+    "Lunettes de visée"
+   ],
+   [
+    8,
+    "Visée assistée"
+   ],
+   [
+    9,
+    "Viseurs holographiques"
+   ]
+  ]
+ },
+ "entrainement": {
+  "batiment": "camp",
+  "age": 4,
+  "nom": "Entraînement",
+  "texte": "{guerriers} formés 15 % plus vite",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 250,
+   "or": 100
+  },
+  "temps": 1050,
+  "effets": {
+   "militaire.temps": -15
+  },
+  "noms": [
+   [
+    4,
+    "Entraînement"
+   ],
+   [
+    6,
+    "Camp d'instruction"
+   ],
+   [
+    8,
+    "Simulateurs de combat"
+   ],
+   [
+    9,
+    "Formation holographique"
+   ]
+  ]
+ },
+ "ferrures": {
+  "batiment": "atelier",
+  "age": 2,
+  "nom": "Ferrures",
+  "texte": "{monte} : +8 % de vitesse et de vie",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 160,
+   "metal": 80
+  },
+  "temps": 750,
+  "effets": {
+   "montes.vitesse": 8,
+   "montes.pv": 8
+  },
+  "noms": [
+   [
+    2,
+    "Ferrures"
+   ],
+   [
+    6,
+    "Chenilles renforcées"
+   ],
+   [
+    9,
+    "Vérins hydrauliques"
+   ]
+  ]
+ },
+ "contrepoids": {
+  "batiment": "atelier",
+  "age": 4,
+  "nom": "Fûts de bronze",
+  "texte": "{siege} et {belier} : +20 % d'attaque",
+  "icone": "i_batir",
+  "cout": {
+   "bois": 180,
+   "metal": 100
+  },
+  "temps": 900,
+  "effets": {
+   "engins.attaque": 20
+  },
+  "noms": [
+   [
+    4,
+    "Fûts de bronze"
+   ],
+   [
+    5,
+    "Poudre sans fumée"
+   ],
+   [
+    6,
+    "Obus explosifs"
+   ],
+   [
+    7,
+    "Ogives guidées"
+   ],
+   [
+    8,
+    "Condensateurs"
+   ],
+   [
+    9,
+    "Chambres à plasma"
+   ]
+  ]
+ },
+ "blindages": {
+  "batiment": "atelier",
+  "age": 7,
+  "nom": "Blindage composite",
+  "texte": "{monte} et {siege} : armure +7",
+  "icone": "i_metal",
+  "cout": {
+   "metal": 300,
+   "energie": 80
+  },
+  "temps": 1250,
+  "effets": {
+   "montes.armure": 7,
+   "engins.armure": 7
+  },
+  "noms": [
+   [
+    7,
+    "Blindage composite"
+   ],
+   [
+    9,
+    "Blindage réactif"
+   ],
+   [
+    12,
+    "Boucliers à fusion"
+   ]
+  ]
+ },
+ "caravanes": {
+  "batiment": "marche",
+  "age": 3,
+  "nom": "Grandes foires",
+  "texte": "{marche} : +50 % d'or",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 150,
+   "bois": 100
+  },
+  "temps": 1150,
+  "effets": {
+   "or_marche": 50
+  },
+  "noms": [
+   [
+    3,
+    "Grandes foires"
+   ],
+   [
+    5,
+    "Grands magasins"
+   ],
+   [
+    8,
+    "Commerce en ligne"
+   ]
+  ]
+ },
+ "banque": {
+  "batiment": "marche",
+  "age": 4,
+  "nom": "Banque",
+  "texte": "Échanges : 70 reçus au lieu de 55",
+  "icone": "i_echange",
+  "cout": {
+   "or": 180
+  },
+  "temps": 900,
+  "effets": {
+   "echange": 15
+  },
+  "noms": [
+   [
+    4,
+    "Banque"
+   ],
+   [
+    8,
+    "Bourse numérique"
+   ]
+  ]
+ },
+ "meurtrieres": {
+  "batiment": "tour",
+  "age": 3,
+  "nom": "Meurtrières",
+  "texte": "{tour} : +25 % d'attaque, portée +10 %",
+  "icone": "i_armee",
+  "cout": {
+   "bois": 120,
+   "pierre": 100
+  },
+  "temps": 1000,
+  "effets": {
+   "tour.attaque": 25,
+   "tour.portee": 10
+  },
+  "noms": [
+   [
+    3,
+    "Meurtrières"
+   ],
+   [
+    5,
+    "Créneaux de tir"
+   ],
+   [
+    6,
+    "Mitrailleuses jumelées"
+   ],
+   [
+    9,
+    "Lasers jumelés"
+   ]
+  ]
+ },
+ "mortier_chaux": {
+  "batiment": "mur",
+  "age": 3,
+  "nom": "Mortier à la chaux",
+  "texte": "{mur} et portes : +50 % de vie",
+  "icone": "i_pierre",
+  "cout": {
+   "pierre": 150
+  },
+  "temps": 1350,
+  "effets": {
+   "mur.pv": 50,
+   "porte.pv": 50
+  },
+  "noms": [
+   [
+    3,
+    "Mortier à la chaux"
+   ],
+   [
+    5,
+    "Ciment"
+   ],
+   [
+    6,
+    "Béton armé"
+   ],
+   [
+    9,
+    "Champs renforcés"
+   ]
+  ]
+ },
+ "garde": {
+  "batiment": "chateau",
+  "age": 4,
+  "nom": "Garde d'élite",
+  "texte": "Unités uniques : +15 % de vie et d'attaque",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 300,
+   "or": 200
+  },
+  "temps": 900,
+  "effets": {
+   "unique.pv": 15,
+   "unique.attaque": 15
+  }
+ },
+ "douves": {
+  "batiment": "chateau",
+  "age": 4,
+  "nom": "Douves et herses",
+  "texte": "{chateau} : +25 % de vie et d'attaque",
+  "icone": "i_pierre",
+  "cout": {
+   "pierre": 250,
+   "or": 80
+  },
+  "temps": 900,
+  "effets": {
+   "chateau.pv": 25,
+   "chateau.attaque": 25
+  },
+  "noms": [
+   [
+    4,
+    "Douves et herses"
+   ],
+   [
+    6,
+    "Casemates"
+   ],
+   [
+    9,
+    "Boucliers de citadelle"
+   ]
+  ]
+ },
+ "filets": {
+  "batiment": "port",
+  "age": 2,
+  "nom": "Grands filets",
+  "texte": "{peche} : +12 de charge",
+  "icone": "i_nourriture",
+  "cout": {
+   "bois": 120
+  },
+  "temps": 750,
+  "effets": {
+   "peche.charge": 12
+  },
+  "noms": [
+   [
+    2,
+    "Grands filets"
+   ],
+   [
+    5,
+    "Chaluts"
+   ],
+   [
+    8,
+    "Sonar de pêche"
+   ]
+  ]
+ },
+ "calfatage": {
+  "batiment": "port",
+  "age": 3,
+  "nom": "Coques doublées",
+  "texte": "Navires : +20 % de vie, armure +5",
+  "icone": "i_armee",
+  "cout": {
+   "bois": 180,
+   "metal": 60
+  },
+  "temps": 1200,
+  "effets": {
+   "marine.pv": 20,
+   "marine.armure": 5
+  },
+  "noms": [
+   [
+    3,
+    "Coques doublées"
+   ],
+   [
+    5,
+    "Coques d'acier"
+   ],
+   [
+    8,
+    "Coques composites"
+   ]
+  ]
+ },
+ "moteurs": {
+  "batiment": "aerodrome",
+  "age": 7,
+  "nom": "Moteurs gonflés",
+  "texte": "Aviation : +12 % de vitesse et de vie",
+  "icone": "i_energie",
+  "cout": {
+   "metal": 200,
+   "energie": 120
+  },
+  "temps": 1050,
+  "effets": {
+   "aviation.vitesse": 12,
+   "aviation.pv": 12
+  }
+ },
+ "munitions": {
+  "batiment": "aerodrome",
+  "age": 8,
+  "nom": "Munitions guidées",
+  "texte": "Aviation : +18 % d'attaque",
+  "icone": "i_armee",
+  "cout": {
+   "metal": 250,
+   "or": 120,
+   "energie": 120
+  },
+  "temps": 950,
+  "effets": {
+   "aviation.attaque": 18
+  },
+  "noms": [
+   [
+    8,
+    "Munitions guidées"
+   ],
+   [
+    9,
+    "Torpilles à plasma"
+   ]
+  ]
+ },
+ "ferveur": {
+  "batiment": "eglise",
+  "age": 3,
+  "nom": "Ferveur",
+  "texte": "Conversion 25 % plus rapide",
+  "icone": "i_evoluer",
+  "cout": {
+   "or": 150
+  },
+  "temps": 1250,
+  "effets": {
+   "conversion": 25
+  }
+ },
+ "compassion": {
+  "batiment": "eglise",
+  "age": 4,
+  "nom": "Compassion",
+  "texte": "Soins doublés, {pretre} : +30 % de vie",
+  "icone": "i_plus",
+  "cout": {
+   "nourriture": 150,
+   "or": 100
+  },
+  "temps": 1550,
+  "effets": {
+   "soin": 100,
+   "soigneurs.pv": 30
+  }
+ },
+ "redemption": {
+  "batiment": "eglise",
+  "age": 5,
+  "nom": "Rédemption",
+  "texte": "On peut aussi convertir engins, navires et avions",
+  "icone": "i_evoluer",
+  "cout": {
+   "or": 300
+  },
+  "temps": 1400,
+  "effets": {
+   "redemption": 1
+  }
+ },
+ "metallurgie": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Métallurgie",
+  "texte": "Tous les {guerriers} : +8 % d'attaque",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 250,
+   "metal": 150
+  },
+  "temps": 750,
+  "effets": {
+   "militaire.attaque": 8
+  },
+  "noms": [
+   [
+    4,
+    "Métallurgie"
+   ],
+   [
+    6,
+    "Aciers spéciaux"
+   ],
+   [
+    9,
+    "Alliages stellaires"
+   ]
+  ]
+ },
+ "armures": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Armures de plates",
+  "texte": "Tous les {guerriers} : armure +4",
+  "icone": "i_metal",
+  "cout": {
+   "nourriture": 250,
+   "metal": 180
+  },
+  "temps": 750,
+  "effets": {
+   "militaire.armure": 4
+  },
+  "noms": [
+   [
+    4,
+    "Armures de plates"
+   ],
+   [
+    5,
+    "Plastrons d'acier"
+   ],
+   [
+    7,
+    "Kevlar"
+   ],
+   [
+    9,
+    "Nano-armures"
+   ]
+  ]
+ },
+ "medecine": {
+  "batiment": "universite",
+  "age": 5,
+  "nom": "Médecine",
+  "texte": "Tous les {guerriers} : +8 % de vie",
+  "icone": "i_plus",
+  "cout": {
+   "nourriture": 300,
+   "or": 150
+  },
+  "temps": 750,
+  "effets": {
+   "militaire.pv": 8
+  },
+  "noms": [
+   [
+    5,
+    "Médecine"
+   ],
+   [
+    8,
+    "Génie médical"
+   ]
+  ]
+ },
+ "balistique": {
+  "batiment": "universite",
+  "age": 5,
+  "nom": "Balistique",
+  "texte": "{tir}, {siege} et {tour} : +12 % d'attaque",
+  "icone": "i_cadre",
+  "cout": {
+   "bois": 200,
+   "or": 150
+  },
+  "temps": 1250,
+  "effets": {
+   "tireurs.attaque": 12,
+   "engins.attaque": 12,
+   "tour.attaque": 12
+  }
+ },
+ "charpenterie": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Architecture",
+  "texte": "Bâtiments : +15 % de vie, construction +30 %",
+  "icone": "i_batir",
+  "cout": {
+   "bois": 250,
+   "pierre": 150
+  },
+  "temps": 1300,
+  "effets": {
+   "batiment.pv": 15,
+   "construction": 30
+  }
+ },
+ "agronomie": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Agronomie",
+  "texte": "Nourriture et bois : +10 %",
+  "icone": "i_nourriture",
+  "cout": {
+   "nourriture": 200,
+   "bois": 150
+  },
+  "temps": 800,
+  "effets": {
+   "recolte.nourriture": 10,
+   "recolte.bois": 10
+  }
+ },
+ "geologie": {
+  "batiment": "universite",
+  "age": 5,
+  "nom": "Géologie",
+  "texte": "Pierre, métal et or : +12 %",
+  "icone": "i_pierre",
+  "cout": {
+   "bois": 200,
+   "or": 120
+  },
+  "temps": 1200,
+  "effets": {
+   "recolte.pierre": 12,
+   "recolte.metal": 12,
+   "recolte.or": 12
+  }
+ },
+ "routes": {
+  "batiment": "universite",
+  "age": 6,
+  "nom": "Logistique",
+  "texte": "Toutes les unités : +7 % de vitesse",
+  "icone": "i_repli",
+  "cout": {
+   "nourriture": 300,
+   "or": 180
+  },
+  "temps": 800,
+  "effets": {
+   "unite.vitesse": 7
+  }
+ },
+ "chimie": {
+  "batiment": "universite",
+  "age": 6,
+  "nom": "Pétrochimie",
+  "texte": "Récolte d'énergie : +25 %",
+  "icone": "i_energie",
+  "cout": {
+   "metal": 200,
+   "or": 150
+  },
+  "temps": 950,
+  "effets": {
+   "recolte.energie": 25
+  }
+ },
+ "imprimerie": {
+  "batiment": "universite",
+  "age": 5,
+  "nom": "Imprimerie",
+  "texte": "Améliorations : −20 % de coût",
+  "icone": "i_evoluer",
+  "cout": {
+   "bois": 150,
+   "or": 150
+  },
+  "temps": 1100,
+  "effets": {
+   "recherche": -20
+  }
+ },
+ "informatique": {
+  "batiment": "universite",
+  "age": 8,
+  "nom": "Informatique",
+  "texte": "Toutes les récoltes : +12 %",
+  "icone": "i_evoluer",
+  "cout": {
+   "or": 350,
+   "energie": 250
+  },
+  "temps": 1650,
+  "effets": {
+   "recolte": 12
+  }
+ },
+ "nanotech": {
+  "batiment": "universite",
+  "age": 9,
+  "nom": "Nanotechnologie",
+  "texte": "Tous les {guerriers} : +10 % de vie et d'attaque",
+  "icone": "i_armee",
+  "cout": {
+   "metal": 500,
+   "or": 400,
+   "energie": 300
+  },
+  "temps": 1350,
+  "effets": {
+   "militaire.pv": 10,
+   "militaire.attaque": 10
+  }
+ },
+ "fission": {
+  "batiment": "centrale",
+  "age": 7,
+  "nom": "Fission maîtrisée",
+  "texte": "Centrales : +80 % d'énergie",
+  "icone": "i_energie",
+  "cout": {
+   "metal": 300,
+   "or": 200
+  },
+  "temps": 1500,
+  "effets": {
+   "centrale": 80
+  }
+ },
+ "ogives": {
+  "batiment": "silo",
+  "age": 7,
+  "nom": "Ogives multiples",
+  "texte": "Missiles : +25 % de dégâts",
+  "icone": "i_armee",
+  "cout": {
+   "metal": 350,
+   "energie": 250
+  },
+  "temps": 1300,
+  "effets": {
+   "missile": 25
+  }
+ },
+ "radar": {
+  "batiment": "silo",
+  "age": 7,
+  "nom": "Radar longue portée",
+  "texte": "{tour} : +15 % de portée, +2 de vision",
+  "icone": "i_cadre",
+  "cout": {
+   "metal": 250,
+   "energie": 120
+  },
+  "temps": 900,
+  "effets": {
+   "tour.portee": 15,
+   "tour.vision": 2
+  }
+ },
+ "parefeu": {
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Pare-feu",
+  "texte": "Piratages et impulsions : pannes de tes bâtiments 60 % plus courtes",
+  "icone": "i_valider",
+  "cout": {
+   "or": 250,
+   "energie": 200
+  },
+  "temps": 1350,
+  "effets": {
+   "parefeu": 60
+  }
+ },
+ "essaim": {"unite": "drone", 
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Intelligence en essaim",
+  "texte": "{drone} : +25 % d'attaque et de vie",
+  "icone": "i_groupe",
+  "cout": {
+   "metal": 250,
+   "energie": 200
+  },
+  "temps": 950,
+  "effets": {
+   "drone.attaque": 25,
+   "drone.pv": 25
+  }
+ },
+ "tactique": {
+  "batiment": "serveur",
+  "age": 8,
+  "nom": "Tactique assistée",
+  "texte": "{guerriers} formés 20 % plus vite",
+  "icone": "i_armee",
+  "cout": {
+   "or": 300,
+   "energie": 250
+  },
+  "temps": 1350,
+  "effets": {
+   "militaire.temps": -20
+  }
+ },
+ "imprimante": {
+  "batiment": "serveur",
+  "age": 9,
+  "nom": "Impression 3D",
+  "texte": "Bâtiments : −15 % de coût, construits plus vite",
+  "icone": "i_batir",
+  "cout": {
+   "metal": 350,
+   "or": 300
+  },
+  "temps": 1350,
+  "effets": {
+   "batiment.cout": -15,
+   "construction": 25
+  }
+ },
+ "butin": {
+  "batiment": "marche",
+  "age": 3,
+  "nom": "Droit de butin",
+  "texte": "Détruire un bâtiment ennemi rapporte 30 % de son prix",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 160,
+   "or": 80
+  },
+  "temps": 1100,
+  "effets": {
+   "butin": 30
+  }
+ },
+ "brouettes": {
+  "batiment": "depot",
+  "age": 3,
+  "nom": "Brouettes",
+  "texte": "Pierre, métal et or : +6 de charge",
+  "icone": "i_pierre",
+  "cout": {
+   "bois": 130,
+   "metal": 50
+  },
+  "temps": 800,
+  "effets": {
+   "charge.pierre": 6,
+   "charge.metal": 6,
+   "charge.or": 6
+  },
+  "noms": [
+   [
+    3,
+    "Brouettes"
+   ],
+   [
+    6,
+    "Bennes"
+   ],
+   [
+    8,
+    "Chariots autonomes"
+   ]
+  ]
+ },
+ "wagonnets": {
+  "batiment": "depot",
+  "age": 5,
+  "nom": "Wagonnets",
+  "texte": "Pierre, métal et or : +10 de charge ; mines : +15 %",
+  "icone": "i_metal",
+  "cout": {
+   "bois": 150,
+   "metal": 140
+  },
+  "temps": 1100,
+  "effets": {
+   "charge.pierre": 10,
+   "charge.metal": 10,
+   "charge.or": 10,
+   "mine": 15
+  },
+  "noms": [
+   [
+    5,
+    "Wagonnets"
+   ],
+   [
+    8,
+    "Convoyeurs"
+   ]
+  ]
+ },
+ "prospection": {
+  "batiment": "universite",
+  "age": 4,
+  "nom": "Prospection",
+  "texte": "Révèle les gisements de la carte et en découvre de nouveaux près du foyer",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 200,
+   "or": 120
+  },
+  "temps": 1200,
+  "effets": {}
+ },
+ "etais": {
+  "batiment": "mine",
+  "age": 2,
+  "nom": "Étais",
+  "texte": "Chaque mine accueille 7 mineurs au lieu de 5",
+  "icone": "i_ouvrier",
+  "cout": {
+   "bois": 160,
+   "pierre": 60
+  },
+  "temps": 850,
+  "effets": {
+   "mine_places": 2
+  },
+  "noms": [
+   [
+    2,
+    "Étais"
+   ],
+   [
+    6,
+    "Étais d'acier"
+   ],
+   [
+    9,
+    "Étais magnétiques"
+   ]
+  ]
+ },
+ "galeries": {
+  "batiment": "mine",
+  "age": 4,
+  "nom": "Galeries profondes",
+  "texte": "Mine épuisée : elle gagne un gisement jusqu'à 7 cases au lieu de 3",
+  "icone": "i_pierre",
+  "cout": {
+   "bois": 180,
+   "metal": 80
+  },
+  "temps": 900,
+  "effets": {
+   "mine_galerie": 4
+  }
+ },
+ "tri_minerai": {
+  "batiment": "mine",
+  "age": 4,
+  "nom": "Tri du minerai",
+  "texte": "Mines de pierre et de métal : 1 or pour 10 extraits",
+  "icone": "i_or",
+  "cout": {
+   "bois": 120,
+   "or": 100
+  },
+  "temps": 1000,
+  "effets": {
+   "mine_tri": 10
+  }
+ },
+ "foreuse": {
+  "batiment": "mine",
+  "age": 5,
+  "nom": "Foreuse automatique",
+  "texte": "Chaque mine creuse aussi toute seule, comme un mineur de plus",
+  "icone": "i_batir",
+  "cout": {
+   "metal": 220,
+   "or": 120
+  },
+  "temps": 1300,
+  "effets": {
+   "mine_foreuse": 100
+  }
+ },
+ "voutes": {
+  "batiment": "chateau",
+  "civ": "europe",
+  "age": 4,
+  "nom": "Voûtes gothiques",
+  "texte": "Bâtiments : +15 % de vie, armure +5",
+  "icone": "i_batir",
+  "cout": {
+   "pierre": 250,
+   "or": 120
+  },
+  "temps": 1000,
+  "effets": {
+   "batiment.pv": 15,
+   "batiment.armure": 5
+  }
+ },
+ "chevalerie": {
+  "batiment": "chateau",
+  "civ": "europe",
+  "age": 6,
+  "nom": "Ordre de chevalerie",
+  "texte": "Unités uniques : +15 % de vie. {monte} : +8 % de vitesse",
+  "icone": "i_armee",
+  "cout": {
+   "metal": 250,
+   "or": 250
+  },
+  "temps": 1200,
+  "effets": {
+   "unique.pv": 15,
+   "montes.vitesse": 8
+  }
+ },
+ "ruee_or": {
+  "batiment": "chateau",
+  "civ": "etats_unis",
+  "age": 4,
+  "nom": "Ruée vers l'or",
+  "texte": "Récolte de l'or : +15 %. Dépôts et camps : −15 % de coût",
+  "icone": "i_or",
+  "cout": {
+   "nourriture": 250,
+   "bois": 150
+  },
+  "temps": 1000,
+  "effets": {
+   "recolte.or": 15,
+   "depot.cout": -15,
+   "camp.cout": -15
+  }
+ },
+ "assemblage": {
+  "batiment": "chateau",
+  "civ": "etats_unis",
+  "age": 6,
+  "nom": "Chaîne de montage",
+  "texte": "{monte}, engins : formés 25 % plus vite, −12 % de coût",
+  "icone": "i_batir",
+  "cout": {
+   "metal": 300,
+   "or": 200
+  },
+  "temps": 1200,
+  "effets": {
+   "montes.temps": -25,
+   "engins.temps": -25,
+   "montes.cout": -12,
+   "engins.cout": -12
+  }
+ },
+ "hiver": {
+  "batiment": "chateau",
+  "civ": "russie",
+  "age": 4,
+  "nom": "Général Hiver",
+  "texte": "Les tirs de tes {tour} et {chateau} engourdissent l'ennemi",
+  "icone": "i_pierre",
+  "cout": {
+   "bois": 200,
+   "or": 150
+  },
+  "temps": 1000,
+  "effets": {
+   "hiver": 6
+  }
+ },
+ "oural": {
+  "batiment": "chateau",
+  "civ": "russie",
+  "age": 6,
+  "nom": "Acier de l'Oural",
+  "texte": "{siege} : +12 % d'attaque. {guerriers} : armure +2",
+  "icone": "i_metal",
+  "cout": {
+   "metal": 350,
+   "or": 150
+  },
+  "temps": 1200,
+  "effets": {
+   "engins.attaque": 12,
+   "militaire.armure": 2
+  }
+ },
+ "muraille": {
+  "batiment": "chateau",
+  "civ": "chine",
+  "age": 4,
+  "nom": "Grande Muraille",
+  "texte": "{mur} : +50 % de vie, −30 % de coût. {tour} : +20 % de vie",
+  "icone": "i_pierre",
+  "cout": {
+   "pierre": 250,
+   "or": 100
+  },
+  "temps": 1000,
+  "effets": {
+   "mur.pv": 50,
+   "porte.pv": 50,
+   "mur.cout": -30,
+   "tour.pv": 20
+  }
+ },
+ "eternelle": {
+  "batiment": "chateau",
+  "civ": "chine",
+  "age": 6,
+  "nom": "Armée éternelle",
+  "texte": "Infanterie : formée 15 % plus vite, −10 % de coût",
+  "icone": "i_armee",
+  "cout": {
+   "pierre": 200,
+   "or": 250
+  },
+  "temps": 1200,
+  "effets": {
+   "infanterie.temps": -15,
+   "infanterie.cout": -10
+  }
+ },
+ "wootz": {
+  "batiment": "chateau",
+  "civ": "inde",
+  "age": 4,
+  "nom": "Acier wootz",
+  "texte": "Infanterie et {monte} : +8 % d'attaque",
+  "icone": "i_metal",
+  "cout": {
+   "metal": 250,
+   "or": 120
+  },
+  "temps": 1000,
+  "effets": {
+   "infanterie.attaque": 8,
+   "montes.attaque": 8
+  }
+ },
+ "mousson": {
+  "batiment": "chateau",
+  "civ": "inde",
+  "age": 6,
+  "nom": "Mousson fertile",
+  "texte": "Nourriture : +12 %. {guerriers} : +5 % de vie",
+  "icone": "i_nourriture",
+  "cout": {
+   "nourriture": 300,
+   "or": 200
+  },
+  "temps": 1200,
+  "effets": {
+   "recolte.nourriture": 12,
+   "militaire.pv": 5
+  }
+ },
+ "bushido": {
+  "batiment": "chateau",
+  "civ": "japon",
+  "age": 4,
+  "nom": "Bushido",
+  "texte": "Infanterie : +8 % d'attaque, +6 % de vitesse",
+  "icone": "i_armee",
+  "cout": {
+   "nourriture": 200,
+   "or": 150
+  },
+  "temps": 1000,
+  "effets": {
+   "infanterie.attaque": 8,
+   "infanterie.vitesse": 6
+  }
+ },
+ "kaizen": {
+  "batiment": "chateau",
+  "civ": "japon",
+  "age": 6,
+  "nom": "Kaizen",
+  "texte": "Améliorations : −20 % de coût. Construction : +20 %",
+  "icone": "i_batir",
+  "cout": {
+   "nourriture": 200,
+   "or": 250
+  },
+  "temps": 1200,
+  "effets": {
+   "recherche": -20,
+   "construction": 20
+  }
+ }
+}
